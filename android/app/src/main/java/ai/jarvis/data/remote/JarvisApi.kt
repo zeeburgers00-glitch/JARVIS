@@ -11,11 +11,19 @@ import retrofit2.http.POST
 data class HealthResponse(val status: String)
 data class VersionResponse(val name: String, val version: String, val environment: String)
 data class DeviceRegistrationRequest(
+    val device_id: String,
     val device_label: String,
     val android_api_level: Int,
     val app_version: String
 )
-data class DeviceRegistrationResponse(val status: String, val device_label: String)
+data class DeviceRegistrationResponse(
+    val device_id: String,
+    val device_label: String,
+    val android_api_level: Int?,
+    val app_version: String,
+    val created_at: String,
+    val last_seen_at: String
+)
 data class DeviceCapabilitiesResponse(
     val supported_modes: List<String>,
     val cloud_models_enabled: Boolean,
