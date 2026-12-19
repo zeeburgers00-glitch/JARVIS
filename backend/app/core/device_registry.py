@@ -38,6 +38,7 @@ class DeviceRegistry:
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self._path, timeout=5.0)
         connection.execute("PRAGMA busy_timeout = 5000")
+        connection.execute("PRAGMA synchronous=NORMAL")
         return connection
 
     def register(self, payload: DeviceRegistration) -> RegisteredDevice:
