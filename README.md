@@ -3,7 +3,7 @@
 Private-first, hybrid AI assistant for Android with a modular multi-agent backend.
 
 ## Current status
-Phases 1–7 — implementation and CI milestones complete (physical-device acceptance remains for voice, Android controller, and OCR). Phase 8 — persistent agent/skill registries and workflow plans in review; CI verification is running for the latest changes. Phases 9–10 remain.
+Phases 1–7 — implementation and CI milestones complete (physical-device acceptance remains for voice, Android controller, and OCR). Phase 8 — persistent registries, workflow validation, metadata audit trail, and an initial bearer-token security boundary are in review; latest CI verification is pending. Phases 9–10 remain.
 
 ## Principles
 - Android-first client built with Kotlin and Jetpack Compose.
@@ -32,6 +32,8 @@ uvicorn app.main:app --reload
 ```
 
 The API is available at `http://127.0.0.1:8000`; interactive docs at `/docs`.
+
+In development, API auth is optional for local-only testing. To require a bearer token, set `JARVIS_API_AUTH_TOKEN` in the ignored `backend/.env` file. Production mode (`JARVIS_ENV=production`) refuses protected API requests until a non-empty token is configured. Never commit or embed the token in Android source code. See [Security](docs/SECURITY.md).
 
 To configure Groq and Gemini for local backend testing, follow [Cloud Provider Setup](docs/CLOUD_PROVIDERS_SETUP.md). Provider keys belong in the ignored `backend/.env` file, never in source control.
 
