@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from app.api import memory as memory_api
 from app.core.memory_store import MemoryStore
+from app.schemas.memory import MemoryCreate
 
 KEY_A = "user-a-memory-key-keep-this-secret-123456"
 KEY_B = "user-b-memory-key-keep-this-secret-654321"
@@ -65,8 +66,6 @@ def test_memory_rejects_short_key_and_bounds_input(tmp_path, monkeypatch):
 
 def test_memory_key_is_not_persisted_in_database(tmp_path, monkeypatch):
     _, store = _client(tmp_path, monkeypatch)
-    store.create(KEY_A, __import__("app.schemas.memory", fromlist=["MemoryCreate"]).MemoryCreate(
-        title="Test", content="secret data"
-    ))
+    store.create(KEY_A, MemoryCreate(title="Test", content="secret data"))
     raw = (tmp_path / "memory.sqlite3").read_bytes()
     assert KEY_A.encode() not in raw
