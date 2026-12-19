@@ -97,3 +97,53 @@ def test_skill_duplicate_missing_and_invalid_permission(client: TestClient) -> N
         },
     )
     assert invalid.status_code == 422
+
+
+def test_permission_review_is_read_only_and_never_grants_execution(client: TestClient) -> None:
+    skill = _register_skill(client)
+    skill_id = skill["skill_id"]
+
+    review = client.get(f"/api/v1/skills/{skill_id}/permissions")
+    assert review.status_code == 200
+    result = review.json()
+    assert result["skill_id"] == skill_id
+    assert result["review_required"] is True
+    assert result["execution_allowed"] is False
+    assert result["requested_permissions"] == [
+        {
+            "permission": "network",
+            "risk_level": "medium",
+            "requires_explicit_approval": True,
+            "description": (
+                "May communicate with remote services or send data over a network."
+            ),
+        }
+    ]
+
+    client.post(f"/api/v1/skills/{skill_id}/enable")
+    enabled_review = client.get(f"/api/v1/skills/{skill_id}/permissions")
+    assert enabled_review.json()["enabled"] is True
+    assert enabled_review.json()["execution_allowed"] is False
+
+
+def test_permission_review_handles_no_permissions_and_missing_skill(client: TestClient) -> None:
+    skill_id = f"no-permissions-{uuid4().hex}"
+    created = client.post(
+        "/api/v1/skills",
+        json={
+            "skill_id": skill_id,
+            "name": "Local Formatter",
+            "description": "Formats text without external capabilities.",
+            "required_permissions": [],
+        },
+    )
+    assert created.status_code == 201
+
+    review = client.get(f"/api/v1/skills/{skill_id}/permissions")
+    assert review.status_code == 200
+    assert review.json()["requested_permissions"] == []
+    assert review.json()["review_required"] is False
+    assert review.json()["execution_allowed"] is False
+
+    missing = client.get("/api/v1/skills/not-registered/permissions")
+    assert missing.status_code == 404
