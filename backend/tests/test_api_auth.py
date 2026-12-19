@@ -172,7 +172,11 @@ def test_configured_owner_token_allows_remote_client(monkeypatch) -> None:
         "settings",
         Settings(api_auth_token=SecretStr("owner-test-token")),
     )
-    client = TestClient(app, client=("192.0.2.10", 12345))
+    client = TestClient(
+        app,
+        base_url="https://testserver",
+        client=("192.0.2.10", 12345),
+    )
 
     response = client.get(
         "/api/v1/config",
