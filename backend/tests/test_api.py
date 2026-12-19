@@ -6,7 +6,7 @@ import app.api.routes as api_routes
 from app.core.device_registry import DeviceRegistry
 from app.main import app
 
-client = TestClient(app)
+client = TestClient(app, client=("127.0.0.1", 12345))
 
 
 def test_health() -> None:
