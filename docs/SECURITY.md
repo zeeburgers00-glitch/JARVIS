@@ -7,7 +7,7 @@
 - In `JARVIS_ENV=production`, a missing or blank owner token fails closed with HTTP 503 on protected routes. The health endpoint is intentionally unauthenticated and returns only a basic status.
 - Keep the backend bound to `127.0.0.1`; do not expose it to a LAN, public network, reverse proxy, or the internet until authorization, TLS, rate limits, and secure secret handling are complete.
 - The current bearer token is a single shared owner secret, not multi-user identity, scoped roles, or per-device authorization. Rotate it if exposed; do not commit it or place it in client source code.
-- Use HTTPS for non-local API traffic; never enable cleartext traffic globally in the Android app.
+- The backend rejects non-loopback API requests over plain HTTP even when a valid owner token is supplied. Use HTTPS for non-local API traffic; never enable cleartext traffic globally in the Android app. TLS-terminating reverse proxies need an explicitly trusted proxy configuration before they can be used.
 
 ## Data and credentials
 - Do not commit API keys, tokens, passwords, signing keys, device identifiers, personal data, or local environment files.
