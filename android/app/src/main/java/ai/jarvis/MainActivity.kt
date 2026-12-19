@@ -582,7 +582,7 @@ class MainActivity : ComponentActivity() {
                                         )
                                         Text(
                                             if (isListeningUi.value) "band karo" else if (isThinking.value) "rok do" else "baat karo",
-                                            style               style = MaterialTheme.typography.bodySmall,
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = Color(0xFFC4D0E3)
                                         )
                                     }
