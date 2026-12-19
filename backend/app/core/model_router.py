@@ -20,31 +20,39 @@ class ModelRouter:
         self.settings = settings
 
     def configured_models(self) -> list[ModelChoice]:
+        settings = self.settings
         models: list[ModelChoice] = []
-        if self.settings.local_model_enabled:
+        if settings.local_model_enabled:
             models.append(
                 ModelChoice(
                     provider="llama_cpp",
-                    model_id=self.settings.local_model_id,
+                    model_id=settings.local_model_id,
                     kind="local",
-                    base_url=self.settings.local_model_base_url.rstrip("/"),
-                    api_key=self.settings.local_model_api_key,
+                    base_url=settings.local_model_base_url.rstrip("/"),
+                    api_key=settings.local_model_api_key,
                 )
             )
-        if (
-            self.settings.cloud_model_enabled
-            and self.settings.cloud_model_base_url
-            and self.settings.cloud_model_api_key
-        ):
-            models.append(
-                ModelChoice(
-                    provider="openai_compatible_cloud",
-                    model_id=self.settings.cloud_model_id,
-                    kind="cloud",
-                    base_url=self.settings.cloud_model_base_url.rstrip("/"),
-                    api_key=self.settings.cloud_model_api_key,
+
+        cloud_providers = [
+            ("groq", settings.groq_enabled, settings.groq_model_id,
+             settings.groq_base_url, settings.groq_api_key),
+            ("gemini", settings.gemini_enabled, settings.gemini_model_id,
+             settings.gemini_base_url, settings.gemini_api_key),
+            ("openai_compatible_cloud", settings.cloud_model_enabled,
+             settings.cloud_model_id, settings.cloud_model_base_url,
+             settings.cloud_model_api_key),
+        ]
+        for provider, enabled, model_id, base_url, api_key in cloud_providers:
+            if enabled and base_url and api_key:
+                models.append(
+                    ModelChoice(
+                        provider=provider,
+                        model_id=model_id,
+                        kind="cloud",
+                        base_url=base_url.rstrip("/"),
+                        api_key=api_key,
+                    )
                 )
-            )
         return models
 
     def route_candidates(
@@ -55,7 +63,7 @@ class ModelRouter:
         device_tier: str,
     ) -> tuple[list[ModelChoice], str]:
         """Return eligible models in preference order without silently enabling cloud."""
-        del task_type, device_tier  # Capability-aware profiles are added with model metadata.
+        del task_type, device_tier
         models = self.configured_models()
         local = [model for model in models if model.kind == "local"]
         cloud = [model for model in models if model.kind == "cloud"]
