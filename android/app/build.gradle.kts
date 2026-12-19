@@ -11,18 +11,22 @@ val jarvisApiBaseUrl = providers.gradleProperty("JARVIS_API_BASE_URL")
     .orElse("https://localhost.invalid/api/v1/")
     .get()
 val jarvisApiUri = URI(jarvisApiBaseUrl)
-// HTTP is acceptable at build time only for loopback or site-local (private
-// LAN) hosts, e.g. a backend PC on the same Wi-Fi as the phone. Release
+// HTTP is acceptable at build time only for loopback or literal private-LAN
+// IPv4 hosts, e.g. a backend PC on the same Wi-Fi as the phone. Release
 // builds still enforce HTTPS-only at runtime (network security config and
-// endpoint validation), so this only enables personal debug sideloads.
-// (Kept as a plain value: top-level functions are not reliable in Gradle
-// Kotlin DSL build scripts.)
+// endpoint validation), so this only enables personal debug sideloads. The
+// check is pure string parsing (no DNS/InetAddress at configuration time)
+// and mirrors isPrivateLanHost() in the app sources.
+val jarvisApiHostOctets = jarvisApiUri.host?.split(".")?.mapNotNull { it.toIntOrNull() }
 val jarvisApiHostAllowsHttp = jarvisApiUri.scheme == "http" && jarvisApiUri.host != null && (
     jarvisApiUri.host in setOf("localhost", "127.0.0.1") ||
-        runCatching {
-            val address = java.net.InetAddress.getByName(jarvisApiUri.host!!)
-            address.isLoopbackAddress || address.isSiteLocalAddress
-        }.getOrDefault(false)
+        (
+            jarvisApiHostOctets != null && jarvisApiHostOctets.size == 4 && (
+                jarvisApiHostOctets[0] == 10 ||
+                    (jarvisApiHostOctets[0] == 172 && jarvisApiHostOctets[1] in 16..31) ||
+                    (jarvisApiHostOctets[0] == 192 && jarvisApiHostOctets[1] == 168)
+                )
+            )
     )
 require(
     jarvisApiUri.isAbsolute &&
