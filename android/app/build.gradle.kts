@@ -15,14 +15,15 @@ val jarvisApiUri = URI(jarvisApiBaseUrl)
 // LAN) hosts, e.g. a backend PC on the same Wi-Fi as the phone. Release
 // builds still enforce HTTPS-only at runtime (network security config and
 // endpoint validation), so this only enables personal debug sideloads.
-fun isHttpAllowedHost(host: String?): Boolean {
-    if (host == null) return false
-    if (host in setOf("localhost", "127.0.0.1")) return true
-    return runCatching {
-        val address = java.net.InetAddress.getByName(host)
-        address.isLoopbackAddress || address.isSiteLocalAddress
-    }.getOrDefault(false)
-}
+// (Kept as a plain value: top-level functions are not reliable in Gradle
+// Kotlin DSL build scripts.)
+val jarvisApiHostAllowsHttp = jarvisApiUri.scheme == "http" && jarvisApiUri.host != null && (
+    jarvisApiUri.host in setOf("localhost", "127.0.0.1") ||
+        runCatching {
+            val address = java.net.InetAddress.getByName(jarvisApiUri.host!!)
+            address.isLoopbackAddress || address.isSiteLocalAddress
+        }.getOrDefault(false)
+    )
 require(
     jarvisApiUri.isAbsolute &&
         jarvisApiUri.host != null &&
@@ -31,8 +32,7 @@ require(
         jarvisApiUri.fragment == null &&
         jarvisApiUri.path.orEmpty().endsWith("/") &&
         (
-            jarvisApiUri.scheme == "https" ||
-                (jarvisApiUri.scheme == "http" && isHttpAllowedHost(jarvisApiUri.host))
+            jarvisApiUri.scheme == "https" || jarvisApiHostAllowsHttp
         )
 ) {
     "JARVIS_API_BASE_URL must be an HTTPS URL, or HTTP only for localhost/127.0.0.1/a private LAN IP, with a trailing slash and no credentials, query, or fragment."
