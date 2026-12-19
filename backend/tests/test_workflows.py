@@ -8,7 +8,7 @@ workflow_api = import_module("app.api.workflows")
 
 
 @pytest.fixture
-def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def client(monkeypatch: pytest.MonkeyPatch, tmp_path: pytest.TempPathFactory) -> TestClient:
     from app.api import agents as agents_api
     from app.api import skills as skills_api
     from app.core.agent_factory import AgentFactory
@@ -21,7 +21,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setattr(skills_api, "skill_registry", skills)
     monkeypatch.setattr("app.core.workflow_orchestrator.agent_factory", agents)
     monkeypatch.setattr("app.core.workflow_orchestrator.skill_registry", skills)
-    orchestrator = WorkflowOrchestrator()
+    orchestrator = WorkflowOrchestrator(storage_path=tmp_path / "test-workflows.sqlite3")
     monkeypatch.setattr(workflow_api, "workflow_orchestrator", orchestrator)
     app = FastAPI()
     app.include_router(agents_api.router, prefix="/api/v1")
@@ -166,3 +166,26 @@ def test_workflow_revalidate_after_agent_activation(client: TestClient) -> None:
 
 def test_missing_workflow_returns_404(client: TestClient) -> None:
     assert client.get("/api/v1/workflows/missing").status_code == 404
+
+
+
+def test_workflow_survives_orchestrator_restart(client: TestClient, tmp_path) -> None:
+    agent_id = _active_agent(client, "Persistent agent")
+    created = client.post(
+        "/api/v1/workflows",
+        json={
+            "name": "Persistent workflow",
+            "steps": [{"step_id": "first", "agent_id": agent_id}],
+        },
+    )
+    assert created.status_code == 201
+    workflow_id = created.json()["workflow_id"]
+
+    from app.core.workflow_orchestrator import WorkflowOrchestrator
+
+    restarted = WorkflowOrchestrator(storage_path=tmp_path / "test-workflows.sqlite3")
+    restored = restarted.get(workflow_id)
+    assert restored is not None
+    assert restored.name == "Persistent workflow"
+    assert restored.status == "validated"
+    assert len(restarted.list()) == 1
