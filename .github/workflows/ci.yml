@@ -1,4 +1,4 @@
-name: JARVIS Phase 1 CI
+name: JARVIS Backend and Android CI
 
 on:
   push:
