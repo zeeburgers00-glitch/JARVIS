@@ -93,7 +93,7 @@ private const val JARVIS_SYSTEM_PROMPT =
         "Keep replies short, warm and easy to speak aloud: one to three sentences. " +
         "If the user asks you to control the phone, tell them simply what you understood."
 
-private enum class Screen { Home, Chat, More, Log }
+private enum class Screen { Home, Chat, More, Log, Learning }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -449,6 +449,7 @@ class MainActivity : ComponentActivity() {
                                     Button(onClick = { screen.value = Screen.Chat }, modifier = Modifier.weight(1f)) { Text("Chat") }
                                     Button(onClick = { screen.value = Screen.More }, modifier = Modifier.weight(1f)) { Text("Settings") }
                                     Button(onClick = { screen.value = Screen.Log }, modifier = Modifier.weight(1f)) { Text("Log") }
+                                    Button(onClick = { screen.value = Screen.Learning }, modifier = Modifier.weight(1f)) { Text("Learn") }
                                 }
                                 if (updateInfoState.value?.updateAvailable == true) {
                                     Spacer(Modifier.height(10.dp))
@@ -459,6 +460,9 @@ class MainActivity : ComponentActivity() {
                                     Text(updateStatus.value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
+                        }
+                        Screen.Learning -> {
+                            LearningLabScreen(api = apiClient) { screen.value = Screen.Home }
                         }
                         Screen.Chat -> {
                             Column(
