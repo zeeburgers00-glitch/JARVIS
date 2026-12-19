@@ -13,10 +13,11 @@
 - `GET /api/v1/workflows`
 - `GET /api/v1/workflows/{workflow_id}`
 - `POST /api/v1/workflows/{workflow_id}/validate`
+- `DELETE /api/v1/workflows/{workflow_id}`
 
 ## Safety and limitations
 - This phase creates and validates workflow plans only; it does not execute agent prompts, skill code, shell commands, or arbitrary scripts.
-- Skills remain declarative manifests; runtime execution, permission mediation, durable workflow storage, retries, and event-driven integrations are not yet implemented.
+- Skills remain declarative manifests; runtime execution, permission mediation, retries, and event-driven integrations are not yet implemented.
 - Workflow plans are durable in SQLite; agent and skill registries remain in-memory and reset when the backend restarts, so workflows may need revalidation after agents/skills are recreated.
 - A workflow can be revalidated, but validation does not lock referenced agent/skill state. Revalidate immediately before any future execution engine is introduced.
 
