@@ -189,3 +189,18 @@ def test_workflow_survives_orchestrator_restart(client: TestClient, tmp_path) ->
     assert restored.name == "Persistent workflow"
     assert restored.status == "validated"
     assert len(restarted.list()) == 1
+
+
+def test_workflow_delete_removes_persisted_record(client: TestClient) -> None:
+    agent_id = _active_agent(client, "Delete agent")
+    created = client.post(
+        "/api/v1/workflows",
+        json={"name": "Delete workflow", "steps": [{"step_id": "first", "agent_id": agent_id}]},
+    )
+    assert created.status_code == 201
+    workflow_id = created.json()["workflow_id"]
+
+    deleted = client.delete(f"/api/v1/workflows/{workflow_id}")
+    assert deleted.status_code == 204
+    assert client.get(f"/api/v1/workflows/{workflow_id}").status_code == 404
+    assert client.delete(f"/api/v1/workflows/{workflow_id}").status_code == 404
