@@ -1,8 +1,8 @@
 from fastapi import APIRouter
 
 from app.api.agents import router as agents_router
-from app.api.automation import router as automation_router
 from app.api.ai import router as ai_router
+from app.api.automation import router as automation_router
 from app.api.skills import router as skills_router
 from app.core.config import get_settings
 from app.schemas.device import DeviceCapabilities, DeviceRegistration
