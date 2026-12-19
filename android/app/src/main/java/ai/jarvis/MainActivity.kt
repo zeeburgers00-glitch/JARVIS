@@ -20,12 +20,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import ai.jarvis.data.local.ApiTokenStore
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -44,6 +47,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 val context = LocalContext.current
+                val apiTokenStore = remember(context) { ApiTokenStore(context) }
+                val apiTokenInput = remember { mutableStateOf("") }
+                val hasSavedApiToken = remember { mutableStateOf(apiTokenStore.readToken() != null) }
+                val apiTokenStatus = remember { mutableStateOf("No backend token saved") }
                 val partialTranscript = remember { mutableStateOf("") }
                 val finalTranscript = remember { mutableStateOf("") }
                 val status = remember { mutableStateOf("Voice is off") }
@@ -130,6 +137,41 @@ class MainActivity : ComponentActivity() {
                         Text("JARVIS", style = MaterialTheme.typography.headlineLarge)
                         Spacer(Modifier.height(8.dp))
                         Text("Voice Intelligence", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(20.dp))
+                        Text("Backend security", style = MaterialTheme.typography.titleMedium)
+                        Text("Owner API token is encrypted with Android Keystore and is never shown again after saving.")
+                        OutlinedTextField(
+                            value = apiTokenInput.value,
+                            onValueChange = { apiTokenInput.value = it },
+                            label = { Text("Owner API token") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true
+                        )
+                        Button(
+                            enabled = apiTokenInput.value.isNotBlank(),
+                            onClick = {
+                                try {
+                                    apiTokenStore.saveToken(apiTokenInput.value.trim())
+                                    apiTokenInput.value = ""
+                                    hasSavedApiToken.value = true
+                                    apiTokenStatus.value = "Owner token saved securely on this device"
+                                } catch (exception: Exception) {
+                                    apiTokenStatus.value = "Could not save token: ${exception.message ?: "Unknown error"}"
+                                }
+                            }
+                        ) { Text("Save token securely") }
+                        Button(
+                            enabled = hasSavedApiToken.value,
+                            onClick = {
+                                apiTokenStore.clearToken()
+                                hasSavedApiToken.value = false
+                                apiTokenInput.value = ""
+                                apiTokenStatus.value = "Saved owner token cleared from this device"
+                            }
+                        ) { Text("Clear saved token") }
+                        Text(if (hasSavedApiToken.value) "Token status: saved" else "Token status: not saved")
+                        Text(apiTokenStatus.value)
+                        Spacer(Modifier.height(12.dp))
                         Spacer(Modifier.height(16.dp))
                         Text("Vision · On-device OCR", style = MaterialTheme.typography.titleMedium)
                         Text("Images are selected through Android Photo Picker and processed on this device. JARVIS does not upload the image.")
