@@ -32,7 +32,7 @@ def calculate_unit_economics(payload: UnitEconomicsRequest) -> UnitEconomicsResp
     break_even = fixed_costs / (Decimal("1") - fee_rate) if fee_rate < 1 else Decimal("0")
     margin = (profit / payload.sale_price * Decimal("100")) if payload.sale_price else Decimal("0")
     return UnitEconomicsResponse(
-        currency="user-supplied currency",
+        currency=payload.currency_code,
         sale_price=_money(payload.sale_price),
         variable_fees=_money(variable_fees),
         total_costs=_money(total_costs),
