@@ -23,6 +23,8 @@ class RegistryStore:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         self._table = table
         with closing(self._connect()) as connection:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("PRAGMA synchronous=NORMAL")
             connection.execute(
                 f"""
                 CREATE TABLE IF NOT EXISTS {self._table} (
