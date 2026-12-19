@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -185,8 +186,8 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(8.dp))
                         Text("Voice Intelligence", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(20.dp))
-                        GlassPanel {
                         }
+                        GlassPanel {
                         Text("Backend connection", style = MaterialTheme.typography.titleMedium)
                         Text("Configure an HTTPS backend. HTTP is allowed only for localhost or 127.0.0.1; use HTTPS for a backend running on another device or computer.")
                         OutlinedTextField(
@@ -219,8 +220,8 @@ class MainActivity : ComponentActivity() {
                             apiConnectionStatus.value = "Connection not tested"
                         }) { Text("Reset backend URL") }
                         Text(apiEndpointStatus.value)
-                        GlassPanel {
                         }
+                        GlassPanel {
                         Text("Backend security", style = MaterialTheme.typography.titleMedium)
                         Text("Owner API token is encrypted with Android Keystore and is never shown again after saving.")
                         OutlinedTextField(
@@ -267,8 +268,8 @@ class MainActivity : ComponentActivity() {
                         }) { Text("Test backend connection") }
                         Text("Backend URL: ${apiBaseUrl.value}")
                         Text(apiConnectionStatus.value)
-                        GlassPanel {
                         }
+                        GlassPanel {
                         Text("Device registration", style = MaterialTheme.typography.titleMedium)
                         Text("Registration sends a random app-install ID, device label, Android API level, and app version only after you tap the button. It does not send hardware identifiers.")
                         Button(onClick = {
@@ -295,8 +296,8 @@ class MainActivity : ComponentActivity() {
                         Text(deviceRegistrationStatus.value)
                         Spacer(Modifier.height(12.dp))
                         Spacer(Modifier.height(16.dp))
-                        GlassPanel {
                         }
+                        GlassPanel {
                         Text("Vision · On-device OCR", style = MaterialTheme.typography.titleMedium)
                         Text("Images are selected through Android Photo Picker and processed on this device. JARVIS does not upload the image.")
                         Button(onClick = {
@@ -340,8 +341,8 @@ class MainActivity : ComponentActivity() {
                         }
                         Spacer(Modifier.height(16.dp))
                         Spacer(Modifier.height(12.dp))
-                        GlassPanel {
                         }
+                        GlassPanel {
                         Text("Device controls", style = MaterialTheme.typography.titleMedium)
                         Text(deviceStatus.value)
                         Button(onClick = {
@@ -373,8 +374,8 @@ class MainActivity : ComponentActivity() {
                             deviceStatus.value = if (deviceController.openNotificationSettings()) "Opened JARVIS notification settings" else "Could not open notification settings"
                         }, enabled = deviceController.canOpenNotificationSettings()) { Text("Open notification settings") }
                         Spacer(Modifier.height(16.dp))
-                        GlassPanel {
                         }
+                        GlassPanel {
                         Text("Recognition language: ${languageName.value}")
                         Button(onClick = {
                             languageTag.value = "en-US"
