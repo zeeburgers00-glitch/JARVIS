@@ -2,13 +2,16 @@
 
 ## Network and API exposure
 - The FastAPI development server defaults to loopback when started with the documented `uvicorn app.main:app --reload` command.
-- The current backend API does not yet implement user authentication or authorization. Keep it bound to `127.0.0.1`; do not expose it to a LAN, public network, reverse proxy, or the internet.
-- Before any remote/mobile-network access is enabled, implement and test authentication, authorization, TLS, rate limits, and secure secret handling.
+- Development mode permits local API calls without a token for backward-compatible local testing; this is not suitable for a shared network.
+- Set `JARVIS_API_AUTH_TOKEN` in the ignored `backend/.env` file to require an exact `Authorization: Bearer <token>` header on API routes and interactive API documentation. Token comparison uses a constant-time comparison.
+- In `JARVIS_ENV=production`, a missing or blank owner token fails closed with HTTP 503 on protected routes. The health endpoint is intentionally unauthenticated and returns only a basic status.
+- Keep the backend bound to `127.0.0.1`; do not expose it to a LAN, public network, reverse proxy, or the internet until authorization, TLS, rate limits, and secure secret handling are complete.
+- The current bearer token is a single shared owner secret, not multi-user identity, scoped roles, or per-device authorization. Rotate it if exposed; do not commit it or place it in client source code.
 - Use HTTPS for non-local API traffic; never enable cleartext traffic globally in the Android app.
 
 ## Data and credentials
 - Do not commit API keys, tokens, passwords, signing keys, device identifiers, personal data, or local environment files.
-- Provider keys belong in the ignored local `backend/.env` file.
+- Provider keys and the owner token belong in the ignored local `backend/.env` file.
 - Local SQLite workflow and registry databases are ignored by git. On POSIX systems, the backend restricts database file permissions to owner read/write (`0600`).
 - Back up local databases securely; they may contain agent prompts, workflow descriptions, and skill manifests.
 
