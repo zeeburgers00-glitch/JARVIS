@@ -14,6 +14,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +29,7 @@ import androidx.compose.material3.Button as MaterialButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
@@ -34,6 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -42,6 +46,8 @@ import ai.jarvis.data.local.ApiEndpointStore
 import ai.jarvis.data.local.DeviceIdentityStore
 import ai.jarvis.data.remote.JarvisApi
 import ai.jarvis.data.remote.DeviceRegistrationRequest
+import ai.jarvis.data.remote.AiChatMessage
+import ai.jarvis.data.remote.AiChatRequest
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -83,6 +89,11 @@ class MainActivity : ComponentActivity() {
                 val hasSavedApiToken = remember { mutableStateOf(apiTokenStore.readToken() != null) }
                 val apiTokenStatus = remember { mutableStateOf("No backend token saved") }
                 val apiConnectionStatus = remember { mutableStateOf("Backend connection not tested") }
+                val chatInput = remember { mutableStateOf("") }
+                val chatStatus = remember { mutableStateOf("Ask JARVIS anything. Cloud use is off by default.") }
+                val chatMessages = remember { mutableStateListOf<AiChatMessage>() }
+                val allowCloudForRequest = remember { mutableStateOf(false) }
+                val isSendingChat = remember { mutableStateOf(false) }
                 val apiClient = remember(apiBaseUrl.value, apiTokenStore) {
                     JarvisApi.create(apiBaseUrl.value, apiTokenStore)
                 }
@@ -187,6 +198,91 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(8.dp))
                         Text("Voice Intelligence", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(20.dp))
+                        }
+                        GlassPanel {
+                            Text("JARVIS AI", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
+                            Text("Your private assistant · Model router", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Allow cloud for this request")
+                                    Text("Off = local-only privacy mode", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Switch(
+                                    checked = allowCloudForRequest.value,
+                                    onCheckedChange = { allowCloudForRequest.value = it }
+                                )
+                            }
+                            OutlinedTextField(
+                                value = chatInput.value,
+                                onValueChange = { chatInput.value = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Message JARVIS") },
+                                placeholder = { Text("Type your question…") },
+                                minLines = 2,
+                                maxLines = 4,
+                                shape = RoundedCornerShape(18.dp),
+                                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Color(0xFF8CEBFF),
+                                    unfocusedBorderColor = Color(0x668CEBFF),
+                                    focusedContainerColor = Color(0x33101B2C),
+                                    unfocusedContainerColor = Color(0x33101B2C),
+                                    focusedTextColor = Color(0xFFF1F5FF),
+                                    unfocusedTextColor = Color(0xFFF1F5FF)
+                                )
+                            )
+                            Button(
+                                enabled = chatInput.value.isNotBlank() && !isSendingChat.value,
+                                onClick = {
+                                    val prompt = chatInput.value.trim()
+                                    if (prompt.isNotEmpty() && !isSendingChat.value) {
+                                        chatMessages.add(AiChatMessage(role = "user", content = prompt))
+                                        chatInput.value = ""
+                                        isSendingChat.value = true
+                                        chatStatus.value = if (allowCloudForRequest.value) {
+                                            "Sending with explicit cloud permission…"
+                                        } else {
+                                            "Requesting local-only model…"
+                                        }
+                                        coroutineScope.launch {
+                                            try {
+                                                val request = AiChatRequest(
+                                                    privacy_mode = if (allowCloudForRequest.value) "allow_cloud" else "local_only",
+                                                    messages = chatMessages.takeLast(20)
+                                                )
+                                                val response = withContext(Dispatchers.IO) { apiClient.aiChat(request) }
+                                                chatMessages.add(AiChatMessage(role = "assistant", content = response.content))
+                                                chatStatus.value = "Answered by ${response.provider} · ${response.model_id}"
+                                            } catch (exception: Exception) {
+                                                chatStatus.value = "Chat failed: ${exception.message ?: "Check backend, model availability, and privacy mode"}"
+                                            } finally {
+                                                isSendingChat.value = false
+                                            }
+                                        }
+                                    }
+                                }
+                            ) { Text(if (isSendingChat.value) "Thinking…" else "Send message") }
+                            chatMessages.takeLast(10).forEach { message ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (message.role == "user") Color(0x55417B9D) else Color(0x443E4B70),
+                                    border = BorderStroke(1.dp, Color(0x337ED7F4))
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Text(
+                                            if (message.role == "user") "YOU" else "JARVIS",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFF8CEBFF)
+                                        )
+                                        Text(message.content)
+                                    }
+                                }
+                            }
+                            Text(chatStatus.value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         GlassPanel {
                         Text("Backend connection", style = MaterialTheme.typography.titleMedium)
