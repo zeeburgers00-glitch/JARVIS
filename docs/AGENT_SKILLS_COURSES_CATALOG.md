@@ -64,3 +64,13 @@ made about its contents. To train from it later: download/export the
 files into this repo (proposed `courses/` folder, license-checked per
 item) or share individual file links. Ingestion = documents in
 memory/RAG (Phase 5), never silent weight training.
+
+## Business tracks added 2026-12-19 (owner request)
+
+`backend/app/core/business_courses.py` adds 18 more courses
+(YouTube automation/faceless, Amazon FBA/wholesale, Shopify/
+dropshipping, eBay/Walmart reselling, digital marketing/SEO,
+Meta/Google ads, AI automation, freelancing, DaVinci video editing),
+registered into the same Learning Lab index for per-user progress.
+Full link list with seekhne ka order aur warnings:
+`docs/COURSE_LINKS.md`. Total catalog: 36 courses.

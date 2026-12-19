@@ -8,7 +8,10 @@ from app.core.learning_catalog import COURSE_INDEX, COURSES, LearningLab
 def test_catalog_ids_are_unique() -> None:
     ids = [course.course_id for course in COURSES]
     assert len(ids) == len(set(ids))
-    assert set(ids) == set(COURSE_INDEX)
+    # COURSE_INDEX is a superset: business courses register into it too.
+    assert set(ids) <= set(COURSE_INDEX)
+    for course in COURSES:
+        assert COURSE_INDEX[course.course_id] is course
 
 
 def test_every_course_has_lessons_and_safe_url() -> None:
