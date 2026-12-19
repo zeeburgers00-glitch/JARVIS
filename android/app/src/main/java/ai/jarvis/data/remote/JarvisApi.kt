@@ -101,6 +101,16 @@ data class AiChatResponse(
 )
 
 interface JarvisApi {
+    @GET("learning/courses")
+    suspend fun learningCourses(): List<LearningCourseResponse>
+
+    @PUT("learning/courses/{course_id}/progress")
+    suspend fun updateLearningProgress(
+        @retrofit2.http.Path("course_id") courseId: String,
+        @Body request: LearningProgressRequest
+    ): LearningProgressResponse
+
+
     @GET("health")
     suspend fun health(): HealthResponse
 
