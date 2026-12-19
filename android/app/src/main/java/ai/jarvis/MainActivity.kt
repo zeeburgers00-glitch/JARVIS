@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +41,7 @@ class MainActivity : ComponentActivity() {
                 val finalTranscript = remember { mutableStateOf("") }
                 val status = remember { mutableStateOf("Voice is off") }
                 val error = remember { mutableStateOf("") }
+                val showMicrophoneRationale = remember { mutableStateOf(false) }
                 val languageTag = remember { mutableStateOf("en-US") }
                 val languageName = remember { mutableStateOf("English (US)") }
                 val deviceStatus = remember { mutableStateOf("Device controls are ready") }
@@ -71,6 +74,31 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Surface(modifier = Modifier.fillMaxSize()) {
+                    if (showMicrophoneRationale.value) {
+                        AlertDialog(
+                            onDismissRequest = { showMicrophoneRationale.value = false },
+                            title = { Text("Allow microphone access?") },
+                            text = {
+                                Text(
+                                    "JARVIS needs microphone permission only to listen after you choose Start listening. " +
+                                        "Your Android speech-recognition service may process audio under its own privacy policy. " +
+                                        "You can deny access now or revoke it later in Android settings."
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    showMicrophoneRationale.value = false
+                                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }) { Text("Continue") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = {
+                                    showMicrophoneRationale.value = false
+                                    status.value = "Microphone access not requested"
+                                }) { Text("Not now") }
+                            }
+                        )
+                    }
                     Column(
                         modifier = Modifier.fillMaxSize().padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -147,7 +175,7 @@ class MainActivity : ComponentActivity() {
                                     error.value = ""
                                     controller.startListening(languageTag.value)
                                 } else {
-                                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    showMicrophoneRationale.value = true
                                 }
                             }
                         ) {
