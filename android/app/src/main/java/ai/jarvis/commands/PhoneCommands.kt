@@ -1,83 +1,13 @@
 package ai.jarvis.commands
 
 import android.content.Context
-import android.content.Intent
-import ai.jarvis.device.DeviceActionController
 import ai.jarvis.device.DeviceCapabilitiesProvider
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-/** TEMP-BISECT A: only openApp half is real; hardware functions stubbed. */
+/** TEMP-BISECT B: only time/date/battery. */
 object PhoneCommands {
-    private val knownApps = mapOf(
-        "youtube" to "com.google.android.youtube",
-        "whatsapp" to "com.whatsapp",
-        "facebook" to "com.facebook.katana",
-        "instagram" to "com.instagram.android",
-        "chrome" to "com.android.chrome",
-        "camera" to "com.android.camera2",
-        "gallery" to "com.google.android.apps.photos",
-        "photos" to "com.google.android.apps.photos",
-        "maps" to "com.google.android.maps",
-        "gmail" to "com.google.android.gm",
-        "play store" to "com.android.vending",
-        "clock" to "com.google.android.deskclock",
-        "alarm" to "com.google.android.deskclock",
-        "settings" to "com.android.settings",
-        "contacts" to "com.android.contacts",
-        "messages" to "com.google.android.apps.messaging",
-        "messaging" to "com.google.android.apps.messaging",
-        "calculator" to "com.google.android.calculator",
-        "drive" to "com.google.android.apps.docs",
-        "telegram" to "org.telegram.messenger",
-        "spotify" to "com.spotify.music",
-        "tiktok" to "com.zhiliaoapp.musically"
-    )
-
-    fun openApp(context: Context, query: String): String {
-        val q = query.trim().lowercase()
-        when (q) {
-            "wifi settings", "wi-fi settings" -> {
-                val ok = DeviceActionController(context).openWifiSettings()
-                return if (ok) "Wi-Fi settings khol di hain" else "Wi-Fi settings nahi khul saki"
-            }
-            "bluetooth settings" -> {
-                val ok = DeviceActionController(context).openBluetoothSettings()
-                return if (ok) "Bluetooth settings khol di hain" else "Bluetooth settings nahi khul saki"
-            }
-        }
-        val packageName = knownApps[q]
-        val launchIntent = packageName?.let {
-            context.packageManager.getLaunchIntentForPackage(it)
-        } ?: findLaunchIntentByLabel(context, q)
-        if (launchIntent == null) {
-            return "Maine '$query' app nahi mila. Naam dobara bolo."
-        }
-        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(launchIntent)
-        val label = launchIntent.resolveActivity(context.packageManager)
-            ?.loadLabel(context.packageManager)
-            ?.toString()
-            ?.ifBlank { null }
-        return "Khul raha hai: ${label ?: query}"
-    }
-
-    private fun findLaunchIntentByLabel(context: Context, query: String): Intent? {
-        val pm = context.packageManager
-        val mainIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return pm.queryIntentActivities(mainIntent, 0).firstOrNull { info ->
-            info.loadLabel(pm).toString().lowercase().contains(query)
-        }?.let { info ->
-            pm.getLaunchIntentForPackage(info.activityInfo.packageName)
-        }
-    }
-
-    fun setTorch(context: Context, on: Boolean): String = "stub-torch"
-    fun adjustVolume(context: Context, mode: VolumeMode): String = "stub-volume"
-    fun setAlarm(context: Context, hour: Int, minute: Int): String = "stub-alarm"
-    fun findContact(context: Context, name: String): Pair<String, String>? = null
-    fun dial(context: Context, number: String) = Unit
 
     fun currentTimeText(): String {
         val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Calendar.getInstance().time)
