@@ -1,4 +1,4 @@
-import json
+from contextlib import closing
 import os
 import sqlite3
 from datetime import UTC, datetime
@@ -52,7 +52,7 @@ class TaskRuntime:
         return connection
 
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute("PRAGMA journal_mode=WAL")
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS agent_tasks (
@@ -82,6 +82,7 @@ class TaskRuntime:
                 "CREATE INDEX IF NOT EXISTS idx_agent_tasks_created "
                 "ON agent_tasks(created_at)"
             )
+            connection.commit()
         if os.name == "posix":
             self._path.chmod(0o600)
 
@@ -102,6 +103,7 @@ class TaskRuntime:
                 "INSERT INTO task_audit VALUES(?,?,?,?)",
                 (str(uuid4()), record.task_id, record.updated_at, action),
             )
+            connection.commit()
 
     def create(self, payload: TaskCreate) -> TaskRecord:
         agent = agent_factory.get(payload.agent_id)
@@ -122,6 +124,7 @@ class TaskRuntime:
                     "INSERT INTO agent_task_inputs(task_id,input_text) VALUES(?,?)",
                     (record.task_id, payload.input_text),
                 )
+                connection.commit()
         return record
 
     def get(self, task_id: str) -> TaskRecord | None:
@@ -174,6 +177,7 @@ class TaskRuntime:
                     "error": "The approved tool failed; details were withheld from the API.",
                 })
             self._save(final, final.status)
+            self._discard_input(task_id)
             return final
 
     def _input_for(self, task_id: str) -> str:
@@ -186,6 +190,13 @@ class TaskRuntime:
             raise ValueError("Task input is unavailable.")
         return str(payload[0])
 
+    def _discard_input(self, task_id: str) -> None:
+        with closing(self._connect()) as connection:
+            connection.execute(
+                "DELETE FROM agent_task_inputs WHERE task_id=?", (task_id,)
+            )
+            connection.commit()
+
     def cancel(self, task_id: str) -> TaskRecord | None:
         with self._lock:
             current = self.get(task_id)
@@ -197,4 +208,5 @@ class TaskRuntime:
                 "status": "cancelled", "updated_at": datetime.now(UTC).isoformat()
             })
             self._save(cancelled, "cancelled")
+            self._discard_input(task_id)
             return cancelled
