@@ -22,6 +22,10 @@ class DeviceActionController(context: Context) {
 
     fun canOpenAppSettings(): Boolean = canResolve(appSettingsIntent())
 
+    fun canOpenSoundSettings(): Boolean = canResolve(Intent(Settings.ACTION_SOUND_SETTINGS))
+
+    fun canOpenNotificationSettings(): Boolean = canResolve(notificationSettingsIntent())
+
     fun openWifiSettings(): Boolean = launch(Intent(Settings.ACTION_WIFI_SETTINGS))
 
     fun openBluetoothSettings(): Boolean = launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
@@ -29,6 +33,14 @@ class DeviceActionController(context: Context) {
     fun openDisplaySettings(): Boolean = launch(Intent(Settings.ACTION_DISPLAY_SETTINGS))
 
     fun openAppSettings(): Boolean = launch(appSettingsIntent())
+
+    fun openSoundSettings(): Boolean = launch(Intent(Settings.ACTION_SOUND_SETTINGS))
+
+    fun openNotificationSettings(): Boolean = launch(notificationSettingsIntent())
+
+    private fun notificationSettingsIntent() = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, appContext.packageName)
+    }
 
     private fun appSettingsIntent() = Intent(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
