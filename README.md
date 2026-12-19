@@ -33,7 +33,7 @@ uvicorn app.main:app --reload
 
 The API is available at `http://127.0.0.1:8000`; interactive docs at `/docs`.
 
-In development, API auth is optional only for direct loopback clients (`127.0.0.1` or `::1`); non-loopback clients are rejected unless a bearer token is configured. To require a bearer token, set `JARVIS_API_AUTH_TOKEN` in the ignored `backend/.env` file. Production mode (`JARVIS_ENV=production`) refuses protected API requests until a non-empty token is configured. Never commit or embed the token in Android source code. See [Security](docs/SECURITY.md).
+In development, API auth is optional only for direct loopback clients (`127.0.0.0/8` or `::1`); non-loopback clients require a configured bearer token and HTTPS. To require a bearer token, set `JARVIS_API_AUTH_TOKEN` in the ignored `backend/.env` file. Production mode (`JARVIS_ENV=production`) refuses protected API requests until a non-empty token is configured. Never commit or embed the token in Android source code. See [Security](docs/SECURITY.md).
 
 To configure Groq and Gemini for local backend testing, follow [Cloud Provider Setup](docs/CLOUD_PROVIDERS_SETUP.md). Provider keys belong in the ignored `backend/.env` file, never in source control.
 
