@@ -6,7 +6,7 @@
 - Workflow step IDs, dependencies, and skill references are validated for duplicates and unknown references.
 - Workflow validation requires every referenced agent to be active and every referenced skill to be enabled.
 - Dependency cycles are detected; invalid plans remain in `draft` and include clear validation errors.
-- Workflows can be listed, retrieved, and revalidated after agent/skill state changes.
+- Workflows can be listed, retrieved, and revalidated after agent/skill state changes.\n- Workflow records are persisted in a local SQLite database and survive backend process restarts. The database path is configurable with `JARVIS_WORKFLOW_DB_PATH` (default: `backend/data/workflows.sqlite3` when launched from the backend directory).
 
 ## API
 - `POST /api/v1/workflows`
@@ -17,7 +17,7 @@
 ## Safety and limitations
 - This phase creates and validates workflow plans only; it does not execute agent prompts, skill code, shell commands, or arbitrary scripts.
 - Skills remain declarative manifests; runtime execution, permission mediation, durable workflow storage, retries, and event-driven integrations are not yet implemented.
-- Registry is in-memory and resets when the backend restarts.
+- Workflow plans are durable in SQLite; agent and skill registries remain in-memory and reset when the backend restarts, so workflows may need revalidation after agents/skills are recreated.
 - A workflow can be revalidated, but validation does not lock referenced agent/skill state. Revalidate immediately before any future execution engine is introduced.
 
 ## Validation coverage
@@ -26,4 +26,4 @@
 - Duplicate step IDs and unknown dependencies.
 - Dependency cycle detection.
 - Revalidation after an agent becomes active.
-- Missing workflow behavior.
+- Missing workflow behavior.\n- Persistence across orchestrator instances using the same SQLite database.
