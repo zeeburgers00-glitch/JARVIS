@@ -26,7 +26,6 @@ def list_models() -> list[ModelDescriptor]:
             display_name=model.model_id,
             kind=model.kind,
             configured=True,
-            available=True,
             capabilities=["chat", "reasoning", "coding", "summarization", "translation"],
         )
         for model in configured
