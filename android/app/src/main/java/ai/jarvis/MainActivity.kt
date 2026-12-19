@@ -79,6 +79,9 @@ import ai.jarvis.data.remote.DirectAiClient
 import ai.jarvis.data.remote.JarvisApi
 import ai.jarvis.data.remote.UpdateChecker
 import ai.jarvis.data.remote.UpdateInfo
+import ai.jarvis.commands.PhoneCommands
+import ai.jarvis.commands.VoiceCommand
+import ai.jarvis.commands.VoiceCommandParser
 import ai.jarvis.device.DeviceActionController
 import ai.jarvis.device.DeviceCapabilitiesProvider
 import ai.jarvis.voice.VoiceController
@@ -166,6 +169,9 @@ class MainActivity : ComponentActivity() {
                 val isThinking = remember { mutableStateOf(false) }
                 val lastReply = remember { mutableStateOf("") }
                 val pulseOn = remember { mutableStateOf(false) }
+                val pendingCallName = remember { mutableStateOf("") }
+                val pendingCallDisplay = remember { mutableStateOf("") }
+                val pendingCallNumber = remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(Unit) {
                     while (true) {
                         pulseOn.value = !pulseOn.value
@@ -199,6 +205,80 @@ class MainActivity : ComponentActivity() {
                 }
                 val deviceController = remember(context) { DeviceActionController(context) }
                 val deviceCapabilities = remember(context) { mutableStateOf(DeviceCapabilitiesProvider(context).read()) }
+                fun resolveContactAndConfirm(name: String) {
+                    coroutineScope.launch {
+                        val found = withContext(Dispatchers.IO) { PhoneCommands.findContact(context, name) }
+                        if (found == null) {
+                            val msg = "Contact nahi mila: $name. Dobara naam bolo."
+                            lastReply.value = msg
+                            addLog("Contact nahi mila: $name")
+                            controllerHolder[0]?.speak(msg)
+                        } else {
+                            pendingCallDisplay.value = found.first
+                            pendingCallNumber.value = found.second
+                            addLog("Call confirm maanga: ${found.first}")
+                        }
+                    }
+                }
+                fun placeCallNumber(number: String) {
+                    try {
+                        PhoneCommands.dial(context, number)
+                        val msg = "Call laga raha hoon"
+                        lastReply.value = msg
+                        addLog("Call lagayi: $number")
+                        controllerHolder[0]?.speak(msg)
+                    } catch (exception: Exception) {
+                        val msg = "Call nahi lagi: ${exception.message?.take(100) ?: "permission check karo"}"
+                        lastReply.value = msg
+                        addLog("Call fail: ${exception.message?.take(100)}")
+                    }
+                }
+                val callPermissionsLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestMultiplePermissions()
+                ) { results ->
+                    val readGranted = results[Manifest.permission.READ_CONTACTS] == true
+                    val callGranted = results[Manifest.permission.CALL_PHONE] == true
+                    val number = pendingCallNumber.value
+                    when {
+                        number != null && callGranted -> {
+                            placeCallNumber(number)
+                            pendingCallNumber.value = null
+                        }
+                        number != null -> Unit
+                        readGranted && pendingCallName.value.isNotBlank() ->
+                            resolveContactAndConfirm(pendingCallName.value)
+                        else -> {
+                            val msg = "Bina contacts/call permission ke call nahi ho sakta. Settings me permission do."
+                            lastReply.value = msg
+                            controllerHolder[0]?.speak(msg)
+                            addLog("Call permission nahi mili")
+                        }
+                    }
+                }
+                fun handleCallCommand(name: String) {
+                    pendingCallName.value = name
+                    val readGranted = ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.READ_CONTACTS
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (readGranted) {
+                        resolveContactAndConfirm(name)
+                    } else {
+                        callPermissionsLauncher.launch(
+                            arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)
+                        )
+                    }
+                }
+                fun executeLocalCommand(command: VoiceCommand): String = when (command) {
+                    is VoiceCommand.OpenApp -> PhoneCommands.openApp(context, command.query)
+                    is VoiceCommand.SetAlarm -> PhoneCommands.setAlarm(context, command.hour, command.minute)
+                    VoiceCommand.TorchOn -> PhoneCommands.setTorch(context, true)
+                    VoiceCommand.TorchOff -> PhoneCommands.setTorch(context, false)
+                    is VoiceCommand.Volume -> PhoneCommands.adjustVolume(context, command.mode)
+                    VoiceCommand.TellTime -> PhoneCommands.currentTimeText()
+                    VoiceCommand.TellDate -> PhoneCommands.currentDateText()
+                    VoiceCommand.TellBattery -> PhoneCommands.batteryText(context)
+                    else -> ""
+                }
                 val controller = remember(context) {
                     VoiceController(
                         context = context,
@@ -207,17 +287,37 @@ class MainActivity : ComponentActivity() {
                             finalTranscript.value = text
                             status.value = "Transcript received"
                             addLog("Suna: $text")
-                            coroutineScope.launch {
-                                isThinking.value = true
-                                val reply = try {
-                                    fetchReply(listOf(AiChatMessage("user", text)))
-                                } catch (exception: Exception) {
-                                    "Maine sun liya, lekin jawab nahi mila. Pehle Settings me API key lagao ya backend server check karo."
+                            val command = VoiceCommandParser.parse(text)
+                            when (command) {
+                                VoiceCommand.StopAll -> {
+                                    controllerHolder[0]?.stopSpeaking()
+                                    controllerHolder[0]?.cancelListening()
+                                    JarvisService.stop(context)
+                                    isListeningUi.value = false
+                                    lastReply.value = "Band kar diya. Jab kaho ON dabao."
+                                    addLog("Voice command: sab band (stop)")
                                 }
-                                isThinking.value = false
-                                lastReply.value = reply
-                                addLog("JARVIS: ${reply.take(160)}")
-                                controllerHolder[0]?.speak(reply.take(900))
+                                is VoiceCommand.CallContact -> handleCallCommand(command.name)
+                                VoiceCommand.None -> {
+                                    coroutineScope.launch {
+                                        isThinking.value = true
+                                        val reply = try {
+                                            fetchReply(listOf(AiChatMessage("user", text)))
+                                        } catch (exception: Exception) {
+                                            "Maine sun liya, lekin jawab nahi mila. Pehle Settings me API key lagao ya backend server check karo."
+                                        }
+                                        isThinking.value = false
+                                        lastReply.value = reply
+                                        addLog("JARVIS: ${reply.take(160)}")
+                                        controllerHolder[0]?.speak(reply.take(900))
+                                    }
+                                }
+                                else -> {
+                                    val reply = executeLocalCommand(command)
+                                    lastReply.value = reply
+                                    addLog("Command chalaya: $reply")
+                                    controllerHolder[0]?.speak(reply.take(900))
+                                }
                             }
                         },
                         onError = { code ->
@@ -231,14 +331,23 @@ class MainActivity : ComponentActivity() {
                         }
                     ).also { controllerHolder[0] = it }
                 }
+                val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { }
                 fun startVoice() {
                     val granted = ContextCompat.checkSelfPermission(
                         context, Manifest.permission.RECORD_AUDIO
                     ) == PackageManager.PERMISSION_GRANTED
                     if (granted) {
                         error.value = ""
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        JarvisService.start(context)
                         controller.startListening(languageTag.value)
-                        addLog("Sunna shuru kiya")
+                        addLog("Sunna shuru kiya (service active)")
                     } else {
                         showMicrophoneRationale.value = true
                     }
@@ -275,6 +384,7 @@ class MainActivity : ComponentActivity() {
                         if (event == Lifecycle.Event.ON_STOP) {
                             controller.cancelListening()
                             controller.stopSpeaking()
+                            JarvisService.stop(context)
                             isListeningUi.value = false
                             status.value = "Voice stopped because JARVIS moved to the background"
                         }
@@ -326,6 +436,42 @@ class MainActivity : ComponentActivity() {
                                     showMicrophoneRationale.value = false
                                     status.value = "Microphone access not requested"
                                 }) { Text("Not now") }
+                            }
+                        )
+                    }
+                    if (pendingCallNumber.value != null) {
+                        AlertDialog(
+                            onDismissRequest = {
+                                pendingCallNumber.value = null
+                                addLog("Call cancel ki (confirm nahi kiya)")
+                            },
+                            title = { Text("Call karein?") },
+                            text = {
+                                Text("${pendingCallDisplay.value}\n${pendingCallNumber.value}")
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    val number = pendingCallNumber.value
+                                    if (number != null) {
+                                        val callGranted = ContextCompat.checkSelfPermission(
+                                            context, Manifest.permission.CALL_PHONE
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (callGranted) {
+                                            placeCallNumber(number)
+                                            pendingCallNumber.value = null
+                                        } else {
+                                            callPermissionsLauncher.launch(
+                                                arrayOf(Manifest.permission.CALL_PHONE)
+                                            )
+                                        }
+                                    }
+                                }) { Text("Call karo") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = {
+                                    pendingCallNumber.value = null
+                                    addLog("Call cancel ki")
+                                }) { Text("Nahi") }
                             }
                         )
                     }
@@ -436,7 +582,7 @@ class MainActivity : ComponentActivity() {
                                         )
                                         Text(
                                             if (isListeningUi.value) "band karo" else if (isThinking.value) "rok do" else "baat karo",
-                                            style = MaterialTheme.typography.bodySmall,
+                                            style               style = MaterialTheme.typography.bodySmall,
                                             color = Color(0xFFC4D0E3)
                                         )
                                     }
