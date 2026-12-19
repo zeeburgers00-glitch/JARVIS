@@ -26,37 +26,42 @@ rate_limiter = InMemoryRateLimiter(
 
 @app.middleware("http")
 async def harden_api(request: Request, call_next):
-    failure = api_auth_failure(
-        request.url.path,
-        request.headers.get("authorization"),
-        settings,
-    )
-    if failure is not None:
-        code, message = failure
-        response = JSONResponse(status_code=code, content={"detail": message})
-    elif (
-        request.headers.get("content-length", "").isdigit()
+    response = None
+    health_path = f"{settings.api_prefix.rstrip('/')}/health"
+
+    # Rate-limit before authentication so invalid bearer-token guesses are throttled too.
+    if request.url.path != health_path:
+        client_key = request.client.host if request.client else "unknown"
+        allowed, retry_after = rate_limiter.check(client_key)
+        if not allowed:
+            response = JSONResponse(
+                status_code=429,
+                content={"detail": "Request rate limit exceeded."},
+                headers={"Retry-After": str(retry_after)},
+            )
+
+    if response is None:
+        failure = api_auth_failure(
+            request.url.path,
+            request.headers.get("authorization"),
+            settings,
+        )
+        if failure is not None:
+            code, message = failure
+            response = JSONResponse(status_code=code, content={"detail": message})
+
+    if (
+        response is None
+        and request.headers.get("content-length", "").isdigit()
         and int(request.headers["content-length"]) > settings.max_request_body_bytes
     ):
         response = JSONResponse(
             status_code=413,
             content={"detail": "Request body exceeds the configured size limit."},
         )
-    else:
-        health_path = f"{settings.api_prefix.rstrip('/')}/health"
-        if request.url.path != health_path:
-            client_key = request.client.host if request.client else "unknown"
-            allowed, retry_after = rate_limiter.check(client_key)
-            if not allowed:
-                response = JSONResponse(
-                    status_code=429,
-                    content={"detail": "Request rate limit exceeded."},
-                    headers={"Retry-After": str(retry_after)},
-                )
-            else:
-                response = await call_next(request)
-        else:
-            response = await call_next(request)
+
+    if response is None:
+        response = await call_next(request)
 
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
