@@ -17,9 +17,15 @@ backend/data/
 local.properties
 *.jks
 *.keystore
+# Built APK artifacts are published via GitHub Releases/Actions, never committed.
+*.apk
+*.aab
+release-output/
 
 # IDE / OS
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
+
+*.egg-info/

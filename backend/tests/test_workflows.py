@@ -15,8 +15,10 @@ def client(monkeypatch: pytest.MonkeyPatch, tmp_path) -> TestClient:
     from app.core.skill_registry import SkillRegistry
     from app.core.workflow_orchestrator import WorkflowOrchestrator
 
-    agents = AgentFactory()
-    skills = SkillRegistry()
+    # Isolated tmp stores: the no-arg defaults point at the real development
+    # DB (data/registries.sqlite3), which made reruns collide on fixed IDs.
+    agents = AgentFactory(str(tmp_path / "agents.sqlite3"))
+    skills = SkillRegistry(str(tmp_path / "skills.sqlite3"))
     monkeypatch.setattr(agents_api, "agent_factory", agents)
     monkeypatch.setattr(skills_api, "skill_registry", skills)
     monkeypatch.setattr("app.core.workflow_orchestrator.agent_factory", agents)

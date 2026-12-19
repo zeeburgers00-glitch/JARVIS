@@ -1,11 +1,14 @@
 package ai.jarvis.data.local
 
+import ai.jarvis.BuildConfig
 import android.content.Context
 import android.net.Uri
 
 /**
  * Stores the backend base URL in private app preferences.
- * Cleartext is accepted only for explicit loopback development endpoints.
+ * Cleartext is accepted only for explicit loopback endpoints, plus (in
+ * debug builds only) literal private-LAN addresses for a backend PC on
+ * the same trusted Wi-Fi.
  */
 class ApiEndpointStore(context: Context) {
     private val preferences = context.getSharedPreferences(
@@ -19,7 +22,8 @@ class ApiEndpointStore(context: Context) {
     fun saveEndpoint(value: String) {
         val normalized = value.trim().let { if (it.endsWith("/")) it else "$it/" }
         require(isAllowedEndpoint(normalized)) {
-            "Use an HTTPS URL, or HTTP only for localhost or 127.0.0.1."
+            "Use an HTTPS URL, or HTTP only for localhost, 127.0.0.1 " +
+                "(debug builds also allow a private LAN IP like 192.168.1.10)."
         }
         check(preferences.edit().putString(KEY_ENDPOINT, normalized).commit()) {
             "Could not save backend URL."
@@ -40,8 +44,13 @@ class ApiEndpointStore(context: Context) {
             return false
         }
         if (!uri.path.orEmpty().endsWith("/")) return false
-        return scheme == "https" ||
-            (scheme == "http" && host in LOOPBACK_HOSTS)
+        if (scheme == "https") return true
+        if (scheme != "http") return false
+        if (host in LOOPBACK_HOSTS) return true
+        // Debug (personal sideload) builds may use a backend on a trusted
+        // private LAN address over HTTP. Release builds stay HTTPS-only;
+        // the debug network-security config is what permits the cleartext.
+        return BuildConfig.DEBUG && isPrivateLanHost(host)
     }
 
     private companion object {
