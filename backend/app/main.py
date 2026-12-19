@@ -14,7 +14,7 @@ logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.I
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.1.0",
+    version=settings.app_version,
     description="Foundation API for the JARVIS Android assistant.",
 )
 app.include_router(router, prefix=settings.api_prefix)
@@ -76,3 +76,18 @@ async def harden_api(request: Request, call_next):
 @app.get("/", include_in_schema=False)
 def root() -> dict[str, str]:
     return {"service": "JARVIS API", "docs": "/docs"}
+
+
+# CORS is opt-in (JARVIS_CORS_ORIGINS) and registered last so it stays the
+# outermost middleware: browser preflight requests are answered before
+# rate limiting / authentication, exactly as browsers expect.
+if settings.cors_origins:
+    from fastapi.middleware.cors import CORSMiddleware
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )

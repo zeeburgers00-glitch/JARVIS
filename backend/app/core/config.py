@@ -1,19 +1,45 @@
+import json
 from functools import lru_cache
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     app_name: str = "JARVIS API"
+    app_version: str = "0.2.0"
     environment: str = "development"
     api_prefix: str = "/api/v1"
     log_level: str = "INFO"
     api_auth_token: SecretStr | None = None
+    # Development opt-in: permit HTTP bearer-token access from private LAN
+    # addresses (phone on the same Wi-Fi as the backend PC). Default off so
+    # production keeps failing closed; never enable on untrusted networks.
+    allow_insecure_lan: bool = False
+    # Browser origins for CORS, e.g. "http://localhost:3000,https://example.com"
+    # or a JSON list. Empty (default) disables CORS entirely.
+    cors_origins: list[str] = Field(default_factory=list)
     rate_limit_requests: int = 120
     rate_limit_window_seconds: int = 60
     rate_limit_max_clients: int = 10_000
     max_request_body_bytes: int = 1_048_576
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_cors_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            text = value.strip()
+            if not text:
+                return []
+            if text.startswith("["):
+                try:
+                    parsed = json.loads(text)
+                except ValueError:
+                    parsed = None
+                if isinstance(parsed, list):
+                    return parsed
+            return [item.strip() for item in text.split(",") if item.strip()]
+        return value
 
     # All inference providers are opt-in. Never place credentials in source control.
     local_model_enabled: bool = False

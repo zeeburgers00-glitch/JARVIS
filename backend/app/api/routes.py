@@ -34,7 +34,11 @@ def health() -> dict[str, str]:
 @router.get("/version", tags=["system"])
 def version() -> dict[str, str]:
     settings = get_settings()
-    return {"name": settings.app_name, "version": "0.1.0", "environment": settings.environment}
+    return {
+        "name": settings.app_name,
+        "version": settings.app_version,
+        "environment": settings.environment,
+    }
 
 
 @router.post(
