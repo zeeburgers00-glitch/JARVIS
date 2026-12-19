@@ -10,7 +10,7 @@ The Android client is a Kotlin + Jetpack Compose application targeting Android S
 - Android Photo Picker and on-device Latin-script OCR using ML Kit.
 - Device capability summary and explicit shortcuts to Android-owned settings screens. JARVIS does not silently toggle protected system settings.
 
-## Liquid Glass UI\n\nThe Android app uses a consistent dark, translucent Liquid Glass-inspired system for panels, action buttons, inputs, and section surfaces. The implementation is native Compose layering and gradients with readable contrast; it does not claim platform-private optical refraction.\n\n## Build
+## Liquid Glass UI\n\nThe Android app uses a consistent dark, translucent Liquid Glass-inspired system for panels, action buttons, inputs, and section surfaces. The AI chat screen uses the existing `/ai/chat` backend route, defaults to local-only privacy mode, and requires an explicit per-request switch before allowing cloud routing. The implementation is native Compose layering and gradients with readable contrast; it does not claim platform-private optical refraction.\n\n## Build
 Open this directory in Android Studio with JDK 17 and Android SDK Platform 35 installed, or run:
 
 ```bash
