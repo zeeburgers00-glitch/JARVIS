@@ -1,6 +1,6 @@
 # Delivery Phases
 
-- [ ] Phase 1 — Foundation (Android/Backend scaffold, Room, API client, capability detection, security baseline, tests, CI; final Android CI verification underway).
+- [x] Phase 1 — Foundation implementation committed: FastAPI backend, Android Compose shell, Room storage, Retrofit API client, device capability detection, security baseline, documentation, tests and CI. Backend tests and Ruff pass; Android debug-build verification is still pending.
 - [ ] Phase 2 — AI brain and model router.
 - [ ] Phase 3 — Agent factory and lifecycle.
 - [ ] Phase 4 — Skills registry and permissions.
