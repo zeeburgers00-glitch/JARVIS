@@ -29,6 +29,10 @@
 - No continuous camera access, background capture, root access, hidden UI automation, or broad media permission.
 - Automation proposals are declarative and allowlisted; approval is not execution.
 
+## Implementation status
+
+Implementation and CI validation are complete. Physical-device acceptance remains external and is listed below.
+
 ## Remaining validation
 - Confirm OCR output on a physical Android device with printed Latin text.
 - Confirm image picker cancellation and unreadable/corrupt image handling.
