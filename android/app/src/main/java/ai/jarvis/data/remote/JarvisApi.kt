@@ -1,5 +1,7 @@
 package ai.jarvis.data.remote
 
+import ai.jarvis.data.local.ApiTokenStore
+import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
@@ -96,11 +98,39 @@ interface JarvisApi {
     ): AiChatResponse
 
     companion object {
-        fun create(baseUrl: String): JarvisApi =
-            Retrofit.Builder()
+        /**
+         * Creates an API client that reads the optional owner token at request time.
+         * The token is attached only to HTTPS endpoints or Android emulator loopback.
+         */
+        fun create(
+            baseUrl: String,
+            tokenStore: ApiTokenStore? = null
+        ): JarvisApi {
+            val client = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    val request = chain.request()
+                    val token = tokenStore?.readToken()
+                    val secureTransport = baseUrl.startsWith("https://", ignoreCase = true) ||
+                        baseUrl.contains("10.0.2.2", ignoreCase = true) ||
+                        baseUrl.contains("localhost", ignoreCase = true) ||
+                        baseUrl.contains("127.0.0.1")
+                    val authenticatedRequest = if (!token.isNullOrBlank() && secureTransport) {
+                        request.newBuilder()
+                            .header("Authorization", "Bearer $token")
+                            .build()
+                    } else {
+                        request
+                    }
+                    chain.proceed(authenticatedRequest)
+                }
+                .build()
+
+            return Retrofit.Builder()
                 .baseUrl(baseUrl)
+                .client(client)
                 .addConverterFactory(GsonConverterFactory.create())
                 .build()
                 .create(JarvisApi::class.java)
+        }
     }
 }
