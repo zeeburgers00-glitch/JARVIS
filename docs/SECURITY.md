@@ -26,6 +26,9 @@
 - Never automate password entry, banking approvals, payment confirmation, or other high-risk protected actions.
 
 ## Android safety
+- The Android API token store encrypts the owner token with an AES-GCM key held by Android Keystore; the key is non-exportable and ciphertext is stored in private app preferences.
+- The Retrofit client reads the token at request time and sends it only over HTTPS or to exact loopback hostnames (localhost, 127.0.0.1, or 10.0.2.2). It does not forward the token to arbitrary cleartext hosts.
+- The token store exposes save, read, and clear operations. A user-facing token-entry/pairing flow and device-specific revocation are not implemented yet; do not treat this as complete device pairing.
 - No root access, privilege escalation, hidden monitoring, or Android security bypasses.
 - Request Android permissions only when a feature is invoked and explain why.
 - Accessibility service, if later added, must be user-enabled and limited to transparent assistive workflows.
