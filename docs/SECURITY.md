@@ -40,3 +40,15 @@
 ## Input and reporting
 - Validate all API input with Pydantic and cap free-text lengths.
 - Report security issues privately to the project maintainer; do not publish secrets in issues.
+
+
+## Phase 9 hardening
+- API requests are rate-limited before bearer-token validation so invalid-token guessing is throttled. Defaults are 120 requests per client per 60 seconds, with a bounded 10,000-key in-memory tracker.
+- Rate-limit counters are process-local and reset when the backend restarts. Multiple workers have independent counters; do not treat this as distributed abuse protection.
+- The limiter uses the direct ASGI peer address and does not trust arbitrary `X-Forwarded-For` or similar headers. Configure trusted proxy handling explicitly if a reverse proxy is introduced.
+- Request bodies are capped at 1 MiB by default. The ASGI middleware enforces the cap for both declared Content-Length and streamed/chunked bodies.
+- Responses include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and a restrictive `Permissions-Policy`. HSTS is emitted only for HTTPS requests.
+- Security limits are configurable through `JARVIS_RATE_LIMIT_REQUESTS`, `JARVIS_RATE_LIMIT_WINDOW_SECONDS`, `JARVIS_RATE_LIMIT_MAX_CLIENTS`, and `JARVIS_MAX_REQUEST_BODY_BYTES`; all must be positive.
+- SQLite stores use WAL journaling and `synchronous=NORMAL`. WAL improves local concurrency but does not make shared network filesystems safe.
+- Internal SQLite backup helpers use SQLite's online backup API, run `integrity_check`, write to a same-directory temporary file, and atomically replace the destination. POSIX backup files are owner-only. No public database backup/export endpoint exists.
+- GitHub Actions runs `pip-audit --local` against installed Python packages in addition to tests and Ruff. A clean audit is a point-in-time dependency check, not a guarantee that future versions remain vulnerability-free.
