@@ -119,7 +119,7 @@ interface JarvisApi {
                     val request = chain.request()
                     val token = tokenStore?.readToken()
                     val secureTransport = request.url.isHttps ||
-                        request.url.host in setOf("localhost", "127.0.0.1", "10.0.2.2")
+                        request.url.host in setOf("localhost", "127.0.0.1")
                     val authenticatedRequest = if (!token.isNullOrBlank() && secureTransport) {
                         request.newBuilder()
                             .header("Authorization", "Bearer $token")
