@@ -19,7 +19,7 @@ class ApiEndpointStore(context: Context) {
     fun saveEndpoint(value: String) {
         val normalized = value.trim().let { if (it.endsWith("/")) it else "$it/" }
         require(isAllowedEndpoint(normalized)) {
-            "Use an HTTPS URL, or HTTP only for localhost, 127.0.0.1, or 10.0.2.2."
+            "Use an HTTPS URL, or HTTP only for localhost or 127.0.0.1."
         }
         check(preferences.edit().putString(KEY_ENDPOINT, normalized).commit()) {
             "Could not save backend URL."
@@ -46,6 +46,6 @@ class ApiEndpointStore(context: Context) {
 
     private companion object {
         const val KEY_ENDPOINT = "backend_base_url"
-        val LOOPBACK_HOSTS = setOf("localhost", "127.0.0.1", "10.0.2.2")
+        val LOOPBACK_HOSTS = setOf("localhost", "127.0.0.1")
     }
 }
