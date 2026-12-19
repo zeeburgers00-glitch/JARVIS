@@ -82,44 +82,9 @@ object PhoneCommands {
         }
     }
 
-    @SuppressLint("MissingPermission")
-    fun setTorch(context: Context, on: Boolean): String {
-        return try {
-            val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            val cameraId = manager.cameraIdList.firstOrNull { id ->
-                manager.getCameraCharacteristics(id)
-                    .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            } ?: return "Is phone par torch/flash nahi mila"
-            manager.setTorchMode(cameraId, on)
-            if (on) "Torch ON kar di hai" else "Torch OFF kar di hai"
-        } catch (exception: Exception) {
-            "Torch nahi chala: ${exception.message?.take(80) ?: "camera busy"}"
-        }
-    }
+    fun setTorch(context: Context, on: Boolean): String = "stub-torch"
 
-    fun adjustVolume(context: Context, mode: VolumeMode): String {
-        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        val message = when (mode) {
-            VolumeMode.Up -> {
-                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
-                "Volume barha di hai"
-            }
-            VolumeMode.Down -> {
-                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
-                "Volume kam kar di hai"
-            }
-            VolumeMode.Mute -> {
-                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, AudioManager.FLAG_SHOW_UI)
-                "Awaz band (mute) kar di hai"
-            }
-            VolumeMode.Full -> {
-                audio.setStreamVolume(AudioManager.STREAM_MUSIC, max, AudioManager.FLAG_SHOW_UI)
-                "Volume full kar diya hai"
-            }
-        }
-        return "$message (abhi level ${audio.getStreamVolume(AudioManager.STREAM_MUSIC)}/$max)"
-    }
+    fun adjustVolume(context: Context, mode: VolumeMode): String = "stub-volume"
 
     fun setAlarm(context: Context, hour: Int, minute: Int): String {
         return try {
