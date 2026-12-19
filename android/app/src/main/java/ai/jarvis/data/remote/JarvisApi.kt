@@ -7,11 +7,32 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.Header
+import retrofit2.http.Path
+import retrofit2.http.Query
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
 
 data class HealthResponse(val status: String)
+data class MemoryCreateRequest(
+    val title: String,
+    val content: String,
+    val kind: String = "note"
+)
+data class MemoryRecordResponse(
+    val memory_id: String,
+    val title: String,
+    val content: String,
+    val kind: String,
+    val created_at: String,
+    val updated_at: String
+)
+data class MemorySearchResponse(
+    val items: List<MemoryRecordResponse>,
+    val count: Int
+)
 data class LearningCourseResponse(
     val id: String,
     val title: String,
@@ -101,6 +122,25 @@ data class AiChatResponse(
 )
 
 interface JarvisApi {
+    @POST("memory")
+    suspend fun createMemory(
+        @Header("X-JARVIS-Memory-Key") memoryKey: String,
+        @Body request: MemoryCreateRequest
+    ): MemoryRecordResponse
+
+    @GET("memory")
+    suspend fun searchMemory(
+        @Header("X-JARVIS-Memory-Key") memoryKey: String,
+        @Query("query") query: String? = null,
+        @Query("limit") limit: Int = 50
+    ): MemorySearchResponse
+
+    @DELETE("memory/{memory_id}")
+    suspend fun deleteMemory(
+        @Header("X-JARVIS-Memory-Key") memoryKey: String,
+        @Path("memory_id") memoryId: String
+    )
+    
     @GET("learning/courses")
     suspend fun learningCourses(): List<LearningCourseResponse>
 
