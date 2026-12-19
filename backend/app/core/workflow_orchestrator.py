@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -47,6 +48,8 @@ class WorkflowOrchestrator:
                 connection.commit()
             finally:
                 connection.close()
+            if os.name == "posix":
+                self._storage_path.chmod(0o600)
 
     @staticmethod
     def validate(payload: WorkflowCreate) -> list[str]:
