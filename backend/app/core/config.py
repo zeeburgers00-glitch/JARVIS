@@ -15,24 +15,24 @@ class Settings(BaseSettings):
     local_model_enabled: bool = False
     local_model_id: str = "local-model"
     local_model_base_url: str = "http://127.0.0.1:8080/v1"
-    local_model_api_key: SecretStr | None = None
+    local_model_api_key: str | None = None
 
     # Optional generic OpenAI-compatible cloud endpoint.
     cloud_model_enabled: bool = False
     cloud_model_id: str = "cloud-model"
     cloud_model_base_url: str | None = None
-    cloud_model_api_key: SecretStr | None = None
+    cloud_model_api_key: str | None = None
 
     # Dedicated providers; disabled until explicitly configured by the owner.
     groq_enabled: bool = False
     groq_model_id: str = "llama-3.3-70b-versatile"
     groq_base_url: str = "https://api.groq.com/openai/v1"
-    groq_api_key: SecretStr | None = None
+    groq_api_key: str | None = None
 
     gemini_enabled: bool = False
     gemini_model_id: str = "gemini-2.5-flash"
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
-    gemini_api_key: SecretStr | None = None
+    gemini_api_key: str | None = None
 
     workflow_db_path: str = "data/workflows.sqlite3"
     registry_db_path: str = "data/registries.sqlite3"
