@@ -48,3 +48,11 @@ class AutomationPlan(AutomationPlanCreate):
 
 def plan_expiry() -> datetime:
     return datetime.now(UTC) + timedelta(minutes=15)
+
+
+class AutomationApproval(BaseModel):
+    approval_token: str = Field(min_length=32, max_length=128)
+
+
+class AutomationPlanCreated(AutomationPlan):
+    approval_token: str
