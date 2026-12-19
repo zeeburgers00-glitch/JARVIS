@@ -56,3 +56,19 @@ def test_development_without_token_remains_loopback_compatible(monkeypatch) -> N
     client = TestClient(app)
 
     assert client.get("/api/v1/config").status_code == 200
+
+
+
+def test_device_registration_requires_owner_token_when_configured(monkeypatch) -> None:
+    monkeypatch.setattr(
+        main_module,
+        "settings",
+        Settings(api_auth_token=SecretStr("owner-test-token")),
+    )
+    client = TestClient(app)
+
+    response = client.post(
+        "/api/v1/device/register",
+        json={"device_id": "c8e0a9f0-4b70-4e75-8a9e-39c8a7ed2b63"},
+    )
+    assert response.status_code == 401
