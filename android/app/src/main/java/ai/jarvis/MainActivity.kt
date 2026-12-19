@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,12 +21,23 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import ai.jarvis.data.local.ApiTokenStore
+import ai.jarvis.data.local.ApiEndpointStore
+import ai.jarvis.data.local.DeviceIdentityStore
+import ai.jarvis.data.remote.JarvisApi
+import ai.jarvis.data.remote.DeviceRegistrationRequest
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +49,9 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import ai.jarvis.device.DeviceActionController
 import ai.jarvis.device.DeviceCapabilitiesProvider
 import ai.jarvis.voice.VoiceController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,6 +59,25 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 val context = LocalContext.current
+                val lifecycleOwner = LocalLifecycleOwner.current
+                val apiTokenStore = remember(context) { ApiTokenStore(context) }
+                val apiEndpointStore = remember(context) { ApiEndpointStore(context) }
+                val deviceIdentityStore = remember(context) { DeviceIdentityStore(context) }
+                val deviceRegistrationStatus = remember { mutableStateOf("This app installation is not registered with the backend") }
+                val defaultApiBaseUrl = BuildConfig.JARVIS_API_BASE_URL
+                val apiBaseUrl = remember(apiEndpointStore) {
+                    mutableStateOf(apiEndpointStore.readEndpoint(defaultApiBaseUrl))
+                }
+                val apiEndpointInput = remember(apiBaseUrl.value) { mutableStateOf(apiBaseUrl.value) }
+                val apiEndpointStatus = remember { mutableStateOf("Using configured backend URL") }
+                val apiTokenInput = remember { mutableStateOf("") }
+                val hasSavedApiToken = remember { mutableStateOf(apiTokenStore.readToken() != null) }
+                val apiTokenStatus = remember { mutableStateOf("No backend token saved") }
+                val apiConnectionStatus = remember { mutableStateOf("Backend connection not tested") }
+                val apiClient = remember(apiBaseUrl.value, apiTokenStore) {
+                    JarvisApi.create(apiBaseUrl.value, apiTokenStore)
+                }
+                val coroutineScope = rememberCoroutineScope()
                 val partialTranscript = remember { mutableStateOf("") }
                 val finalTranscript = remember { mutableStateOf("") }
                 val status = remember { mutableStateOf("Voice is off") }
@@ -79,8 +113,19 @@ class MainActivity : ComponentActivity() {
                         onReady = { listening -> status.value = if (listening) "Listening…" else "Not listening" }
                     )
                 }
-                DisposableEffect(controller) {
-                    onDispose { controller.shutdown() }
+                DisposableEffect(controller, lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_STOP) {
+                            controller.cancelListening()
+                            controller.stopSpeaking()
+                            status.value = "Voice stopped because JARVIS moved to the background"
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                        controller.shutdown()
+                    }
                 }
                 DisposableEffect(textRecognizer) {
                     onDispose { textRecognizer.close() }
@@ -130,6 +175,110 @@ class MainActivity : ComponentActivity() {
                         Text("JARVIS", style = MaterialTheme.typography.headlineLarge)
                         Spacer(Modifier.height(8.dp))
                         Text("Voice Intelligence", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(20.dp))
+                        Text("Backend connection", style = MaterialTheme.typography.titleMedium)
+                        Text("Configure an HTTPS backend. HTTP is allowed only for localhost or 127.0.0.1; use HTTPS for a backend running on another device or computer.")
+                        OutlinedTextField(
+                            value = apiEndpointInput.value,
+                            onValueChange = { apiEndpointInput.value = it },
+                            label = { Text("Backend base URL") },
+                            singleLine = true
+                        )
+                        Button(
+                            onClick = {
+                                try {
+                                    apiEndpointStore.saveEndpoint(apiEndpointInput.value)
+                                    apiBaseUrl.value = apiEndpointStore.readEndpoint(defaultApiBaseUrl)
+                                    apiEndpointInput.value = apiBaseUrl.value
+                                    apiEndpointStatus.value = "Backend URL saved"
+                                    apiConnectionStatus.value = "Connection not tested"
+                                } catch (exception: IllegalArgumentException) {
+                                    apiEndpointStatus.value = exception.message ?: "Invalid backend URL"
+                                } catch (exception: Exception) {
+                                    apiEndpointStatus.value = exception.message ?: "Could not save backend URL"
+                                }
+                            },
+                            enabled = apiEndpointInput.value.isNotBlank()
+                        ) { Text("Save backend URL") }
+                        Button(onClick = {
+                            apiEndpointStore.clearEndpoint()
+                            apiBaseUrl.value = defaultApiBaseUrl
+                            apiEndpointInput.value = defaultApiBaseUrl
+                            apiEndpointStatus.value = "Restored default backend URL"
+                            apiConnectionStatus.value = "Connection not tested"
+                        }) { Text("Reset backend URL") }
+                        Text(apiEndpointStatus.value)
+                        Text("Backend security", style = MaterialTheme.typography.titleMedium)
+                        Text("Owner API token is encrypted with Android Keystore and is never shown again after saving.")
+                        OutlinedTextField(
+                            value = apiTokenInput.value,
+                            onValueChange = { apiTokenInput.value = it },
+                            label = { Text("Owner API token") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true
+                        )
+                        Button(
+                            enabled = apiTokenInput.value.isNotBlank(),
+                            onClick = {
+                                try {
+                                    apiTokenStore.saveToken(apiTokenInput.value.trim())
+                                    apiTokenInput.value = ""
+                                    hasSavedApiToken.value = true
+                                    apiTokenStatus.value = "Owner token saved securely on this device"
+                                } catch (exception: Exception) {
+                                    apiTokenStatus.value = "Could not save token: ${exception.message ?: "Unknown error"}"
+                                }
+                            }
+                        ) { Text("Save token securely") }
+                        Button(
+                            enabled = hasSavedApiToken.value,
+                            onClick = {
+                                apiTokenStore.clearToken()
+                                hasSavedApiToken.value = false
+                                apiTokenInput.value = ""
+                                apiTokenStatus.value = "Saved owner token cleared from this device"
+                            }
+                        ) { Text("Clear saved token") }
+                        Text(if (hasSavedApiToken.value) "Token status: saved" else "Token status: not saved")
+                        Text(apiTokenStatus.value)
+                        Button(onClick = {
+                            apiConnectionStatus.value = "Connecting…"
+                            coroutineScope.launch {
+                                try {
+                                    val response = withContext(Dispatchers.IO) { apiClient.health() }
+                                    apiConnectionStatus.value = "Backend response: ${response.status}"
+                                } catch (exception: Exception) {
+                                    apiConnectionStatus.value = "Connection failed: ${exception.message ?: "Check backend URL and network"}"
+                                }
+                            }
+                        }) { Text("Test backend connection") }
+                        Text("Backend URL: ${apiBaseUrl.value}")
+                        Text(apiConnectionStatus.value)
+                        Text("Device registration", style = MaterialTheme.typography.titleMedium)
+                        Text("Registration sends a random app-install ID, device label, Android API level, and app version only after you tap the button. It does not send hardware identifiers.")
+                        Button(onClick = {
+                            deviceRegistrationStatus.value = "Registering this app installation…"
+                            val request = DeviceRegistrationRequest(
+                                device_id = deviceIdentityStore.getOrCreateId(),
+                                device_label = "${Build.MANUFACTURER} ${Build.MODEL}".take(80),
+                                android_api_level = Build.VERSION.SDK_INT,
+                                app_version = BuildConfig.VERSION_NAME
+                            )
+                            coroutineScope.launch {
+                                try {
+                                    val response = withContext(Dispatchers.IO) {
+                                        apiClient.registerDevice(request)
+                                    }
+                                    deviceRegistrationStatus.value =
+                                        "Registered: ${response.device_label} · ${response.device_id}"
+                                } catch (exception: Exception) {
+                                    deviceRegistrationStatus.value =
+                                        "Registration failed: ${exception.message ?: "Check backend URL and owner token"}"
+                                }
+                            }
+                        }) { Text("Register this device") }
+                        Text(deviceRegistrationStatus.value)
+                        Spacer(Modifier.height(12.dp))
                         Spacer(Modifier.height(16.dp))
                         Text("Vision · On-device OCR", style = MaterialTheme.typography.titleMedium)
                         Text("Images are selected through Android Photo Picker and processed on this device. JARVIS does not upload the image.")

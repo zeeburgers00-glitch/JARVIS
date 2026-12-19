@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,12 +26,15 @@ class WorkflowOrchestrator:
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self._storage_path, timeout=5.0)
         connection.execute("PRAGMA busy_timeout = 5000")
+        connection.execute("PRAGMA synchronous=NORMAL")
         return connection
 
     def _initialize_storage(self) -> None:
         with self._lock:
             connection = self._connect()
             try:
+                connection.execute("PRAGMA journal_mode=WAL")
+                connection.execute("PRAGMA synchronous=NORMAL")
                 connection.execute(
                     """
                     CREATE TABLE IF NOT EXISTS workflows (
@@ -47,6 +51,8 @@ class WorkflowOrchestrator:
                 connection.commit()
             finally:
                 connection.close()
+            if os.name == "posix":
+                self._storage_path.chmod(0o600)
 
     @staticmethod
     def validate(payload: WorkflowCreate) -> list[str]:
@@ -137,6 +143,20 @@ class WorkflowOrchestrator:
                     (workflow_id,),
                 ).fetchone()
                 return WorkflowRecord.model_validate_json(row[0]) if row else None
+            finally:
+                connection.close()
+
+    def delete(self, workflow_id: str) -> bool:
+        """Delete a saved workflow plan without executing or modifying its agents."""
+        with self._lock:
+            connection = self._connect()
+            try:
+                cursor = connection.execute(
+                    "DELETE FROM workflows WHERE workflow_id = ?",
+                    (workflow_id,),
+                )
+                connection.commit()
+                return cursor.rowcount > 0
             finally:
                 connection.close()
 

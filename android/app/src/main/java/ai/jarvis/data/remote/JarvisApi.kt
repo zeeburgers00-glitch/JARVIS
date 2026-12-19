@@ -1,5 +1,7 @@
 package ai.jarvis.data.remote
 
+import ai.jarvis.data.local.ApiTokenStore
+import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
@@ -9,11 +11,19 @@ import retrofit2.http.POST
 data class HealthResponse(val status: String)
 data class VersionResponse(val name: String, val version: String, val environment: String)
 data class DeviceRegistrationRequest(
+    val device_id: String,
     val device_label: String,
     val android_api_level: Int,
     val app_version: String
 )
-data class DeviceRegistrationResponse(val status: String, val device_label: String)
+data class DeviceRegistrationResponse(
+    val device_id: String,
+    val device_label: String,
+    val android_api_level: Int?,
+    val app_version: String,
+    val created_at: String,
+    val last_seen_at: String
+)
 data class DeviceCapabilitiesResponse(
     val supported_modes: List<String>,
     val cloud_models_enabled: Boolean,
@@ -96,11 +106,37 @@ interface JarvisApi {
     ): AiChatResponse
 
     companion object {
-        fun create(baseUrl: String): JarvisApi =
-            Retrofit.Builder()
+        /**
+         * Creates an API client that reads the optional owner token at request time.
+         * The token is attached only to HTTPS endpoints or exact app-local loopback hosts.
+         */
+        fun create(
+            baseUrl: String,
+            tokenStore: ApiTokenStore? = null
+        ): JarvisApi {
+            val client = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    val request = chain.request()
+                    val token = tokenStore?.readToken()
+                    val secureTransport = request.url.isHttps ||
+                        request.url.host in setOf("localhost", "127.0.0.1")
+                    val authenticatedRequest = if (!token.isNullOrBlank() && secureTransport) {
+                        request.newBuilder()
+                            .header("Authorization", "Bearer $token")
+                            .build()
+                    } else {
+                        request
+                    }
+                    chain.proceed(authenticatedRequest)
+                }
+                .build()
+
+            return Retrofit.Builder()
                 .baseUrl(baseUrl)
+                .client(client)
                 .addConverterFactory(GsonConverterFactory.create())
                 .build()
                 .create(JarvisApi::class.java)
+        }
     }
 }

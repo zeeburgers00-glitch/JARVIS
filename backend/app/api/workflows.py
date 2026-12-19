@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Response, status
 
 from app.core.workflow_orchestrator import workflow_orchestrator
 from app.schemas.workflow import WorkflowCreate, WorkflowRecord
@@ -30,3 +30,11 @@ def validate_workflow(workflow_id: str) -> WorkflowRecord:
     if workflow is None:
         raise HTTPException(status_code=404, detail="Workflow not found.")
     return workflow
+
+
+@router.delete("/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_workflow(workflow_id: str) -> Response:
+    deleted = workflow_orchestrator.delete(workflow_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Workflow not found.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

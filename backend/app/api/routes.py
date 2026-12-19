@@ -1,4 +1,6 @@
-from fastapi import APIRouter
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, status
 
 from app.api.agents import router as agents_router
 from app.api.ai import router as ai_router
@@ -6,7 +8,12 @@ from app.api.automation import router as automation_router
 from app.api.skills import router as skills_router
 from app.api.workflows import router as workflows_router
 from app.core.config import get_settings
-from app.schemas.device import DeviceCapabilities, DeviceRegistration
+from app.core.device_registry import DeviceRegistry
+from app.schemas.device import (
+    DeviceCapabilities,
+    DeviceRegistration,
+    RegisteredDevice,
+)
 from app.schemas.diagnostics import DiagnosticsReport
 
 router = APIRouter()
@@ -15,6 +22,8 @@ router.include_router(automation_router)
 router.include_router(agents_router)
 router.include_router(skills_router)
 router.include_router(workflows_router)
+
+device_registry = DeviceRegistry(get_settings().registry_db_path)
 
 
 @router.get("/health", tags=["system"])
@@ -28,15 +37,36 @@ def version() -> dict[str, str]:
     return {"name": settings.app_name, "version": "0.1.0", "environment": settings.environment}
 
 
-@router.post("/device/register", tags=["device"])
-def register_device(payload: DeviceRegistration) -> dict[str, str]:
-    # Phase 1 intentionally avoids persistent device identity or personal identifiers.
-    return {"status": "accepted", "device_label": payload.device_label}
+@router.post(
+    "/device/register",
+    tags=["device"],
+    response_model=RegisteredDevice,
+)
+def register_device(payload: DeviceRegistration) -> RegisteredDevice:
+    return device_registry.register(payload)
+
+
+@router.get(
+    "/device/registered",
+    tags=["device"],
+    response_model=list[RegisteredDevice],
+)
+def list_registered_devices() -> list[RegisteredDevice]:
+    return device_registry.list()
+
+
+@router.delete(
+    "/device/register/{device_id}",
+    tags=["device"],
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def forget_device(device_id: UUID) -> None:
+    if not device_registry.delete(device_id):
+        raise HTTPException(status_code=404, detail="Device registration not found.")
 
 
 @router.get("/device/capabilities", tags=["device"])
 def device_capabilities() -> DeviceCapabilities:
-    # Client reports its own capabilities; server returns a conservative baseline.
     return DeviceCapabilities(
         supported_modes=["lite", "standard"],
         cloud_models_enabled=False,
@@ -51,5 +81,4 @@ def public_config() -> dict[str, object]:
 
 @router.post("/diagnostics", tags=["diagnostics"])
 def diagnostics(payload: DiagnosticsReport) -> dict[str, str]:
-    # Do not persist diagnostic payloads in Phase 1.
     return {"status": "received", "report_type": payload.report_type}

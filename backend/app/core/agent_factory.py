@@ -2,14 +2,21 @@ from datetime import UTC, datetime
 from threading import RLock
 from uuid import uuid4
 
+from app.core.config import get_settings
+from app.core.registry_store import RegistryStore
 from app.schemas.agent import AgentCreate, AgentRecord
 
 
 class AgentFactory:
     """Creates declarative agent profiles; it never executes generated code."""
 
-    def __init__(self) -> None:
-        self._agents: dict[str, AgentRecord] = {}
+    def __init__(self, storage_path: str | None = None) -> None:
+        self._store = RegistryStore(
+            storage_path or get_settings().registry_db_path, "agents"
+        )
+        self._agents: dict[str, AgentRecord] = {
+            record.id: record for record in self._store.list(AgentRecord)
+        }
         self._lock = RLock()
 
     def create(self, payload: AgentCreate) -> AgentRecord:
@@ -20,6 +27,7 @@ class AgentFactory:
             created_at=datetime.now(UTC).isoformat(),
         )
         with self._lock:
+            self._store.save(record.id, record)
             self._agents[record.id] = record
         return record
 
@@ -37,6 +45,7 @@ class AgentFactory:
             if current is None:
                 return None
             updated = current.model_copy(update={"status": status})
+            self._store.save(agent_id, updated)
             self._agents[agent_id] = updated
             return updated
 
@@ -45,6 +54,7 @@ class AgentFactory:
             current = self._agents.get(agent_id)
             if current is None or current.status == "active":
                 return False
+            self._store.delete(agent_id)
             del self._agents[agent_id]
             return True
 

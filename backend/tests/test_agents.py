@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 
-client = TestClient(app)
+client = TestClient(app, client=("127.0.0.1", 12345))
 
 
 def _create_agent() -> dict:

@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -8,6 +10,24 @@ plugins {
 val jarvisApiBaseUrl = providers.gradleProperty("JARVIS_API_BASE_URL")
     .orElse("https://localhost.invalid/api/v1/")
     .get()
+val jarvisApiUri = URI(jarvisApiBaseUrl)
+require(
+    jarvisApiUri.isAbsolute &&
+        jarvisApiUri.host != null &&
+        jarvisApiUri.userInfo == null &&
+        jarvisApiUri.query == null &&
+        jarvisApiUri.fragment == null &&
+        jarvisApiUri.path.orEmpty().endsWith("/") &&
+        (
+            jarvisApiUri.scheme == "https" ||
+                (jarvisApiUri.scheme == "http" && jarvisApiUri.host in setOf("localhost", "127.0.0.1"))
+        )
+) {
+    "JARVIS_API_BASE_URL must be an HTTPS URL, or HTTP only for localhost/127.0.0.1, with a trailing slash and no credentials, query, or fragment."
+}
+val escapedJarvisApiBaseUrl = jarvisApiBaseUrl
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
 
 android {
     namespace = "ai.jarvis"
@@ -19,7 +39,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("String", "JARVIS_API_BASE_URL", "\"$jarvisApiBaseUrl\"")
+        buildConfigField("String", "JARVIS_API_BASE_URL", "\"$escapedJarvisApiBaseUrl\"")
     }
 
     buildFeatures {
@@ -37,6 +57,7 @@ android {
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -46,6 +67,7 @@ dependencies {
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
 
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")

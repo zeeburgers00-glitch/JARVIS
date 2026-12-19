@@ -9,12 +9,15 @@ venv/
 .env
 .env.*
 !.env.example
-backend/data/\n\n# Android / Gradle
+backend/data/
+
+# Android / Gradle
 .gradle/
 **/build/
 local.properties
 *.jks
 *.keystore
+
 # IDE / OS
 .idea/
 .vscode/

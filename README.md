@@ -3,7 +3,7 @@
 Private-first, hybrid AI assistant for Android with a modular multi-agent backend.
 
 ## Current status
-Phase 1 — Foundation complete (backend tests, Ruff and Android debug build passed in CI). Phase 2 — AI brain/model router in progress.
+Phases 1–7 — implementation and CI milestones complete (physical-device acceptance remains for voice, Android controller, and OCR). Phase 8 — persistent agent/skill/workflow registries, workflow validation, metadata-only audit trail, shared bearer-token API protection, Android Keystore-backed token storage, configurable secure backend URL, and explicit device-registration metadata flow are implemented. Runtime agent/skill execution and per-device credentials/authorization remain disabled. Phase 9 — API hardening, SQLite WAL/backup utilities, regression tests, and dependency auditing implemented; latest code CI run #244 passed 76 backend tests, Ruff, pip-audit, and Android debug APK build. Physical-device acceptance remains. Phase 10 — APK completion and release preparation remains.
 
 ## Principles
 - Android-first client built with Kotlin and Jetpack Compose.
@@ -33,6 +33,8 @@ uvicorn app.main:app --reload
 
 The API is available at `http://127.0.0.1:8000`; interactive docs at `/docs`.
 
+In development, API auth is optional only for direct loopback clients (`127.0.0.0/8` or `::1`); non-loopback clients require a configured bearer token and HTTPS. To require a bearer token, set `JARVIS_API_AUTH_TOKEN` in the ignored `backend/.env` file. Production mode (`JARVIS_ENV=production`) refuses protected API requests until a non-empty token is configured. Never commit or embed the token in Android source code. See [Security](docs/SECURITY.md).
+
 To configure Groq and Gemini for local backend testing, follow [Cloud Provider Setup](docs/CLOUD_PROVIDERS_SETUP.md). Provider keys belong in the ignored `backend/.env` file, never in source control.
 
 Run tests with `pytest -q` from the `backend/` directory.
@@ -46,7 +48,23 @@ The default API URL is a deliberately non-routable placeholder. To point the app
 gradle assembleDebug -PJARVIS_API_BASE_URL=https://your-development-host/api/v1/
 ```
 
-For the Android emulator, expose the backend through a reachable HTTPS development endpoint; do not enable cleartext traffic globally.
+For the Android emulator, expose the backend through a reachable HTTPS development endpoint; do not enable cleartext traffic globally. The Android network security configuration keeps cleartext disabled except for exact app-local `localhost` and `127.0.0.1` endpoints.
+
+The Android settings screen lets the user configure the backend URL, save/clear the shared owner token, test backend reachability, and explicitly register the current app installation. Registration uses a random app-install UUID and sends only the device label, Android API level, and app version. It does not read or transmit IMEI, serial number, advertising ID, or other hardware identifiers.
+
+## Phase 8 device API
+- `POST /api/v1/device/register` — create/update registration metadata for the supplied app-install UUID.
+- `GET /api/v1/device/registered` — list registration metadata.
+- `DELETE /api/v1/device/register/{device_id}` — forget registration metadata.
+- `GET /api/v1/device/capabilities` — return conservative server capabilities.
+
+When a bearer token is configured, these routes require the shared owner token. Development without a configured token remains unauthenticated for local testing. Device registration is metadata only: it does not issue a device credential, create per-device authorization, or revoke the shared owner token. Runtime agent/skill execution remains disabled.
 
 ## Security
 Do not commit API keys, tokens, passwords, personal data, or local environment files. See [Security](docs/SECURITY.md).
+
+
+## Phase 9 security configuration
+The API applies a bounded per-process request rate limit (default 120 requests/client/60 seconds), including before bearer-token checks, and enforces a 1 MiB request-body cap including streamed bodies. Security response headers are enabled; HSTS is added only for HTTPS. Rate limits are process-local and are not a substitute for a production gateway. See [Phase 9](docs/PHASE_9_SECURITY.md).
+
+Persistent SQLite stores use WAL mode. The backend also provides internal integrity-check and atomic backup helpers; no remote database-export endpoint is exposed.
