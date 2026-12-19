@@ -96,6 +96,12 @@ class MainActivity : ComponentActivity() {
                         Button(onClick = {
                             deviceStatus.value = if (deviceController.openAppSettings()) "Opened JARVIS app settings" else "Could not open JARVIS app settings"
                         }, enabled = deviceController.canOpenAppSettings()) { Text("Open JARVIS app settings") }
+                        Button(onClick = {
+                            deviceStatus.value = if (deviceController.openSoundSettings()) "Opened sound settings" else "Could not open sound settings"
+                        }, enabled = deviceController.canOpenSoundSettings()) { Text("Open sound settings") }
+                        Button(onClick = {
+                            deviceStatus.value = if (deviceController.openNotificationSettings()) "Opened JARVIS notification settings" else "Could not open notification settings"
+                        }, enabled = deviceController.canOpenNotificationSettings()) { Text("Open notification settings") }
                         Spacer(Modifier.height(16.dp))
                         Text("Recognition language: ${languageName.value}")
                         Button(onClick = {
