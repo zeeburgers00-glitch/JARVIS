@@ -37,6 +37,8 @@ class MainActivity : ComponentActivity() {
                 val finalTranscript = remember { mutableStateOf("") }
                 val status = remember { mutableStateOf("Voice is off") }
                 val error = remember { mutableStateOf("") }
+                val languageTag = remember { mutableStateOf("en-US") }
+                val languageName = remember { mutableStateOf("English (US)") }
                 val controller = remember(context) {
                     VoiceController(
                         context = context,
@@ -57,7 +59,7 @@ class MainActivity : ComponentActivity() {
                 ) { granted ->
                     if (granted) {
                         error.value = ""
-                        controller.startListening()
+                        controller.startListening(languageTag.value)
                     } else {
                         status.value = "Microphone permission denied"
                     }
@@ -72,7 +74,23 @@ class MainActivity : ComponentActivity() {
                         Text("JARVIS", style = MaterialTheme.typography.headlineLarge)
                         Spacer(Modifier.height(8.dp))
                         Text("Voice Intelligence", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(16.dp))
+                        Text("Recognition language: ${languageName.value}")
+                        Button(onClick = {
+                            languageTag.value = "en-US"
+                            languageName.value = "English (US)"
+                            status.value = "Language set to English (US)"
+                        }) {
+                            Text("English (US)")
+                        }
+                        Button(onClick = {
+                            languageTag.value = "ur-PK"
+                            languageName.value = "Urdu (Pakistan)"
+                            status.value = "Language set to Urdu (Pakistan)"
+                        }) {
+                            Text("Urdu (Pakistan)")
+                        }
+                        Spacer(Modifier.height(12.dp))
                         Text(status.value)
                         if (partialTranscript.value.isNotBlank()) {
                             Spacer(Modifier.height(12.dp))
@@ -95,7 +113,7 @@ class MainActivity : ComponentActivity() {
                                 ) == PackageManager.PERMISSION_GRANTED
                                 if (granted) {
                                     error.value = ""
-                                    controller.startListening()
+                                    controller.startListening(languageTag.value)
                                 } else {
                                     permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                 }
