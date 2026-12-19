@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field, field_validator
 
 
 class UnitEconomicsRequest(BaseModel):
+    currency_code: str = Field(default="PKR", pattern=r"^[A-Z]{3}$")
     sale_price: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     product_cost: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
     shipping_cost: Decimal = Field(default=Decimal("0"), ge=0, max_digits=12, decimal_places=2)
