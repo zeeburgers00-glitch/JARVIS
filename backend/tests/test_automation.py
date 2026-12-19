@@ -27,7 +27,21 @@ def test_plan_requires_explicit_approval_and_never_executes(client: TestClient) 
     assert plan["status"] == "pending_approval"
     assert plan["action"] == "open_wifi_settings"
 
-    approved = client.post(f"/api/v1/automation/plans/{plan['plan_id']}/approve")
+    listed = client.get("/api/v1/automation/plans").json()
+    assert "approval_token" not in listed[0]
+    fetched = client.get(f"/api/v1/automation/plans/{plan['plan_id']}").json()
+    assert "approval_token" not in fetched
+
+    rejected = client.post(
+        f"/api/v1/automation/plans/{plan['plan_id']}/approve",
+        json={"approval_token": "x" * 32},
+    )
+    assert rejected.status_code == 409
+
+    approved = client.post(
+        f"/api/v1/automation/plans/{plan['plan_id']}/approve",
+        json={"approval_token": plan["approval_token"]},
+    )
     assert approved.status_code == 200
     assert approved.json()["status"] == "approved"
     assert "executed" not in approved.json()
@@ -60,7 +74,10 @@ def test_plan_cancel_and_double_approval_are_guarded(client: TestClient) -> None
     cancelled = client.post(f"/api/v1/automation/plans/{plan_id}/cancel")
     assert cancelled.status_code == 200
     assert cancelled.json()["status"] == "cancelled"
-    second_approval = client.post(f"/api/v1/automation/plans/{plan_id}/approve")
+    second_approval = client.post(
+        f"/api/v1/automation/plans/{plan_id}/approve",
+        json={"approval_token": created.json()["approval_token"]},
+    )
     assert second_approval.status_code == 409
 
 
