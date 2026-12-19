@@ -12,6 +12,10 @@ The Android Compose client now uses a unified dark Liquid Glass-inspired materia
 
 This is a native Android Compose interpretation of the Liquid Glass visual language, not Apple's private rendering implementation. It uses layered translucent materials and gradients; it does not claim true optical refraction. Text and controls retain opaque-enough contrast for readability.
 
+## Backend and model requirements
+
+The APK is a client, not a bundled backend server. Before chat and server-backed features work, configure a reachable HTTPS FastAPI backend in the app. The build's default URL is intentionally non-routable. Local-only chat requires a configured llama.cpp-compatible local model on the backend host; enabling the cloud-consent switch only authorizes cloud routing and still requires valid provider credentials configured on that backend. No backend hosting/deployment or provider secret provisioning is performed by the APK build.
+
 ## Build APKs
 
 From the `android/` directory:
