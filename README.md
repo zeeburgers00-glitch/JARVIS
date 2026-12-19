@@ -2,6 +2,26 @@
 
 Private-first, hybrid AI assistant for Android with a modular multi-agent backend.
 
+## Learning Lab and online business ecosystem
+
+The Learning Lab course/resource directory and the online-business/creator-agent architecture are documented here:
+- [Learning Lab course catalog](docs/LEARNING_LAB_COURSE_CATALOG.md) — YouTube, Amazon, Shopify, eBay, Walmart, reselling, SEO, affiliate marketing, freelancing, AI automation, video editing and business foundations.
+- [Online Business & Creator Ecosystem](docs/ONLINE_BUSINESS_CREATOR_ECOSYSTEM.md) — capability families, starter agents, approval gates, privacy, hardware limits and implementation sequence.
+
+These are curated learning links and architecture plans, not a claim that external integrations, agent execution, marketplace operations, or income generation are already implemented. Course availability, pricing, and regional access can change. Consequential actions remain approval-gated.
+
+## Learning Lab API and agent catalog
+
+The backend now exposes a read-only course catalog and local learning progress:
+- `GET /api/v1/learning/courses` — list course resources; optional `category` and `q` filters.
+- `GET /api/v1/learning/categories` — category counts.
+- `GET /api/v1/learning/progress` — saved progress records.
+- `GET /api/v1/learning/courses/{course_id}/progress` — one course's progress.
+- `PUT /api/v1/learning/courses/{course_id}/progress` — save status, percentage, and private notes.
+- `POST /api/v1/business/economics/calculate` — estimate ecommerce contribution profit, fee impact, margin, and break-even price from user-entered costs (not live marketplace fee data).
+
+The course catalog stores public course metadata and links only. It does not download or redistribute lessons. The Agent Factory now exposes 25 bounded role templates; new profiles remain drafts and template prompts do not grant tools or execute actions. Runtime agent execution remains disabled by default and the public feature flag reports it as disabled.
+
 ## Current status
 Phases 1–7 — implementation and CI milestones complete (physical-device acceptance remains for voice, Android controller, and OCR). Phase 8 — persistent agent/skill/workflow registries, workflow validation, metadata-only audit trail, shared bearer-token API protection, Android Keystore-backed token storage, configurable secure backend URL, and explicit device-registration metadata flow are implemented. Runtime agent/skill execution and per-device credentials/authorization remain disabled. Phase 9 — API hardening, SQLite WAL/backup utilities, regression tests, and dependency auditing implemented; latest code CI run #244 passed 76 backend tests, Ruff, pip-audit, and Android debug APK build. Physical-device acceptance remains. Phase 10 — Liquid Glass Android UI with an AI chat screen, explicit per-request cloud consent, debug/release APK packaging, optional environment-based release signing, and CI APK artifacts are implemented. Physical-device acceptance and user-owned release signing remain. See [Phase 10 release guide](docs/PHASE_10_RELEASE.md), including the signed GitHub Release workflow and required protected signing secrets. Phase 11 (mobile readiness, v0.2.0) — Gradle wrapper, launcher icon, a `build-apk` workflow publishing an installable APK to the rolling mobile GitHub Release, an explicit opt-in LAN development mode for phone-on-same-Wi-Fi use (debug builds + backend token + `JARVIS_ALLOW_INSECURE_LAN=true` only), opt-in CORS, and one-click backend start scripts are implemented; backend suite now 84 tests. See [Mobile setup](docs/MOBILE_SETUP.md).
 
@@ -16,14 +36,14 @@ Phases 1–7 — implementation and CI milestones complete (physical-device acce
 ## Repository layout
 - `backend/` — FastAPI service, configuration, schemas, API routes, and tests.
 - `android/` — Android application, Room storage, API client, and device capability detection.
-- `docs/` — architecture, setup, security, and phase tracking.
+- `docs/` — architecture, setup, security, learning resources, and phase tracking.
 - `.github/workflows/ci.yml` — backend test/lint, Android debug/release APK builds, and downloadable APK artifacts.
 
 ## Mobile APK (just install it)
 A ready-to-install APK is published on every build to the rolling **mobile** release: https://github.com/zeeburgers00-glitch/JARVIS/releases/tag/mobile — download `JARVIS-mobile.apk` on your phone (Android 8+) and install it. On-device features (voice, OCR, device info) work immediately; for AI chat run the backend on a PC on the same Wi-Fi. Step-by-step setup (Roman Urdu + English): [docs/MOBILE_SETUP.md](docs/MOBILE_SETUP.md).
 
 ## Backend quick start
-Use Python 3.11+. On Windows you can double-click `backend\start.bat`; on Linux/macOS run `backend/start.sh` — both create the venv, install the backend, create `.env` from the example on first run, and serve on `0.0.0.0:8000` so a phone on the same Wi-Fi can reach it. Or manually:
+Use Python 3.11+. On Windows you can double-click `backend\\start.bat`; on Linux/macOS run `backend/start.sh` — both create the venv, install the backend, create `.env` from the example on first run, and serve on `0.0.0.0:8000` so a phone on the same Wi-Fi can reach it. Or manually:
 
 ```bash
 cd backend
@@ -66,7 +86,6 @@ When a bearer token is configured, these routes require the shared owner token. 
 
 ## Security
 Do not commit API keys, tokens, passwords, personal data, or local environment files. See [Security](docs/SECURITY.md).
-
 
 ## Phase 9 security configuration
 The API applies a bounded per-process request rate limit (default 120 requests/client/60 seconds), including before bearer-token checks, and enforces a 1 MiB request-body cap including streamed bodies. Security response headers are enabled; HSTS is added only for HTTPS. Rate limits are process-local and are not a substitute for a production gateway. See [Phase 9](docs/PHASE_9_SECURITY.md).
