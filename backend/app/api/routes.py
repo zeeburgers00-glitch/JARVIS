@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, status
 from app.api.ai import router as ai_router
 from app.api.agents import router as agents_router
 from app.api.automation import router as automation_router
+from app.api.business import router as business_router
 from app.api.learning import router as learning_router
 from app.api.skills import router as skills_router
 from app.api.tasks import router as tasks_router
@@ -21,6 +22,7 @@ from app.schemas.diagnostics import DiagnosticsReport
 router = APIRouter()
 router.include_router(ai_router)
 router.include_router(automation_router)
+router.include_router(business_router)
 router.include_router(agents_router)
 router.include_router(skills_router)
 router.include_router(workflows_router)
