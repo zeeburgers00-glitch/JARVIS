@@ -22,6 +22,7 @@ def test_unit_economics_calculates_profit_and_margin():
     })
     assert response.status_code == 200
     result = response.json()
+    assert result["currency"] == "PKR"
     assert result["estimated_profit"] == "30.00"
     assert result["profit_margin_percent"] == "30.00"
     assert result["variable_fees"] == "13.00"
