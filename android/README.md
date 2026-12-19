@@ -14,6 +14,10 @@ The Android client is a Kotlin + Jetpack Compose application targeting Android S
 
 The Android app uses a consistent dark, translucent Liquid Glass-inspired system for panels, action buttons, inputs, and section surfaces. The AI chat screen uses the existing `/ai/chat` backend route, defaults to local-only privacy mode, and requires an explicit per-request switch before allowing cloud routing. The implementation is native Compose layering and gradients with readable contrast; it does not claim platform-private optical refraction.
 
+## AI chat runtime requirements
+
+The APK does not bundle or host the FastAPI backend. Set a reachable HTTPS backend URL in the app before using chat, device registration, or server-backed features. The default build URL is intentionally non-routable. `local_only` chat requires `JARVIS_LOCAL_MODEL_ENABLED=true` and a reachable llama.cpp-compatible local model endpoint on the backend host. The cloud-consent switch only permits cloud routing; it still requires a valid Groq/Gemini (or other configured provider) key in the backend environment. Without an eligible model, chat correctly returns an unavailable/provider error instead of silently sending data to cloud.
+
 ## Build
 Open this directory in Android Studio with JDK 17 and Android SDK Platform 35 installed, or run:
 
