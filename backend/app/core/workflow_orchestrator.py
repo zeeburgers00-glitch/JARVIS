@@ -1,18 +1,52 @@
+import sqlite3
 from datetime import UTC, datetime
+from pathlib import Path
 from threading import RLock
 from uuid import uuid4
 
 from app.core.agent_factory import agent_factory
+from app.core.config import get_settings
 from app.core.skill_registry import skill_registry
 from app.schemas.workflow import WorkflowCreate, WorkflowRecord
 
 
 class WorkflowOrchestrator:
-    """Validates declarative multi-agent workflows; it does not execute steps."""
+    """Persists and validates declarative workflows; it does not execute steps."""
 
-    def __init__(self) -> None:
-        self._workflows: dict[str, WorkflowRecord] = {}
+    def __init__(self, storage_path: str | Path | None = None) -> None:
+        configured_path = storage_path or get_settings().workflow_db_path
+        self._storage_path = Path(configured_path)
+        if not self._storage_path.is_absolute():
+            self._storage_path = Path.cwd() / self._storage_path
+        self._storage_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = RLock()
+        self._initialize_storage()
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self._storage_path, timeout=5.0)
+        connection.execute("PRAGMA busy_timeout = 5000")
+        return connection
+
+    def _initialize_storage(self) -> None:
+        with self._lock:
+            connection = self._connect()
+            try:
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS workflows (
+                        workflow_id TEXT PRIMARY KEY,
+                        created_at TEXT NOT NULL,
+                        record_json TEXT NOT NULL
+                    )
+                    """
+                )
+                connection.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_workflows_created_at "
+                    "ON workflows(created_at)"
+                )
+                connection.commit()
+            finally:
+                connection.close()
 
     @staticmethod
     def validate(payload: WorkflowCreate) -> list[str]:
@@ -53,6 +87,23 @@ class WorkflowOrchestrator:
             visit(step_id)
         return list(dict.fromkeys(errors))
 
+    def _save(self, record: WorkflowRecord) -> None:
+        connection = self._connect()
+        try:
+            connection.execute(
+                """
+                INSERT INTO workflows (workflow_id, created_at, record_json)
+                VALUES (?, ?, ?)
+                ON CONFLICT(workflow_id) DO UPDATE SET
+                    created_at = excluded.created_at,
+                    record_json = excluded.record_json
+                """,
+                (record.workflow_id, record.created_at, record.model_dump_json()),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
     def create(self, payload: WorkflowCreate) -> WorkflowRecord:
         errors = self.validate(payload)
         record = WorkflowRecord(
@@ -63,20 +114,35 @@ class WorkflowOrchestrator:
             validation_errors=errors,
         )
         with self._lock:
-            self._workflows[record.workflow_id] = record
+            self._save(record)
         return record
 
     def list(self) -> list[WorkflowRecord]:
         with self._lock:
-            return list(self._workflows.values())
+            connection = self._connect()
+            try:
+                rows = connection.execute(
+                    "SELECT record_json FROM workflows ORDER BY created_at, workflow_id"
+                ).fetchall()
+                return [WorkflowRecord.model_validate_json(row[0]) for row in rows]
+            finally:
+                connection.close()
 
     def get(self, workflow_id: str) -> WorkflowRecord | None:
         with self._lock:
-            return self._workflows.get(workflow_id)
+            connection = self._connect()
+            try:
+                row = connection.execute(
+                    "SELECT record_json FROM workflows WHERE workflow_id = ?",
+                    (workflow_id,),
+                ).fetchone()
+                return WorkflowRecord.model_validate_json(row[0]) if row else None
+            finally:
+                connection.close()
 
     def revalidate(self, workflow_id: str) -> WorkflowRecord | None:
         with self._lock:
-            current = self._workflows.get(workflow_id)
+            current = self.get(workflow_id)
             if current is None:
                 return None
             payload = WorkflowCreate(
@@ -88,7 +154,7 @@ class WorkflowOrchestrator:
             updated = current.model_copy(
                 update={"status": "validated" if not errors else "draft", "validation_errors": errors}
             )
-            self._workflows[workflow_id] = updated
+            self._save(updated)
             return updated
 
 
