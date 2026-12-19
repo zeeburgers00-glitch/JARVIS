@@ -24,7 +24,7 @@ Outputs:
 - Debug: `app/build/outputs/apk/debug/app-debug.apk`
 - Release: `app/build/outputs/apk/release/app-release-unsigned.apk` when no signing configuration is supplied.
 
-GitHub Actions builds both variants and uploads them as the `jarvis-android-apks` artifact (14-day retention). The debug APK is suitable for local testing. The unsigned release APK is not installable as a normal signed release until it is signed.
+GitHub Actions builds both variants and uploads them as the `jarvis-android-apks` artifact (14-day retention). Older runs on the same branch are cancelled automatically so they do not compete with the latest verification run. The debug APK is suitable for local testing. The unsigned release APK is not installable as a normal signed release until it is signed.
 
 ## Configure release signing securely
 
@@ -54,4 +54,4 @@ Run on a physical Android 8.0+ device before calling the app release-ready:
 
 ## Release boundary
 
-CI verifies compilation and APK packaging, not physical-device behavior. A successful health check proves backend reachability only, not bearer-token validity. A public backend deployment, public app-store release, and physical-device acceptance are not included automatically.
+CI verifies compilation and APK packaging, not physical-device behavior. A successful health check proves backend reachability only, not bearer-token validity. A public backend deployment, public app-store release, and physical-device acceptance are not included automatically. A signed GitHub Release can be published using `.github/workflows/release.yml` after the private signing values are added as repository Actions secrets.
