@@ -162,7 +162,7 @@ class MainActivity : ComponentActivity() {
                         Text("Voice Intelligence", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(20.dp))
                         Text("Backend connection", style = MaterialTheme.typography.titleMedium)
-                        Text("Configure an HTTPS backend. HTTP is allowed only for localhost or the Android emulator loopback.")
+                        Text("Configure an HTTPS backend. HTTP is allowed only for localhost or 127.0.0.1; use HTTPS for a backend running on another device or computer.")
                         OutlinedTextField(
                             value = apiEndpointInput.value,
                             onValueChange = { apiEndpointInput.value = it },
