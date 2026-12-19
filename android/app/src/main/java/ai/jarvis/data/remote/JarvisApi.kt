@@ -110,10 +110,8 @@ interface JarvisApi {
                 .addInterceptor { chain ->
                     val request = chain.request()
                     val token = tokenStore?.readToken()
-                    val secureTransport = baseUrl.startsWith("https://", ignoreCase = true) ||
-                        baseUrl.contains("10.0.2.2", ignoreCase = true) ||
-                        baseUrl.contains("localhost", ignoreCase = true) ||
-                        baseUrl.contains("127.0.0.1")
+                    val secureTransport = request.url.isHttps ||
+                        request.url.host in setOf("localhost", "127.0.0.1", "10.0.2.2")
                     val authenticatedRequest = if (!token.isNullOrBlank() && secureTransport) {
                         request.newBuilder()
                             .header("Authorization", "Bearer $token")
