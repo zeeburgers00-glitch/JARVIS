@@ -55,7 +55,7 @@ def test_health_is_public_but_configured_api_and_docs_require_token(
 
 def test_development_without_token_remains_loopback_compatible(monkeypatch) -> None:
     monkeypatch.setattr(main_module, "settings", Settings(environment="development"))
-    client = TestClient(app)
+    client = TestClient(app, client=("127.0.0.1", 12345))
 
     assert client.get("/api/v1/config").status_code == 200
 
@@ -67,7 +67,7 @@ def test_device_registration_requires_owner_token_when_configured(monkeypatch) -
         "settings",
         Settings(api_auth_token=SecretStr("owner-test-token")),
     )
-    client = TestClient(app)
+    client = TestClient(app, client=("127.0.0.1", 12345))
 
     response = client.post(
         "/api/v1/device/register",
@@ -78,7 +78,7 @@ def test_device_registration_requires_owner_token_when_configured(monkeypatch) -
 
 
 def test_security_headers_are_added_to_api_responses() -> None:
-    response = TestClient(app).get("/api/v1/health")
+    response = TestClient(app, client=("127.0.0.1", 12345)).get("/api/v1/health")
 
     assert response.status_code == 200
     assert response.headers["x-content-type-options"] == "nosniff"
@@ -96,7 +96,7 @@ def test_rate_limit_returns_429_and_health_is_exempt(monkeypatch) -> None:
         "rate_limiter",
         InMemoryRateLimiter(limit=1, window_seconds=60),
     )
-    client = TestClient(app)
+    client = TestClient(app, client=("127.0.0.1", 12345))
 
     assert client.get("/api/v1/config").status_code == 200
     limited = client.get("/api/v1/config")
@@ -106,7 +106,7 @@ def test_rate_limit_returns_429_and_health_is_exempt(monkeypatch) -> None:
 
 
 def test_oversized_request_is_rejected_before_route_execution(monkeypatch) -> None:
-    response = TestClient(app).post(
+    response = TestClient(app, client=("127.0.0.1", 12345)).post(
         "/api/v1/diagnostics",
         content=b"x",
         headers={"content-length": "2000000"},
@@ -141,7 +141,7 @@ def test_invalid_token_attempts_are_rate_limited(monkeypatch) -> None:
         "rate_limiter",
         InMemoryRateLimiter(limit=1, window_seconds=60),
     )
-    client = TestClient(app)
+    client = TestClient(app, client=("127.0.0.1", 12345))
 
     first = client.get(
         "/api/v1/config",
