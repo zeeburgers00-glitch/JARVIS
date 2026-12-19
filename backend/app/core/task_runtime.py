@@ -64,6 +64,13 @@ class TaskRuntime:
                 )
             """)
             connection.execute("""
+                CREATE TABLE IF NOT EXISTS agent_task_inputs (
+                    task_id TEXT PRIMARY KEY,
+                    input_text TEXT NOT NULL,
+                    FOREIGN KEY(task_id) REFERENCES agent_tasks(task_id) ON DELETE CASCADE
+                )
+            """)
+            connection.execute("""
                 CREATE TABLE IF NOT EXISTS task_audit (
                     event_id TEXT PRIMARY KEY,
                     task_id TEXT NOT NULL,
@@ -110,6 +117,11 @@ class TaskRuntime:
         )
         with self._lock:
             self._save(record, "queued")
+            with self._connect() as connection:
+                connection.execute(
+                    "INSERT INTO agent_task_inputs(task_id,input_text) VALUES(?,?)",
+                    (record.task_id, payload.input_text),
+                )
         return record
 
     def get(self, task_id: str) -> TaskRecord | None:
@@ -141,7 +153,8 @@ class TaskRuntime:
             execute, verify = TOOLS[running.tool_id]
             try:
                 # Input is data only; it is never interpreted as instructions or code.
-                output = execute(running_input := self._input_for(task_id))
+                running_input = self._input_for(task_id)
+                output = execute(running_input)
                 verifying = running.model_copy(update={
                     "status": "verifying", "updated_at": datetime.now(UTC).isoformat()
                 })
@@ -164,15 +177,7 @@ class TaskRuntime:
             return final
 
     def _input_for(self, task_id: str) -> str:
-        # Input is stored separately from the public task projection.
-        with self._connect() as connection:
-            row = connection.execute(
-                "SELECT record_json FROM agent_tasks WHERE task_id=?", (task_id,)
-            ).fetchone()
-        # The queue stores no user payload in its public record. It is added in
-        # the private payload table by create(); this lookup is replaced below.
-        if row is None:
-            raise ValueError("Task not found.")
+        # User input is stored separately from the public task projection.
         with self._connect() as connection:
             payload = connection.execute(
                 "SELECT input_text FROM agent_task_inputs WHERE task_id=?", (task_id,)
