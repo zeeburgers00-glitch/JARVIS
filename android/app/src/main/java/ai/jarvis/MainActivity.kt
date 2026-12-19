@@ -75,6 +75,7 @@ import ai.jarvis.data.local.AiApiKeyStore
 import ai.jarvis.data.local.ApiEndpointStore
 import ai.jarvis.data.local.ApiTokenStore
 import ai.jarvis.data.local.DeviceIdentityStore
+import ai.jarvis.data.local.MemoryKeyStore
 import ai.jarvis.data.remote.AiChatMessage
 import ai.jarvis.data.remote.AiChatRequest
 import ai.jarvis.data.remote.DeviceRegistrationRequest
@@ -96,7 +97,7 @@ private const val JARVIS_SYSTEM_PROMPT =
         "Keep replies short, warm and easy to speak aloud: one to three sentences. " +
         "If the user asks you to control the phone, tell them simply what you understood."
 
-private enum class Screen { Home, Chat, More, Log, Learning }
+private enum class Screen { Home, Chat, More, Log, Learning, Memory }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -116,6 +117,7 @@ class MainActivity : ComponentActivity() {
                 val actionLogStore = remember(context) { ActionLogStore(context) }
                 val apiEndpointStore = remember(context) { ApiEndpointStore(context) }
                 val deviceIdentityStore = remember(context) { DeviceIdentityStore(context) }
+                val memoryKeyStore = remember(context) { MemoryKeyStore(context) }
                 val logEntries = remember(actionLogStore) {
                     mutableStateListOf<String>().apply { addAll(actionLogStore.load().reversed()) }
                 }
@@ -454,6 +456,9 @@ class MainActivity : ComponentActivity() {
                                     Button(onClick = { screen.value = Screen.Log }, modifier = Modifier.weight(1f)) { Text("Log") }
                                     Button(onClick = { screen.value = Screen.Learning }, modifier = Modifier.weight(1f)) { Text("Learn") }
                                 }
+                                Button(onClick = { screen.value = Screen.Memory }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Private Memory")
+                                }
                                 if (updateInfoState.value?.updateAvailable == true) {
                                     Spacer(Modifier.height(10.dp))
                                     Button(onClick = { openUpdateDownload() }) { Text("Nayi APK download karo (${updateInfoState.value?.versionLabel})") }
@@ -466,6 +471,11 @@ class MainActivity : ComponentActivity() {
                         }
                         Screen.Learning -> {
                             LearningLabScreen(api = apiClient) { screen.value = Screen.Home }
+                        }
+                        Screen.Memory -> {
+                            JarvisMemoryScreen(api = apiClient, keyStore = memoryKeyStore) {
+                                screen.value = Screen.Home
+                            }
                         }
                         Screen.Chat -> {
                             Column(
