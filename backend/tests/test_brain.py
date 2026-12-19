@@ -11,6 +11,7 @@ def _client(tmp_path, monkeypatch):
     runtime = TaskRuntime(tmp_path / "tasks.sqlite3")
     monkeypatch.setattr(brain_api, "agent_factory", agents)
     monkeypatch.setattr(brain_api, "task_runtime", runtime)
+    monkeypatch.setattr("app.core.task_runtime.agent_factory", agents)
     app = FastAPI()
     app.include_router(brain_api.router, prefix="/api/v1")
     return TestClient(app), agents, runtime
