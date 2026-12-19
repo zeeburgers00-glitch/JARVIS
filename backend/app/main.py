@@ -50,6 +50,7 @@ async def harden_api(request: Request, call_next):
             request.url.path,
             request.headers.get("authorization"),
             settings,
+            request.client.host if request.client else None,
         )
         if failure is not None:
             code, message = failure
