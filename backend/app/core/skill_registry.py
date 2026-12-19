@@ -4,6 +4,10 @@ from threading import RLock
 from app.schemas.skill import SkillCreate, SkillRecord
 
 
+class DuplicateSkillError(Exception):
+    """Raised when a skill ID is already registered."""
+
+
 class SkillRegistry:
     """Stores declarative skill manifests; it never loads or executes skill code."""
 
@@ -14,7 +18,7 @@ class SkillRegistry:
     def register(self, payload: SkillCreate) -> SkillRecord:
         with self._lock:
             if payload.skill_id in self._skills:
-                raise ValueError("A skill with this ID is already registered.")
+                raise DuplicateSkillError("A skill with this ID is already registered.")
             record = SkillRecord(
                 **payload.model_dump(),
                 enabled=False,
