@@ -159,13 +159,12 @@ def test_permission_review_handles_no_permissions_and_missing_skill(client: Test
 
 
 def test_enabled_builtin_skill_queues_verified_task(client: TestClient) -> None:
-    from app.core.agent_factory import agent_factory
     from app.schemas.agent import AgentCreate
 
-    agent = agent_factory.create(
+    agent = skills_api.agent_factory.create(
         AgentCreate(name="Text worker", system_prompt="Run approved text utilities.")
     )
-    active = agent_factory.set_status(agent.id, "active")
+    active = skills_api.agent_factory.set_status(agent.id, "active")
     assert active is not None
 
     skill_id = f"uppercase-{uuid4().hex}"
