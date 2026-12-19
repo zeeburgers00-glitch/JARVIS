@@ -8,6 +8,24 @@ plugins {
 val jarvisApiBaseUrl = providers.gradleProperty("JARVIS_API_BASE_URL")
     .orElse("https://localhost.invalid/api/v1/")
     .get()
+val jarvisApiUri = java.net.URI(jarvisApiBaseUrl)
+require(
+    jarvisApiUri.isAbsolute &&
+        jarvisApiUri.host != null &&
+        jarvisApiUri.userInfo == null &&
+        jarvisApiUri.query == null &&
+        jarvisApiUri.fragment == null &&
+        jarvisApiUri.path.orEmpty().endsWith("/") &&
+        (
+            jarvisApiUri.scheme == "https" ||
+                (jarvisApiUri.scheme == "http" && jarvisApiUri.host in setOf("localhost", "127.0.0.1"))
+        )
+) {
+    "JARVIS_API_BASE_URL must be an HTTPS URL, or HTTP only for localhost/127.0.0.1, with a trailing slash and no credentials, query, or fragment."
+}
+val escapedJarvisApiBaseUrl = jarvisApiBaseUrl
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
 
 android {
     namespace = "ai.jarvis"
@@ -19,7 +37,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("String", "JARVIS_API_BASE_URL", "\"$jarvisApiBaseUrl\"")
+        buildConfigField("String", "JARVIS_API_BASE_URL", "\"$escapedJarvisApiBaseUrl\"")
     }
 
     buildFeatures {
