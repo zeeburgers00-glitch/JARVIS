@@ -108,7 +108,7 @@ interface JarvisApi {
     companion object {
         /**
          * Creates an API client that reads the optional owner token at request time.
-         * The token is attached only to HTTPS endpoints or Android emulator loopback.
+         * The token is attached only to HTTPS endpoints or exact app-local loopback hosts.
          */
         fun create(
             baseUrl: String,
