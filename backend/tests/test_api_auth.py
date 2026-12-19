@@ -12,22 +12,22 @@ from app.main import app
 def test_configured_token_is_required_and_compared_exactly() -> None:
     settings = Settings(api_auth_token=SecretStr("owner-test-token"))
 
-    assert api_auth_failure("/api/v1/config", None, settings) == (
+    assert api_auth_failure("/api/v1/config", None, settings, client_host="127.0.0.1") == (
         401,
         "A valid bearer token is required.",
     )
     assert api_auth_failure(
-        "/api/v1/config", "Bearer wrong-token", settings
+        "/api/v1/config", "Bearer wrong-token", settings, client_host="127.0.0.1"
     ) == (401, "A valid bearer token is required.")
     assert api_auth_failure(
-        "/api/v1/config", "Bearer owner-test-token", settings
+        "/api/v1/config", "Bearer owner-test-token", settings, client_host="127.0.0.1"
     ) is None
 
 
 def test_production_fails_closed_without_token() -> None:
     settings = Settings(environment="production")
 
-    assert api_auth_failure("/api/v1/config", None, settings) == (
+    assert api_auth_failure("/api/v1/config", None, settings, client_host="127.0.0.1") == (
         503,
         "API authentication is not configured.",
     )
@@ -179,3 +179,29 @@ def test_configured_owner_token_allows_remote_client(monkeypatch) -> None:
         headers={"Authorization": "Bearer owner-test-token"},
     )
     assert response.status_code == 200
+
+
+def test_remote_owner_token_requires_https(monkeypatch) -> None:
+    monkeypatch.setattr(
+        main_module,
+        "settings",
+        Settings(api_auth_token=SecretStr("owner-test-token")),
+    )
+    http_client = TestClient(app, client=("192.0.2.10", 12345))
+    rejected = http_client.get(
+        "/api/v1/config",
+        headers={"Authorization": "Bearer owner-test-token"},
+    )
+    assert rejected.status_code == 403
+    assert "HTTPS" in rejected.json()["detail"]
+
+    https_client = TestClient(
+        app,
+        base_url="https://testserver",
+        client=("192.0.2.10", 12345),
+    )
+    accepted = https_client.get(
+        "/api/v1/config",
+        headers={"Authorization": "Bearer owner-test-token"},
+    )
+    assert accepted.status_code == 200
