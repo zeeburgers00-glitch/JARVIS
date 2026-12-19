@@ -29,6 +29,7 @@ router.include_router(skills_router)
 router.include_router(workflows_router)
 router.include_router(tasks_router)
 router.include_router(learning_router)
+router.include_router(whatsapp_router)
 
 device_registry = DeviceRegistry(get_settings().registry_db_path)
 
