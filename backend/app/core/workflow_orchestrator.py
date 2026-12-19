@@ -140,6 +140,20 @@ class WorkflowOrchestrator:
             finally:
                 connection.close()
 
+    def delete(self, workflow_id: str) -> bool:
+        """Delete a saved workflow plan without executing or modifying its agents."""
+        with self._lock:
+            connection = self._connect()
+            try:
+                cursor = connection.execute(
+                    "DELETE FROM workflows WHERE workflow_id = ?",
+                    (workflow_id,),
+                )
+                connection.commit()
+                return cursor.rowcount > 0
+            finally:
+                connection.close()
+
     def revalidate(self, workflow_id: str) -> WorkflowRecord | None:
         with self._lock:
             current = self.get(workflow_id)
