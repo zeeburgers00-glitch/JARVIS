@@ -2,10 +2,12 @@ package ai.jarvis
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import ai.jarvis.device.DeviceActionController
 import ai.jarvis.device.DeviceCapabilitiesProvider
 import ai.jarvis.voice.VoiceController
@@ -47,6 +52,19 @@ class MainActivity : ComponentActivity() {
                 val languageTag = remember { mutableStateOf("en-US") }
                 val languageName = remember { mutableStateOf("English (US)") }
                 val deviceStatus = remember { mutableStateOf("Device controls are ready") }
+                val selectedImageUri = remember { mutableStateOf<Uri?>(null) }
+                val visionText = remember { mutableStateOf("") }
+                val visionStatus = remember { mutableStateOf("Choose an image for on-device text recognition.") }
+                val textRecognizer = remember(context) {
+                    TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                }
+                val imagePicker = rememberLauncherForActivityResult(
+                    ActivityResultContracts.PickVisualMedia()
+                ) { uri ->
+                    selectedImageUri.value = uri
+                    visionText.value = ""
+                    visionStatus.value = if (uri == null) "No image selected" else "Image selected on device"
+                }
                 val deviceController = remember(context) { DeviceActionController(context) }
                 val deviceCapabilities = remember(context) { mutableStateOf(DeviceCapabilitiesProvider(context).read()) }
                 val controller = remember(context) {
@@ -63,6 +81,9 @@ class MainActivity : ComponentActivity() {
                 }
                 DisposableEffect(controller) {
                     onDispose { controller.shutdown() }
+                }
+                DisposableEffect(textRecognizer) {
+                    onDispose { textRecognizer.close() }
                 }
                 val permissionLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
@@ -109,6 +130,49 @@ class MainActivity : ComponentActivity() {
                         Text("JARVIS", style = MaterialTheme.typography.headlineLarge)
                         Spacer(Modifier.height(8.dp))
                         Text("Voice Intelligence", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(16.dp))
+                        Text("Vision · On-device OCR", style = MaterialTheme.typography.titleMedium)
+                        Text("Images are selected through Android Photo Picker and processed on this device. JARVIS does not upload the image.")
+                        Button(onClick = {
+                            imagePicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }) {
+                            Text("Choose image")
+                        }
+                        Button(
+                            enabled = selectedImageUri.value != null,
+                            onClick = {
+                                val uri = selectedImageUri.value ?: return@Button
+                                visionStatus.value = "Reading image on this device…"
+                                visionText.value = ""
+                                try {
+                                    val image = InputImage.fromFilePath(context, uri)
+                                    textRecognizer.process(image)
+                                        .addOnSuccessListener { result ->
+                                            visionText.value = result.text
+                                            visionStatus.value = if (result.text.isBlank()) {
+                                                "No readable text found in this image"
+                                            } else {
+                                                "On-device text recognition complete"
+                                            }
+                                        }
+                                        .addOnFailureListener { exception ->
+                                            visionStatus.value = "Image analysis failed: ${exception.message ?: "Unknown error"}"
+                                        }
+                                } catch (exception: Exception) {
+                                    visionStatus.value = "Could not open image: ${exception.message ?: "Unknown error"}"
+                                }
+                            }
+                        ) {
+                            Text("Analyze image")
+                        }
+                        Text(visionStatus.value)
+                        if (visionText.value.isNotBlank()) {
+                            Text("Recognized text:")
+                            Text(visionText.value)
+                        }
+                        Spacer(Modifier.height(16.dp))
                         Spacer(Modifier.height(12.dp))
                         Text("Device controls", style = MaterialTheme.typography.titleMedium)
                         Text(deviceStatus.value)
