@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -29,6 +30,8 @@ class RegistryStore:
                 """
             )
             connection.commit()
+        if os.name == "posix":
+            self._path.chmod(0o600)
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self._path, timeout=5.0)
