@@ -6,7 +6,8 @@
 - Workflow step IDs, dependencies, and skill references are validated for duplicates and unknown references.
 - Workflow validation requires every referenced agent to be active and every referenced skill to be enabled.
 - Dependency cycles are detected; invalid plans remain in `draft` and include clear validation errors.
-- Workflows can be listed, retrieved, and revalidated after agent/skill state changes.\n- Workflow records are persisted in a local SQLite database using Python's standard-library `sqlite3` module, so no additional runtime package is required, and they survive backend process restarts. The database path is configurable with `JARVIS_WORKFLOW_DB_PATH` (default: `backend/data/workflows.sqlite3` when launched from the backend directory).
+- Workflows can be listed, retrieved, and revalidated after agent/skill state changes.
+- Workflow records are persisted in a local SQLite database using Python's standard-library `sqlite3` module, so no additional runtime package is required, and they survive backend process restarts. The database path is configurable with `JARVIS_WORKFLOW_DB_PATH` (default: `backend/data/workflows.sqlite3` when launched from the backend directory).
 
 ## API
 - `POST /api/v1/workflows`
@@ -27,4 +28,6 @@
 - Duplicate step IDs and unknown dependencies.
 - Dependency cycle detection.
 - Revalidation after an agent becomes active.
-- Missing workflow behavior.\n- Persistence across orchestrator instances using the same SQLite database.
+- Missing workflow behavior.
+- Workflow deletion and not-found behavior.
+- Persistence across orchestrator instances using the same SQLite database.
