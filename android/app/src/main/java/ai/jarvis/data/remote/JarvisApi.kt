@@ -26,6 +26,42 @@ data class DiagnosticsRequest(
 )
 data class DiagnosticsResponse(val status: String, val report_type: String)
 
+data class AiModelResponse(
+    val provider: String,
+    val model_id: String,
+    val display_name: String,
+    val kind: String,
+    val configured: Boolean,
+    val available: Boolean?,
+    val capabilities: List<String>
+)
+data class AiRouteRequest(
+    val task_type: String = "chat",
+    val privacy_mode: String = "local_only",
+    val device_tier: String = "standard"
+)
+data class AiRouteResponse(
+    val status: String,
+    val provider: String?,
+    val model_id: String?,
+    val kind: String?,
+    val reason: String
+)
+data class AiChatMessage(val role: String, val content: String)
+data class AiChatRequest(
+    val task_type: String = "chat",
+    val privacy_mode: String = "local_only",
+    val device_tier: String = "standard",
+    val messages: List<AiChatMessage>,
+    val max_tokens: Int = 512,
+    val temperature: Double = 0.4
+)
+data class AiChatResponse(
+    val provider: String,
+    val model_id: String,
+    val content: String
+)
+
 interface JarvisApi {
     @GET("health")
     suspend fun health(): HealthResponse
@@ -45,6 +81,19 @@ interface JarvisApi {
     suspend fun submitDiagnostics(
         @Body request: DiagnosticsRequest
     ): DiagnosticsResponse
+
+    @GET("ai/models")
+    suspend fun aiModels(): List<AiModelResponse>
+
+    @POST("ai/route")
+    suspend fun routeAiRequest(
+        @Body request: AiRouteRequest
+    ): AiRouteResponse
+
+    @POST("ai/chat")
+    suspend fun aiChat(
+        @Body request: AiChatRequest
+    ): AiChatResponse
 
     companion object {
         fun create(baseUrl: String): JarvisApi =
