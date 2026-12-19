@@ -3,7 +3,7 @@
 Private-first, hybrid AI assistant for Android with a modular multi-agent backend.
 
 ## Current status
-Phase 1 — Foundation implementation. Backend tests and lint are part of CI; Android debug build is checked on each push.
+Phase 1 — Foundation committed. Phase 2 — AI brain/model router in progress. Backend tests and lint plus Android debug build are checked on each push.
 
 ## Principles
 - Android-first client built with Kotlin and Jetpack Compose.
