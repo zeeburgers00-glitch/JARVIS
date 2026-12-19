@@ -1,0 +1,58 @@
+name: JARVIS Mobile APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jarvis-mobile-apk
+  cancel-in-progress: true
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install Android SDK platform
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        working-directory: android
+        run: gradle assembleDebug
+      - name: Prepare mobile APK
+        run: |
+          mkdir -p release-output
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-output/JARVIS-mobile.apk
+      - name: Publish rolling mobile release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mobile
+          target_commitish: main
+          name: JARVIS Mobile (Debug Build)
+          body: |
+            Personal-use debug APK built from the latest main branch.
+
+            This APK is debug-signed for testing and sideloading. It is not a
+            production Play Store release. Configure the FastAPI backend and
+            provider API credentials separately using docs/MOBILE_SETUP.md.
+          prerelease: true
+          make_latest: false
+          files: release-output/JARVIS-mobile.apk
+          fail_on_unmatched_files: true
