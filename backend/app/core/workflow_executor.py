@@ -1,13 +1,18 @@
 from app.core.task_runtime import TaskRuntime, task_runtime
-from app.core.workflow_orchestrator import workflow_orchestrator
+from app.core.workflow_orchestrator import WorkflowOrchestrator, workflow_orchestrator
 from app.schemas.task import TaskCreate
 
 
 class WorkflowExecutor:
     """Runs validated DAGs using only the task runtime's explicit tool allowlist."""
 
-    def __init__(self, runtime: TaskRuntime = task_runtime) -> None:
+    def __init__(
+        self,
+        runtime: TaskRuntime = task_runtime,
+        workflow_store: WorkflowOrchestrator = workflow_orchestrator,
+    ) -> None:
         self._runtime = runtime
+        self._workflow_store = workflow_store
 
     @staticmethod
     def _execution_order(steps: list) -> list:
@@ -29,7 +34,7 @@ class WorkflowExecutor:
         return ordered
 
     def run(self, workflow_id: str) -> dict[str, object] | None:
-        workflow = workflow_orchestrator.get(workflow_id)
+        workflow = self._workflow_store.get(workflow_id)
         if workflow is None:
             return None
         if workflow.status != "validated":
