@@ -19,7 +19,7 @@ def _client(tmp_path, monkeypatch):
         "app.core.skill_registry", fromlist=["skill_registry"]
     ).skill_registry)
     monkeypatch.setattr(workflows_api, "workflow_orchestrator", workflows)
-    monkeypatch.setattr(workflows_api, "workflow_executor", WorkflowExecutor(runtime))
+    monkeypatch.setattr(workflows_api, "workflow_executor", WorkflowExecutor(runtime, workflows))
     app = FastAPI()
     app.include_router(agents_api.router, prefix="/api/v1")
     app.include_router(workflows_api.router, prefix="/api/v1")
