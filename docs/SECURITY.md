@@ -2,7 +2,7 @@
 
 ## Network and API exposure
 - The FastAPI development server defaults to loopback when started with the documented `uvicorn app.main:app --reload` command.
-- Development mode permits local API calls without a token for backward-compatible local testing; this is not suitable for a shared network.
+- Development mode permits API calls without a token only when the direct ASGI peer address is a loopback IP (`127.0.0.0/8` or `::1`). Non-loopback clients receive HTTP 503 even if the developer accidentally binds Uvicorn to a LAN/public interface. This does not trust forwarded IP headers.
 - Set `JARVIS_API_AUTH_TOKEN` in the ignored `backend/.env` file to require an exact `Authorization: Bearer <token>` header on API routes and interactive API documentation. Token comparison uses a constant-time comparison.
 - In `JARVIS_ENV=production`, a missing or blank owner token fails closed with HTTP 503 on protected routes. The health endpoint is intentionally unauthenticated and returns only a basic status.
 - Keep the backend bound to `127.0.0.1`; do not expose it to a LAN, public network, reverse proxy, or the internet until authorization, TLS, rate limits, and secure secret handling are complete.
