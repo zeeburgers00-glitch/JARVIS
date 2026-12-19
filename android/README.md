@@ -23,6 +23,6 @@ The default API URL is a deliberately non-routable placeholder. To set a backend
 gradle assembleDebug -PJARVIS_API_BASE_URL=https://your-development-host/api/v1/
 ```
 
-The in-app settings screen can override the endpoint. Use HTTPS for non-loopback endpoints. HTTP is limited in app configuration to localhost, 127.0.0.1, and the Android emulator host alias 10.0.2.2.
+The in-app settings screen can override the endpoint. Use HTTPS for non-loopback endpoints. HTTP is limited in app configuration and Android Network Security Configuration to exact app-local `localhost` and `127.0.0.1` endpoints. The Android emulator must use HTTPS to reach a backend running on the host computer.
 
 Physical-device validation is still required for voice, OCR, Keystore persistence, backend token transport, and device registration.
