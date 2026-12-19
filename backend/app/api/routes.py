@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, HTTPException, status
 
 from app.api.agents import router as agents_router
@@ -58,14 +60,8 @@ def list_registered_devices() -> list[RegisteredDevice]:
     tags=["device"],
     status_code=status.HTTP_204_NO_CONTENT,
 )
-def forget_device(device_id: str) -> None:
-    from uuid import UUID
-
-    try:
-        parsed_id = UUID(device_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail="Invalid device ID.") from exc
-    if not device_registry.delete(parsed_id):
+def forget_device(device_id: UUID) -> None:
+    if not device_registry.delete(device_id):
         raise HTTPException(status_code=404, detail="Device registration not found.")
 
 
