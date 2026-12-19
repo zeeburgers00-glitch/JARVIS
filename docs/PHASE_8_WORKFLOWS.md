@@ -6,8 +6,9 @@
 - Workflow step IDs, dependencies, and skill references are validated for duplicates and unknown references.
 - Workflow validation requires every referenced agent to be active and every referenced skill to be enabled.
 - Dependency cycles are detected; invalid plans remain in `draft` and include clear validation errors.
-- Workflows can be listed, retrieved, and revalidated after agent/skill state changes.
-- Workflow records are persisted in a local SQLite database using Python's standard-library `sqlite3` module, so no additional runtime package is required, and they survive backend process restarts. The database path is configurable with `JARVIS_WORKFLOW_DB_PATH` (default: `backend/data/workflows.sqlite3` when launched from the backend directory).
+- Workflow plans are persisted in local SQLite using Python's standard-library `sqlite3`; they survive backend restarts.
+- Agent profiles and skill manifests are also persisted in local SQLite. Agent status and skill enabled-state changes are saved, and deletion removes the stored record.
+- Both registries share the configurable `JARVIS_REGISTRY_DB_PATH` database (default: `data/registries.sqlite3` relative to the backend working directory). Workflow plans use `JARVIS_WORKFLOW_DB_PATH` (default: `data/workflows.sqlite3`).
 
 ## API
 - `POST /api/v1/workflows`
@@ -15,12 +16,13 @@
 - `GET /api/v1/workflows/{workflow_id}`
 - `POST /api/v1/workflows/{workflow_id}/validate`
 - `DELETE /api/v1/workflows/{workflow_id}`
+- Existing agent and skill APIs continue to manage their records; their data now survives process restarts.
 
 ## Safety and limitations
-- This phase creates and validates workflow plans only; it does not execute agent prompts, skill code, shell commands, or arbitrary scripts.
+- This phase creates, stores, and validates declarative profiles and workflow plans only; it does not execute agent prompts, skill code, shell commands, or arbitrary scripts.
 - Skills remain declarative manifests; runtime execution, permission mediation, retries, and event-driven integrations are not yet implemented.
-- Workflow plans are durable in SQLite; agent and skill registries remain in-memory and reset when the backend restarts, so workflows may need revalidation after agents/skills are recreated.
-- A workflow can be revalidated, but validation does not lock referenced agent/skill state. Revalidate immediately before any future execution engine is introduced.
+- Agent and skill records are loaded from SQLite when their registries initialize. If multiple independent backend processes write to the same database concurrently, restart each process to refresh its in-memory registry view.
+- Workflow validation does not lock referenced agent/skill state. Revalidate immediately before any future execution engine is introduced.
 
 ## Validation coverage
 - Active agent and enabled skill success path.
@@ -30,4 +32,5 @@
 - Revalidation after an agent becomes active.
 - Missing workflow behavior.
 - Workflow deletion and not-found behavior.
-- Persistence across orchestrator instances using the same SQLite database.
+- Workflow persistence across orchestrator instances.
+- Agent and skill persistence across registry instances, including status/enabled-state changes.
