@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.task import TaskRecord
+
 BrainOperation = Literal["count_words", "count_characters"]
 
 
@@ -29,12 +31,7 @@ class BrainDispatchRequest(BrainRequest):
 
 class BrainDispatchResult(BaseModel):
     plan: BrainPlan
-    task: "TaskRecord"
+    task: TaskRecord
     execution_note: str = (
         "Task queued only. Call the task run endpoint to execute it manually."
     )
-
-
-from app.schemas.task import TaskRecord
-
-BrainDispatchResult.model_rebuild()
