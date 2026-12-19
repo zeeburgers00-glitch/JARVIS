@@ -1,6 +1,6 @@
 # Delivery Phases
 
-- [x] Phase 1 — Foundation implementation committed: FastAPI backend, Android Compose shell, Room storage, Retrofit API client, device capability detection, security baseline, documentation, tests and CI. Backend tests and Ruff pass; Android debug-build verification is still pending.
+- [x] Phase 1 — Foundation complete: FastAPI backend, Android Compose shell, Room storage, Retrofit API client, device capability detection, security baseline, documentation, tests and CI. Backend tests, Ruff and Android debug build passed in CI run 50480164626.
 - [ ] Phase 2 — AI brain and model router (in progress: opt-in local/cloud provider routing, privacy-aware selection, model discovery and chat API).
 - [ ] Phase 3 — Agent factory and lifecycle.
 - [ ] Phase 4 — Skills registry and permissions.
