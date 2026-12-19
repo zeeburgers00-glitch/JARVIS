@@ -105,9 +105,9 @@ class MemoryStore:
         )
         params: list[object] = [scope]
         if query and query.strip():
-            term = query.strip()[:160].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            sql += " AND (title LIKE ? ESCAPE '\\\\' OR content LIKE ? ESCAPE '\\\\')"
-            params.extend([f"%{term}%", f"%{term}%"])
+            term = query.strip()[:160].casefold()
+            sql += " AND (instr(lower(title), ?) > 0 OR instr(lower(content), ?) > 0)"
+            params.extend([term, term])
         sql += " ORDER BY updated_at DESC, memory_id LIMIT ?"
         params.append(bounded)
         with self._connect() as connection:
