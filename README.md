@@ -3,7 +3,7 @@
 Private-first, hybrid AI assistant for Android with a modular multi-agent backend.
 
 ## Current status
-Phases 1–7 — implementation and CI milestones complete (physical-device acceptance remains for voice, Android controller, and OCR). Phase 8 — persistent registries, workflow validation, metadata audit trail, and an initial bearer-token security boundary are in review; latest CI verification is pending. Phases 9–10 remain.
+Phases 1–7 — implementation and CI milestones complete (physical-device acceptance remains for voice, Android controller, and OCR). Phase 8 — persistent registries, workflow validation, metadata audit trail, backend bearer-token protection, and Android Keystore-backed token storage are in progress. The user-facing token-entry/pairing flow and device-specific authorization/revocation are not implemented. Phases 9–10 remain.
 
 ## Principles
 - Android-first client built with Kotlin and Jetpack Compose.
