@@ -24,8 +24,8 @@ class MemoryKeyStore(context: Context) {
     @Synchronized
     fun getOrCreateKey(): String {
         readKey()?.let { return it }
-        val bytes = ByteArray(32).also(SecureRandom()::nextBytes)
-        val generated = bytes.joinToString("") { "%02x".format(it) }
+        val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        val generated = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
         saveKey(generated)
         return generated
     }
