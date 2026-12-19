@@ -1,19 +1,24 @@
 from importlib import import_module
 
+import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.main import app
-
-client = TestClient(app)
 skills_api = import_module("app.api.skills")
 
 
-def setup_function() -> None:
-    """Ensure each test starts with the API's actual registry empty."""
-    skills_api.skill_registry.clear()
+@pytest.fixture
+def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    """Build a fresh test app with an isolated skills registry."""
+    from app.core.skill_registry import SkillRegistry
+
+    monkeypatch.setattr(skills_api, "skill_registry", SkillRegistry())
+    test_app = FastAPI()
+    test_app.include_router(skills_api.router, prefix="/api/v1")
+    return TestClient(test_app)
 
 
-def _register_skill(skill_id: str = "web-search") -> dict:
+def _register_skill(client: TestClient, skill_id: str = "web-search") -> dict:
     response = client.post(
         "/api/v1/skills",
         json={
@@ -29,8 +34,8 @@ def _register_skill(skill_id: str = "web-search") -> dict:
     return response.json()
 
 
-def test_skill_register_list_and_get() -> None:
-    skill = _register_skill()
+def test_skill_register_list_and_get(client: TestClient) -> None:
+    skill = _register_skill(client)
     assert skill["enabled"] is False
     assert skill["required_permissions"] == ["network"]
 
@@ -43,8 +48,8 @@ def test_skill_register_list_and_get() -> None:
     assert fetched.json()["name"] == "Web Search"
 
 
-def test_skill_enable_disable_and_delete_guard() -> None:
-    skill = _register_skill("calendar-helper")
+def test_skill_enable_disable_and_delete_guard(client: TestClient) -> None:
+    skill = _register_skill(client, "calendar-helper")
     skill_id = skill["skill_id"]
 
     enabled = client.post(f"/api/v1/skills/{skill_id}/enable")
@@ -62,8 +67,8 @@ def test_skill_enable_disable_and_delete_guard() -> None:
     assert deleted.status_code == 204
 
 
-def test_skill_duplicate_missing_and_invalid_permission() -> None:
-    _register_skill("duplicate-skill")
+def test_skill_duplicate_missing_and_invalid_permission(client: TestClient) -> None:
+    _register_skill(client, "duplicate-skill")
     duplicate = client.post(
         "/api/v1/skills",
         json={
