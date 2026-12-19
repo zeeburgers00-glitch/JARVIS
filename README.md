@@ -2,12 +2,12 @@
 
 Private-first, hybrid AI assistant for Android with a modular multi-agent backend.
 
-## Project status
-Phase 1 — Foundation (in progress).
+## Current status
+Phase 1 — Foundation implementation. Backend tests and lint are part of CI; Android debug build is checked on each push.
 
 ## Principles
-- Android-first client; Kotlin and Jetpack Compose.
-- FastAPI backend with a clean, modular API boundary.
+- Android-first client built with Kotlin and Jetpack Compose.
+- FastAPI backend with a versioned API.
 - Local-first data handling with optional cloud/model providers.
 - Explicit user consent for permissions and device automation.
 - No root requirement, security bypasses, or deployment in Phase 1.
@@ -15,8 +15,9 @@ Phase 1 — Foundation (in progress).
 
 ## Repository layout
 - `backend/` — FastAPI service, configuration, schemas, API routes, and tests.
-- `android/` — Android application foundation (Kotlin/Compose).
+- `android/` — Android application, Room storage, API client, and device capability detection.
 - `docs/` — architecture, setup, security, and phase tracking.
+- `.github/workflows/ci.yml` — backend test/lint and Android debug-build checks.
 
 ## Backend quick start
 Use Python 3.11+.
@@ -30,16 +31,20 @@ pip install -e ".[dev]"
 uvicorn app.main:app --reload
 ```
 
-The API will be available at `http://127.0.0.1:8000`; interactive docs at `/docs`.
+The API is available at `http://127.0.0.1:8000`; interactive docs at `/docs`.
 
-## Tests
+Run tests with `pytest -q` from the `backend/` directory.
+
+## Android quick start
+Open the `android/` directory in Android Studio with JDK 17 and Android SDK Platform 35 installed. The app uses minSdk 26.
+
+The default API URL is a deliberately non-routable placeholder. To point the app at a development backend, set a Gradle project property:
+
 ```bash
-cd backend
-pytest
+gradle assembleDebug -PJARVIS_API_BASE_URL=https://your-development-host/api/v1/
 ```
+
+For the Android emulator, expose the backend through a reachable HTTPS development endpoint; do not enable cleartext traffic globally.
 
 ## Security
 Do not commit API keys, tokens, passwords, personal data, or local environment files. See [Security](docs/SECURITY.md).
-
-## Status
-This repository is under active foundation development. Features and integrations will be added in verified phases.
