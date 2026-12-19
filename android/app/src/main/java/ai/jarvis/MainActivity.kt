@@ -23,7 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.Button
+import androidx.compose.material3.Button as MaterialButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -447,6 +448,31 @@ class MainActivity : ComponentActivity() {
 
         }
     }
+}
+
+@androidx.compose.runtime.Composable
+private fun Button(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    content: @androidx.compose.runtime.Composable RowScope.() -> Unit
+) {
+    MaterialButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, Color(0x779CEBFF)),
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+            containerColor = Color(0x663A779B),
+            contentColor = Color(0xFFF2FAFF),
+            disabledContainerColor = Color(0x332D3C50),
+            disabledContentColor = Color(0xFF8392A8)
+        ),
+        elevation = androidx.compose.material3.ButtonDefaults.buttonElevation(
+            defaultElevation = 3.dp,
+            pressedElevation = 1.dp
+        ),
+        content = content
+    )
 }
 
 @androidx.compose.runtime.Composable
