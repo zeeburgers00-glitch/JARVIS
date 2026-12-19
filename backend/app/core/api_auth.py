@@ -1,0 +1,29 @@
+import hmac
+
+from app.core.config import Settings
+
+
+def api_auth_failure(
+    path: str, authorization: str | None, settings: Settings
+) -> tuple[int, str] | None:
+    """Return an HTTP failure for protected requests, or None when allowed.
+
+    Development remains convenient on loopback when no token is configured.
+    Production fails closed when the owner token is missing. Health is the
+    only unauthenticated API route and reveals no configuration or user data.
+    """
+    prefix = settings.api_prefix.rstrip("/")
+    protected = path.startswith(f"{prefix}/") or path in {"/docs", "/redoc", "/openapi.json"}
+    if not protected or path == f"{prefix}/health":
+        return None
+
+    configured = settings.api_auth_token
+    if configured is None or not configured.get_secret_value().strip():
+        if settings.environment.lower() == "production":
+            return 503, "API authentication is not configured."
+        return None
+
+    expected = f"Bearer {configured.get_secret_value()}"
+    if authorization is None or not hmac.compare_digest(authorization, expected):
+        return 401, "A valid bearer token is required."
+    return None
