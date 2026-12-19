@@ -1,6 +1,6 @@
-from contextlib import closing
 import os
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
@@ -170,7 +170,7 @@ class TaskRuntime:
                     "verified": valid,
                     "error": None if valid else "Independent result verification failed.",
                 })
-            except Exception:
+            except Exception:  # noqa: BLE001 - redact all tool failures from the public API
                 final = running.model_copy(update={
                     "status": "failed",
                     "updated_at": datetime.now(UTC).isoformat(),
