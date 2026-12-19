@@ -603,7 +603,7 @@ private fun GlassPanel(content: @androidx.compose.runtime.Composable () -> Unit)
         tonalElevation = 0.dp
     ) {
         Column(
-            modifier = Modifier.background(Brush.linearGradient(listOf(JarvisPalette.glassTop, JarvisPalette.glassMiddle, JarvisPalette.glassBottom))).padding(18.dp),
+            modifier = Modifier.background(Brush.linearGradient(listOf(JarvisPalette.glassTop, JarvisPalette.glassMiddle, JarvisPalette.glassBottom))).padding(JarvisDimensions.panelPadding),
             verticalArrangement = Arrangement.spacedBy(JarvisDimensions.panelVerticalSpacing)
         ) { content() }
     }
