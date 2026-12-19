@@ -7,6 +7,7 @@
 - Added device summary (manufacturer/model, Android API level, total RAM, primary CPU ABI, available app storage) to the controller screen.
 - Added battery percentage and charging-state reporting using Android's sticky battery broadcast; no runtime permission is requested.
 - Added visible success/failure feedback for settings navigation.
+- Added a microphone privacy explanation beside the voice controls: permission is requested only after the user taps Start listening, can be denied or revoked in Android settings, and audio handling depends on the selected Android recognition service.
 - Uses Android-owned settings screens; it does not silently toggle protected settings, alter radios in the background, or bypass OS permission dialogs.
 
 ## Safety boundaries
