@@ -15,7 +15,10 @@
 ## Agent and skill safety
 - Agent and skill records are declarative metadata only; they are not executable code.
 - A skill's declared permissions are metadata, not an OS permission grant or user approval.
-- Do not implement skill execution, shell access, file writes, camera/microphone access, or device automation until a permission mediator and explicit per-action user approval are implemented.
+- The `GET /api/v1/skills/{skill_id}/permissions` endpoint is read-only. It reports declared permissions and risk levels; it cannot grant permissions or approve actions.
+- Every declared permission is marked as requiring explicit approval. File writes, microphone, and camera capabilities are classified as high risk.
+- Skill execution remains disabled. Do not add execution or permission-grant endpoints until authenticated owner identity, authorization, explicit per-action approval, revocation, and audit logging are implemented and tested.
+- Never implement skill execution, shell access, file writes, camera/microphone access, or device automation until a permission mediator and explicit per-action user approval are implemented.
 - Never automate password entry, banking approvals, payment confirmation, or other high-risk protected actions.
 
 ## Android safety
