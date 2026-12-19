@@ -137,37 +137,9 @@ object PhoneCommands {
         }
     }
 
-    /** Returns (display name, number) for the first contact matching [name]. */
-    @SuppressLint("MissingPermission")
-    fun findContact(context: Context, name: String): Pair<String, String>? {
-        val projection = arrayOf(
-            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-            ContactsContract.CommonDataKinds.Phone.NUMBER
-        )
-        context.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            projection,
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
-            arrayOf("%$name%"),
-            null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val display = cursor.getString(0) ?: ""
-                val number = cursor.getString(1) ?: ""
-                if (display.isNotBlank() && number.isNotBlank()) {
-                    return display to number
-                }
-            }
-        }
-        return null
-    }
+    fun findContact(context: Context, name: String): Pair<String, String>? = null
 
-    @SuppressLint("MissingPermission")
-    fun dial(context: Context, number: String) {
-        val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:$number"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-    }
+    fun dial(context: Context, number: String) = Unit
 
     fun currentTimeText(): String {
         val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Calendar.getInstance().time)
