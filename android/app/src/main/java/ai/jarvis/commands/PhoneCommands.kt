@@ -72,15 +72,7 @@ object PhoneCommands {
         return "Khul raha hai: ${label ?: query}"
     }
 
-    private fun findLaunchIntentByLabel(context: Context, query: String): Intent? {
-        val pm = context.packageManager
-        val mainIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return pm.queryIntentActivities(mainIntent, 0).firstOrNull { info ->
-            info.loadLabel(pm).toString().lowercase().contains(query)
-        }?.let { info ->
-            pm.getLaunchIntentForPackage(info.activityInfo.packageName)
-        }
-    }
+    private fun findLaunchIntentByLabel(context: Context, query: String): Intent? = null
 
     fun setTorch(context: Context, on: Boolean): String = "stub-torch"
 
