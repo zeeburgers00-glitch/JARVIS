@@ -17,6 +17,8 @@ class DeviceRegistry:
             self._path = Path.cwd() / self._path
         self._path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self._connect()) as connection:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("PRAGMA synchronous=NORMAL")
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS registered_devices (
