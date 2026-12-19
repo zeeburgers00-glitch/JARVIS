@@ -13,7 +13,7 @@ class ModelDescriptor(BaseModel):
     display_name: str
     kind: Literal["local", "cloud"]
     configured: bool
-    available: bool
+    available: bool | None = None
     capabilities: list[str]
 
 
