@@ -9,6 +9,17 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
     log_level: str = "INFO"
 
+    # Model providers are opt-in. Never place credentials in source control.
+    local_model_enabled: bool = False
+    local_model_id: str = "local-model"
+    local_model_base_url: str = "http://127.0.0.1:8080/v1"
+    local_model_api_key: str | None = None
+    cloud_model_enabled: bool = False
+    cloud_model_id: str = "cloud-model"
+    cloud_model_base_url: str | None = None
+    cloud_model_api_key: str | None = None
+    model_request_timeout_seconds: float = 90.0
+
     model_config = SettingsConfigDict(
         env_prefix="JARVIS_",
         env_file=".env",
