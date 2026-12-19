@@ -35,7 +35,17 @@ Create a private Android signing keystore and store its file outside the reposit
 - `JARVIS_RELEASE_KEY_ALIAS`
 - `JARVIS_RELEASE_KEY_PASSWORD`
 
-When all four are present, Gradle signs the release build. If any are missing, Gradle intentionally produces an unsigned release APK. Never commit the keystore, passwords, API keys, or owner token. The repository ignores `*.jks` and `*.keystore`.
+When all four are present, Gradle signs the release build. If any are missing, Gradle intentionally produces an unsigned release APK. Never commit the keystore, passwords, API keys, or owner token.
+### Publish a signed GitHub Release
+
+After the Phase 10 changes and `.github/workflows/release.yml` are merged into `main`, add these four repository Actions secrets under **Settings → Secrets and variables → Actions**:
+
+- `JARVIS_RELEASE_KEYSTORE_BASE64` — base64-encoded private `.jks`/`.keystore` file.
+- `JARVIS_RELEASE_STORE_PASSWORD`
+- `JARVIS_RELEASE_KEY_ALIAS`
+- `JARVIS_RELEASE_KEY_PASSWORD`
+
+Generate and protect your own keystore; keep a secure offline backup. Then open **Actions → JARVIS Signed Android Release → Run workflow**, enter a new semantic version such as `1.0.0`, and run it from `main`. The workflow decodes the keystore only into the temporary runner directory, builds the release APK with the matching version name/code, verifies its APK signature, and publishes the signed APK as a GitHub Release asset. The workflow fails closed if any secret is missing. The signing key is permanent for future app updates; losing it can prevent updates to the same installed app. The repository ignores `*.jks` and `*.keystore`.
 
 ## Device acceptance checklist
 
