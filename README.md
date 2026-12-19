@@ -18,6 +18,7 @@ The backend now exposes a read-only course catalog and local learning progress:
 - `GET /api/v1/learning/progress` — saved progress records.
 - `GET /api/v1/learning/courses/{course_id}/progress` — one course's progress.
 - `PUT /api/v1/learning/courses/{course_id}/progress` — save status, percentage, and private notes.
+- `POST /api/v1/business/economics/calculate` — estimate ecommerce contribution profit, fee impact, margin, and break-even price from user-entered costs (not live marketplace fee data).
 
 The course catalog stores public course metadata and links only. It does not download or redistribute lessons. The Agent Factory now exposes 25 bounded role templates; new profiles remain drafts and template prompts do not grant tools or execute actions. Runtime agent execution remains disabled by default and the public feature flag reports it as disabled.
 
