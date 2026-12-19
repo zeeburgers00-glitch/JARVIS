@@ -9,17 +9,23 @@ workflow_api = import_module("app.api.workflows")
 
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    from app.api import agents as agents_api
+    from app.api import skills as skills_api
     from app.core.agent_factory import AgentFactory
     from app.core.skill_registry import SkillRegistry
     from app.core.workflow_orchestrator import WorkflowOrchestrator
 
     agents = AgentFactory()
     skills = SkillRegistry()
+    monkeypatch.setattr(agents_api, "agent_factory", agents)
+    monkeypatch.setattr(skills_api, "skill_registry", skills)
     monkeypatch.setattr("app.core.workflow_orchestrator.agent_factory", agents)
     monkeypatch.setattr("app.core.workflow_orchestrator.skill_registry", skills)
     orchestrator = WorkflowOrchestrator()
     monkeypatch.setattr(workflow_api, "workflow_orchestrator", orchestrator)
     app = FastAPI()
+    app.include_router(agents_api.router, prefix="/api/v1")
+    app.include_router(skills_api.router, prefix="/api/v1")
     app.include_router(workflow_api.router, prefix="/api/v1")
     app.state.agents = agents
     app.state.skills = skills
