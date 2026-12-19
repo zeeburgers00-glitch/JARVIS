@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 AutomationAction = Literal[
     "open_wifi_settings",
@@ -28,6 +28,15 @@ class AutomationPlanCreate(BaseModel):
         if any(not key.replace("_", "").isalnum() for key in value):
             raise ValueError("Automation payload keys must be simple identifiers.")
         return value
+
+    @model_validator(mode="after")
+    def validate_action_payload(self) -> "AutomationPlanCreate":
+        if self.action == "speak_text":
+            if set(self.payload) != {"text"} or not self.payload["text"].strip():
+                raise ValueError("speak_text requires exactly one non-empty text field.")
+        elif self.payload:
+            raise ValueError("This settings action does not accept a payload.")
+        return self
 
 
 class AutomationPlan(AutomationPlanCreate):
