@@ -1,9 +1,11 @@
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
+import pytest
+from pydantic import SecretStr, ValidationError
 
 import app.main as main_module
 from app.core.api_auth import api_auth_failure
 from app.core.config import Settings
+from app.core.rate_limiter import InMemoryRateLimiter
 from app.main import app
 
 
@@ -72,3 +74,57 @@ def test_device_registration_requires_owner_token_when_configured(monkeypatch) -
         json={"device_id": "c8e0a9f0-4b70-4e75-8a9e-39c8a7ed2b63"},
     )
     assert response.status_code == 401
+
+
+
+def test_security_headers_are_added_to_api_responses() -> None:
+    response = TestClient(app).get("/api/v1/health")
+
+    assert response.status_code == 200
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert response.headers["permissions-policy"] == (
+        "camera=(), microphone=(), geolocation=()"
+    )
+
+
+def test_rate_limit_returns_429_and_health_is_exempt(monkeypatch) -> None:
+    monkeypatch.setattr(main_module, "settings", Settings())
+    monkeypatch.setattr(
+        main_module,
+        "rate_limiter",
+        InMemoryRateLimiter(limit=1, window_seconds=60),
+    )
+    client = TestClient(app)
+
+    assert client.get("/api/v1/config").status_code == 200
+    limited = client.get("/api/v1/config")
+    assert limited.status_code == 429
+    assert int(limited.headers["retry-after"]) >= 1
+    assert client.get("/api/v1/health").status_code == 200
+
+
+def test_oversized_request_is_rejected_before_route_execution(monkeypatch) -> None:
+    monkeypatch.setattr(main_module, "settings", Settings(max_request_body_bytes=10))
+    response = TestClient(app).post(
+        "/api/v1/diagnostics",
+        content=b"x",
+        headers={"content-length": "100"},
+    )
+
+    assert response.status_code == 413
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        {"rate_limit_requests": 0},
+        {"rate_limit_window_seconds": 0},
+        {"rate_limit_max_clients": 0},
+        {"max_request_body_bytes": 0},
+    ],
+)
+def test_security_limits_must_be_positive(setting) -> None:
+    with pytest.raises(ValidationError):
+        Settings(**setting)
