@@ -1,14 +1,16 @@
+from importlib import import_module
+
 from fastapi.testclient import TestClient
 
-from app.core.skill_registry import skill_registry
 from app.main import app
 
 client = TestClient(app)
+skills_api = import_module("app.api.skills")
 
 
 def setup_function() -> None:
-    """Ensure each test starts with an empty in-memory registry."""
-    skill_registry.clear()
+    """Ensure each test starts with the API's actual registry empty."""
+    skills_api.skill_registry.clear()
 
 
 def _register_skill(skill_id: str = "web-search") -> dict:
