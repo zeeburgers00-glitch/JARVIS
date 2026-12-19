@@ -3,7 +3,7 @@
 Private-first, hybrid AI assistant for Android with a modular multi-agent backend.
 
 ## Current status
-Phases 1–7 — implementation and CI milestones complete (physical-device acceptance remains for voice, Android controller, and OCR). Phase 8 — persistent agent/skill/workflow registries, workflow validation, metadata-only audit trail, shared bearer-token API protection, Android Keystore-backed token storage, configurable secure backend URL, and explicit device-registration metadata flow are implemented. Runtime agent/skill execution and per-device credentials/authorization remain disabled. Phase 9 — API hardening, SQLite WAL/backup utilities, regression tests, and dependency auditing implemented; latest code CI run #244 passed 76 backend tests, Ruff, pip-audit, and Android debug APK build. Physical-device acceptance remains. Phase 10 — Liquid Glass Android UI with an AI chat screen, explicit per-request cloud consent, debug/release APK packaging, optional environment-based release signing, and CI APK artifacts are implemented. Physical-device acceptance and user-owned release signing remain. See [Phase 10 release guide](docs/PHASE_10_RELEASE.md), including the signed GitHub Release workflow and required protected signing secrets.
+Phases 1–7 — implementation and CI milestones complete (physical-device acceptance remains for voice, Android controller, and OCR). Phase 8 — persistent agent/skill/workflow registries, workflow validation, metadata-only audit trail, shared bearer-token API protection, Android Keystore-backed token storage, configurable secure backend URL, and explicit device-registration metadata flow are implemented. Runtime agent/skill execution and per-device credentials/authorization remain disabled. Phase 9 — API hardening, SQLite WAL/backup utilities, regression tests, and dependency auditing implemented; latest code CI run #244 passed 76 backend tests, Ruff, pip-audit, and Android debug APK build. Physical-device acceptance remains. Phase 10 — Liquid Glass Android UI with an AI chat screen, explicit per-request cloud consent, debug/release APK packaging, optional environment-based release signing, and CI APK artifacts are implemented. Physical-device acceptance and user-owned release signing remain. See [Phase 10 release guide](docs/PHASE_10_RELEASE.md), including the signed GitHub Release workflow and required protected signing secrets. Phase 11 (mobile readiness, v0.2.0) — Gradle wrapper, launcher icon, a `build-apk` workflow publishing an installable APK to the rolling mobile GitHub Release, an explicit opt-in LAN development mode for phone-on-same-Wi-Fi use (debug builds + backend token + `JARVIS_ALLOW_INSECURE_LAN=true` only), opt-in CORS, and one-click backend start scripts are implemented; backend suite now 84 tests. See [Mobile setup](docs/MOBILE_SETUP.md).
 
 ## Principles
 - Android-first client built with Kotlin and Jetpack Compose.
@@ -19,8 +19,11 @@ Phases 1–7 — implementation and CI milestones complete (physical-device acce
 - `docs/` — architecture, setup, security, and phase tracking.
 - `.github/workflows/ci.yml` — backend test/lint, Android debug/release APK builds, and downloadable APK artifacts.
 
+## Mobile APK (just install it)
+A ready-to-install APK is published on every build to the rolling **mobile** release: https://github.com/zeeburgers00-glitch/JARVIS/releases/tag/mobile — download `JARVIS-mobile.apk` on your phone (Android 8+) and install it. On-device features (voice, OCR, device info) work immediately; for AI chat run the backend on a PC on the same Wi-Fi. Step-by-step setup (Roman Urdu + English): [docs/MOBILE_SETUP.md](docs/MOBILE_SETUP.md).
+
 ## Backend quick start
-Use Python 3.11+.
+Use Python 3.11+. On Windows you can double-click `backend\start.bat`; on Linux/macOS run `backend/start.sh` — both create the venv, install the backend, create `.env` from the example on first run, and serve on `0.0.0.0:8000` so a phone on the same Wi-Fi can reach it. Or manually:
 
 ```bash
 cd backend
@@ -42,13 +45,14 @@ Run tests with `pytest -q` from the `backend/` directory.
 ## Android quick start
 Open the `android/` directory in Android Studio with JDK 17 and Android SDK Platform 35 installed. The app uses minSdk 26.
 
-The default API URL is a deliberately non-routable placeholder. To point the app at a development backend, set a Gradle project property:
+The default API URL is a deliberately non-routable placeholder. To point the app at a development backend, set a Gradle project property (use the bundled wrapper — no system Gradle needed):
 
 ```bash
-gradle assembleDebug -PJARVIS_API_BASE_URL=https://your-development-host/api/v1/
+./gradlew assembleDebug -PJARVIS_API_BASE_URL=https://your-development-host/api/v1/
+# Windows: gradlew.bat assembleDebug
 ```
 
-For the Android emulator, expose the backend through a reachable HTTPS development endpoint; do not enable cleartext traffic globally. The Android network security configuration keeps cleartext disabled except for exact app-local `localhost` and `127.0.0.1` endpoints.
+For the Android emulator, expose the backend through a reachable HTTPS development endpoint. The release network security configuration keeps cleartext disabled except for exact app-local `localhost` and `127.0.0.1` endpoints. **Debug builds only** also permit cleartext to a literal private-LAN backend (e.g. `http://192.168.1.10:8000/api/v1/`) when the backend itself opts in with `JARVIS_ALLOW_INSECURE_LAN=true` plus an owner token — this is the supported phone-on-same-Wi-Fi setup in [docs/MOBILE_SETUP.md](docs/MOBILE_SETUP.md), and it never applies to release builds.
 
 The Android settings screen lets the user configure the backend URL, save/clear the shared owner token, test backend reachability, and explicitly register the current app installation. Registration uses a random app-install UUID and sends only the device label, Android API level, and app version. It does not read or transmit IMEI, serial number, advertising ID, or other hardware identifiers.
 
