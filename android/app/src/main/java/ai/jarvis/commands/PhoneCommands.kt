@@ -64,12 +64,7 @@ object PhoneCommands {
         }
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(launchIntent)
-        val label = launchIntent.resolveActivity(context.packageManager)
-            ?.loadLabel(context.packageManager)
-            ?.toString()
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-        return "Khul raha hai: ${label ?: query}"
+        return "Khul raha hai: $query"
     }
 
     private fun findLaunchIntentByLabel(context: Context, query: String): Intent? = null
