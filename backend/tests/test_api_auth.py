@@ -128,3 +128,30 @@ def test_oversized_request_is_rejected_before_route_execution(monkeypatch) -> No
 def test_security_limits_must_be_positive(setting) -> None:
     with pytest.raises(ValidationError):
         Settings(**setting)
+
+
+
+def test_invalid_token_attempts_are_rate_limited(monkeypatch) -> None:
+    monkeypatch.setattr(
+        main_module,
+        "settings",
+        Settings(api_auth_token=SecretStr("correct-owner-token")),
+    )
+    monkeypatch.setattr(
+        main_module,
+        "rate_limiter",
+        InMemoryRateLimiter(limit=1, window_seconds=60),
+    )
+    client = TestClient(app)
+
+    first = client.get(
+        "/api/v1/config",
+        headers={"Authorization": "Bearer incorrect-token"},
+    )
+    second = client.get(
+        "/api/v1/config",
+        headers={"Authorization": "Bearer another-guess"},
+    )
+
+    assert first.status_code == 401
+    assert second.status_code == 429
