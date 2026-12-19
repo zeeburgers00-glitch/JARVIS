@@ -1,6 +1,7 @@
 import os
 import sqlite3
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 
@@ -10,7 +11,7 @@ def sqlite_integrity_check(database_path: str | Path) -> bool:
     if not path.is_file():
         return False
     try:
-        with sqlite3.connect(path, timeout=5.0) as connection:
+        with closing(sqlite3.connect(path, timeout=5.0)) as connection:
             rows = connection.execute("PRAGMA integrity_check").fetchall()
         return rows == [("ok",)]
     except sqlite3.Error:
@@ -40,8 +41,8 @@ def backup_sqlite_database(
         ) as temporary:
             temporary_path = Path(temporary.name)
 
-        with sqlite3.connect(source, timeout=5.0) as source_connection:
-            with sqlite3.connect(temporary_path, timeout=5.0) as backup_connection:
+        with closing(sqlite3.connect(source, timeout=5.0)) as source_connection:
+            with closing(sqlite3.connect(temporary_path, timeout=5.0)) as backup_connection:
                 source_connection.backup(backup_connection)
                 result = backup_connection.execute("PRAGMA integrity_check").fetchall()
                 if result != [("ok",)]:
