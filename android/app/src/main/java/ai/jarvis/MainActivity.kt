@@ -1,5 +1,8 @@
 package ai.jarvis
 
+import ai.jarvis.ui.theme.JarvisDimensions
+import ai.jarvis.ui.theme.JarvisPalette
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -79,9 +82,6 @@ import ai.jarvis.data.remote.DirectAiClient
 import ai.jarvis.data.remote.JarvisApi
 import ai.jarvis.data.remote.UpdateChecker
 import ai.jarvis.data.remote.UpdateInfo
-import ai.jarvis.commands.PhoneCommands
-import ai.jarvis.commands.VoiceCommand
-import ai.jarvis.commands.VoiceCommandParser
 import ai.jarvis.device.DeviceActionController
 import ai.jarvis.device.DeviceCapabilitiesProvider
 import ai.jarvis.voice.VoiceController
@@ -96,7 +96,7 @@ private const val JARVIS_SYSTEM_PROMPT =
         "Keep replies short, warm and easy to speak aloud: one to three sentences. " +
         "If the user asks you to control the phone, tell them simply what you understood."
 
-private enum class Screen { Home, Chat, More, Log }
+private enum class Screen { Home, Chat, More, Log, Learning }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightNavigationBars = false
         }
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8CEBFF), onPrimary = Color(0xFF06202A), secondary = Color(0xFFC4A7FF), onSecondary = Color(0xFF21133D), background = Color(0xFF070B16), onBackground = Color(0xFFF1F5FF), surface = Color(0xCC17243A), onSurface = Color(0xFFF1F5FF), surfaceVariant = Color(0xAA24334D), onSurfaceVariant = Color(0xFFC4D0E3), error = Color(0xFFFF8B9A))) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = JarvisPalette.cyan, onPrimary = JarvisPalette.cyanInk, secondary = JarvisPalette.violet, onSecondary = JarvisPalette.violetInk, background = JarvisPalette.background, onBackground = JarvisPalette.foreground, surface = JarvisPalette.surface, onSurface = Color(0xFFF1F5FF), surfaceVariant = JarvisPalette.surfaceVariant, onSurfaceVariant = JarvisPalette.mutedForeground, error = JarvisPalette.error)) {
                 val context = LocalContext.current
                 val lifecycleOwner = LocalLifecycleOwner.current
                 val screen = remember { mutableStateOf(Screen.Home) }
@@ -169,9 +169,6 @@ class MainActivity : ComponentActivity() {
                 val isThinking = remember { mutableStateOf(false) }
                 val lastReply = remember { mutableStateOf("") }
                 val pulseOn = remember { mutableStateOf(false) }
-                val pendingCallName = remember { mutableStateOf("") }
-                val pendingCallDisplay = remember { mutableStateOf("") }
-                val pendingCallNumber = remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(Unit) {
                     while (true) {
                         pulseOn.value = !pulseOn.value
@@ -205,80 +202,6 @@ class MainActivity : ComponentActivity() {
                 }
                 val deviceController = remember(context) { DeviceActionController(context) }
                 val deviceCapabilities = remember(context) { mutableStateOf(DeviceCapabilitiesProvider(context).read()) }
-                fun resolveContactAndConfirm(name: String) {
-                    coroutineScope.launch {
-                        val found = withContext(Dispatchers.IO) { PhoneCommands.findContact(context, name) }
-                        if (found == null) {
-                            val msg = "Contact nahi mila: $name. Dobara naam bolo."
-                            lastReply.value = msg
-                            addLog("Contact nahi mila: $name")
-                            controllerHolder[0]?.speak(msg)
-                        } else {
-                            pendingCallDisplay.value = found.first
-                            pendingCallNumber.value = found.second
-                            addLog("Call confirm maanga: ${found.first}")
-                        }
-                    }
-                }
-                fun placeCallNumber(number: String) {
-                    try {
-                        PhoneCommands.dial(context, number)
-                        val msg = "Call laga raha hoon"
-                        lastReply.value = msg
-                        addLog("Call lagayi: $number")
-                        controllerHolder[0]?.speak(msg)
-                    } catch (exception: Exception) {
-                        val msg = "Call nahi lagi: ${exception.message?.take(100) ?: "permission check karo"}"
-                        lastReply.value = msg
-                        addLog("Call fail: ${exception.message?.take(100)}")
-                    }
-                }
-                val callPermissionsLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestMultiplePermissions()
-                ) { results ->
-                    val readGranted = results[Manifest.permission.READ_CONTACTS] == true
-                    val callGranted = results[Manifest.permission.CALL_PHONE] == true
-                    val number = pendingCallNumber.value
-                    when {
-                        number != null && callGranted -> {
-                            placeCallNumber(number)
-                            pendingCallNumber.value = null
-                        }
-                        number != null -> Unit
-                        readGranted && pendingCallName.value.isNotBlank() ->
-                            resolveContactAndConfirm(pendingCallName.value)
-                        else -> {
-                            val msg = "Bina contacts/call permission ke call nahi ho sakta. Settings me permission do."
-                            lastReply.value = msg
-                            controllerHolder[0]?.speak(msg)
-                            addLog("Call permission nahi mili")
-                        }
-                    }
-                }
-                fun handleCallCommand(name: String) {
-                    pendingCallName.value = name
-                    val readGranted = ContextCompat.checkSelfPermission(
-                        context, Manifest.permission.READ_CONTACTS
-                    ) == PackageManager.PERMISSION_GRANTED
-                    if (readGranted) {
-                        resolveContactAndConfirm(name)
-                    } else {
-                        callPermissionsLauncher.launch(
-                            arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)
-                        )
-                    }
-                }
-                fun executeLocalCommand(command: VoiceCommand): String = when (command) {
-                    is VoiceCommand.OpenApp -> PhoneCommands.openApp(context, command.query)
-                    is VoiceCommand.SetAlarm -> PhoneCommands.setAlarm(context, command.hour, command.minute)
-                    VoiceCommand.TorchOn -> PhoneCommands.setTorch(context, true)
-                    VoiceCommand.TorchOff -> PhoneCommands.setTorch(context, false)
-                    is VoiceCommand.Volume -> PhoneCommands.adjustVolume(context, command.mode)
-                    VoiceCommand.TellTime -> PhoneCommands.currentTimeText()
-                    VoiceCommand.TellDate -> PhoneCommands.currentDateText()
-                    VoiceCommand.TellBattery -> PhoneCommands.batteryText(context)
-                    else -> ""
-                }
                 val controller = remember(context) {
                     VoiceController(
                         context = context,
@@ -287,37 +210,17 @@ class MainActivity : ComponentActivity() {
                             finalTranscript.value = text
                             status.value = "Transcript received"
                             addLog("Suna: $text")
-                            val command = VoiceCommandParser.parse(text)
-                            when (command) {
-                                VoiceCommand.StopAll -> {
-                                    controllerHolder[0]?.stopSpeaking()
-                                    controllerHolder[0]?.cancelListening()
-                                    JarvisService.stop(context)
-                                    isListeningUi.value = false
-                                    lastReply.value = "Band kar diya. Jab kaho ON dabao."
-                                    addLog("Voice command: sab band (stop)")
+                            coroutineScope.launch {
+                                isThinking.value = true
+                                val reply = try {
+                                    fetchReply(listOf(AiChatMessage("user", text)))
+                                } catch (exception: Exception) {
+                                    "Maine sun liya, lekin jawab nahi mila. Pehle Settings me API key lagao ya backend server check karo."
                                 }
-                                is VoiceCommand.CallContact -> handleCallCommand(command.name)
-                                VoiceCommand.None -> {
-                                    coroutineScope.launch {
-                                        isThinking.value = true
-                                        val reply = try {
-                                            fetchReply(listOf(AiChatMessage("user", text)))
-                                        } catch (exception: Exception) {
-                                            "Maine sun liya, lekin jawab nahi mila. Pehle Settings me API key lagao ya backend server check karo."
-                                        }
-                                        isThinking.value = false
-                                        lastReply.value = reply
-                                        addLog("JARVIS: ${reply.take(160)}")
-                                        controllerHolder[0]?.speak(reply.take(900))
-                                    }
-                                }
-                                else -> {
-                                    val reply = executeLocalCommand(command)
-                                    lastReply.value = reply
-                                    addLog("Command chalaya: $reply")
-                                    controllerHolder[0]?.speak(reply.take(900))
-                                }
+                                isThinking.value = false
+                                lastReply.value = reply
+                                addLog("JARVIS: ${reply.take(160)}")
+                                controllerHolder[0]?.speak(reply.take(900))
                             }
                         },
                         onError = { code ->
@@ -331,23 +234,14 @@ class MainActivity : ComponentActivity() {
                         }
                     ).also { controllerHolder[0] = it }
                 }
-                val notificationPermissionLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestPermission()
-                ) { }
                 fun startVoice() {
                     val granted = ContextCompat.checkSelfPermission(
                         context, Manifest.permission.RECORD_AUDIO
                     ) == PackageManager.PERMISSION_GRANTED
                     if (granted) {
                         error.value = ""
-                        if (Build.VERSION.SDK_INT >= 33 &&
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                        ) {
-                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                        JarvisService.start(context)
                         controller.startListening(languageTag.value)
-                        addLog("Sunna shuru kiya (service active)")
+                        addLog("Sunna shuru kiya")
                     } else {
                         showMicrophoneRationale.value = true
                     }
@@ -384,7 +278,6 @@ class MainActivity : ComponentActivity() {
                         if (event == Lifecycle.Event.ON_STOP) {
                             controller.cancelListening()
                             controller.stopSpeaking()
-                            JarvisService.stop(context)
                             isListeningUi.value = false
                             status.value = "Voice stopped because JARVIS moved to the background"
                         }
@@ -436,42 +329,6 @@ class MainActivity : ComponentActivity() {
                                     showMicrophoneRationale.value = false
                                     status.value = "Microphone access not requested"
                                 }) { Text("Not now") }
-                            }
-                        )
-                    }
-                    if (pendingCallNumber.value != null) {
-                        AlertDialog(
-                            onDismissRequest = {
-                                pendingCallNumber.value = null
-                                addLog("Call cancel ki (confirm nahi kiya)")
-                            },
-                            title = { Text("Call karein?") },
-                            text = {
-                                Text("${pendingCallDisplay.value}\n${pendingCallNumber.value}")
-                            },
-                            confirmButton = {
-                                TextButton(onClick = {
-                                    val number = pendingCallNumber.value
-                                    if (number != null) {
-                                        val callGranted = ContextCompat.checkSelfPermission(
-                                            context, Manifest.permission.CALL_PHONE
-                                        ) == PackageManager.PERMISSION_GRANTED
-                                        if (callGranted) {
-                                            placeCallNumber(number)
-                                            pendingCallNumber.value = null
-                                        } else {
-                                            callPermissionsLauncher.launch(
-                                                arrayOf(Manifest.permission.CALL_PHONE)
-                                            )
-                                        }
-                                    }
-                                }) { Text("Call karo") }
-                            },
-                            dismissButton = {
-                                TextButton(onClick = {
-                                    pendingCallNumber.value = null
-                                    addLog("Call cancel ki")
-                                }) { Text("Nahi") }
                             }
                         )
                     }
@@ -567,7 +424,7 @@ class MainActivity : ComponentActivity() {
                                         2.dp,
                                         if (isListeningUi.value || isThinking.value) Color(0xFF8CEBFF) else Color(0x667ED7F4)
                                     ),
-                                    shadowElevation = 12.dp
+                                    shadowElevation = JarvisDimensions.panelElevation
                                 ) {
                                     Column(
                                         modifier = Modifier.fillMaxSize(),
@@ -595,6 +452,7 @@ class MainActivity : ComponentActivity() {
                                     Button(onClick = { screen.value = Screen.Chat }, modifier = Modifier.weight(1f)) { Text("Chat") }
                                     Button(onClick = { screen.value = Screen.More }, modifier = Modifier.weight(1f)) { Text("Settings") }
                                     Button(onClick = { screen.value = Screen.Log }, modifier = Modifier.weight(1f)) { Text("Log") }
+                                    Button(onClick = { screen.value = Screen.Learning }, modifier = Modifier.weight(1f)) { Text("Learn") }
                                 }
                                 if (updateInfoState.value?.updateAvailable == true) {
                                     Spacer(Modifier.height(10.dp))
@@ -606,6 +464,9 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        Screen.Learning -> {
+                            LearningLabScreen(api = apiClient) { screen.value = Screen.Home }
+                        }
                         Screen.Chat -> {
                             Column(
                                 modifier = Modifier.fillMaxSize()
@@ -613,7 +474,7 @@ class MainActivity : ComponentActivity() {
                                     .windowInsetsPadding(WindowInsets.safeDrawing)
                                     .verticalScroll(rememberScrollState())
                                     .padding(horizontal = 18.dp, vertical = 20.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(JarvisDimensions.panelVerticalSpacing)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { screen.value = Screen.Home }) { Text("< Wapas Home") }
@@ -644,7 +505,7 @@ class MainActivity : ComponentActivity() {
                                         placeholder = { Text("Type your question…") },
                                         minLines = 2,
                                         maxLines = 4,
-                                        shape = RoundedCornerShape(18.dp),
+                                        shape = RoundedCornerShape(JarvisDimensions.buttonRadius),
                                         colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                                             focusedBorderColor = Color(0xFF8CEBFF),
                                             unfocusedBorderColor = Color(0x668CEBFF),
@@ -774,7 +635,7 @@ class MainActivity : ComponentActivity() {
                                         onValueChange = { apiEndpointInput.value = it },
                                         label = { Text("Backend base URL") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(18.dp),
+                                        shape = RoundedCornerShape(JarvisDimensions.buttonRadius),
                                         colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                                             focusedBorderColor = Color(0xFF8CEBFF),
                                             unfocusedBorderColor = Color(0x668CEBFF),
@@ -1110,13 +971,13 @@ private fun Button(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x779CEBFF)),
+        shape = RoundedCornerShape(JarvisDimensions.buttonRadius),
+        border = androidx.compose.foundation.BorderStroke(1.dp, JarvisPalette.cyan.copy(alpha = 0.47f)),
         colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-            containerColor = Color(0x663A779B),
+            containerColor = JarvisPalette.glassButton,
             contentColor = Color(0xFFF2FAFF),
-            disabledContainerColor = Color(0x332D3C50),
-            disabledContentColor = Color(0xFF8392A8)
+            disabledContainerColor = JarvisPalette.disabledSurface,
+            disabledContentColor = JarvisPalette.disabledForeground
         ),
         elevation = androidx.compose.material3.ButtonDefaults.buttonElevation(
             defaultElevation = 3.dp,
@@ -1130,9 +991,9 @@ private fun Button(
 private fun GlassPanel(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-            .border(androidx.compose.foundation.BorderStroke(1.dp, Color(0x66C5E8FF)), RoundedCornerShape(26.dp)),
-        shape = RoundedCornerShape(26.dp),
-        color = Color(0x99152238),
+            .border(androidx.compose.foundation.BorderStroke(1.dp, JarvisPalette.glassBorder), RoundedCornerShape(JarvisDimensions.panelRadius)),
+        shape = RoundedCornerShape(JarvisDimensions.panelRadius),
+        color = JarvisPalette.surface,
         shadowElevation = 12.dp,
         tonalElevation = 0.dp
     ) {
