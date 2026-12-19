@@ -19,7 +19,15 @@
 - No root access, accessibility-service automation, background control, or hidden device actions are implemented.
 - Device information is limited to basic platform/build and available app-storage data; no serial number, IMEI, contacts, or location is collected.
 
-## Remaining Phase 6 work
-- Validate microphone permission denial, later grant, and revocation behavior on physical devices.
-- Add focused tests for action routing and error paths where practical.
-- Validate behavior on physical Android versions and OEM variants.
+## Verification status
+- GitHub Actions run #110 passed both the Android debug build and backend test/lint jobs after the scroll-layout update.
+- Settings launch methods return a safe failure result when Android cannot resolve an activity or denies launch.
+- Physical-device checks remain an external acceptance step because CI cannot exercise a real handset:
+  1. Install and launch on an Android 8.0+ device.
+  2. Verify every settings shortcut opens the matching Android settings page.
+  3. Verify unsupported shortcuts are disabled and return-to-app status remains usable.
+  4. Deny microphone permission, choose Not now, then grant permission after choosing Continue.
+  5. Revoke microphone permission in Android settings and verify listening requires permission again.
+  6. Test English (US) and Urdu (Pakistan) recognition and TextToSpeech with the device's installed speech services.
+  7. Rotate the device and confirm the vertically scrollable controls remain reachable.
+- No physical-device result is claimed by CI; record device model, Android version, and outcomes when this checklist is run.
