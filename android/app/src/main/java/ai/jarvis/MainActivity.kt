@@ -27,8 +27,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import ai.jarvis.data.local.ApiTokenStore
+import ai.jarvis.data.remote.JarvisApi
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +42,9 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import ai.jarvis.device.DeviceActionController
 import ai.jarvis.device.DeviceCapabilitiesProvider
 import ai.jarvis.voice.VoiceController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,6 +56,11 @@ class MainActivity : ComponentActivity() {
                 val apiTokenInput = remember { mutableStateOf("") }
                 val hasSavedApiToken = remember { mutableStateOf(apiTokenStore.readToken() != null) }
                 val apiTokenStatus = remember { mutableStateOf("No backend token saved") }
+                val apiConnectionStatus = remember { mutableStateOf("Backend connection not tested") }
+                val apiClient = remember(apiTokenStore) {
+                    JarvisApi.create(BuildConfig.JARVIS_API_BASE_URL, apiTokenStore)
+                }
+                val coroutineScope = rememberCoroutineScope()
                 val partialTranscript = remember { mutableStateOf("") }
                 val finalTranscript = remember { mutableStateOf("") }
                 val status = remember { mutableStateOf("Voice is off") }
@@ -171,6 +181,19 @@ class MainActivity : ComponentActivity() {
                         ) { Text("Clear saved token") }
                         Text(if (hasSavedApiToken.value) "Token status: saved" else "Token status: not saved")
                         Text(apiTokenStatus.value)
+                        Button(onClick = {
+                            apiConnectionStatus.value = "Connecting…"
+                            coroutineScope.launch {
+                                try {
+                                    val response = withContext(Dispatchers.IO) { apiClient.health() }
+                                    apiConnectionStatus.value = "Backend response: ${response.status}"
+                                } catch (exception: Exception) {
+                                    apiConnectionStatus.value = "Connection failed: ${exception.message ?: "Check backend URL and network"}"
+                                }
+                            }
+                        }) { Text("Test backend connection") }
+                        Text("Backend URL: ${BuildConfig.JARVIS_API_BASE_URL}")
+                        Text(apiConnectionStatus.value)
                         Spacer(Modifier.height(12.dp))
                         Spacer(Modifier.height(16.dp))
                         Text("Vision · On-device OCR", style = MaterialTheme.typography.titleMedium)
