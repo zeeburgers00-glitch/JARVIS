@@ -4,7 +4,11 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 
 from app.core.config import get_settings
-from app.core.whatsapp import count_message_events, parse_webhook_payload, verify_webhook_signature
+from app.core.whatsapp import (
+    count_message_events,
+    parse_webhook_payload,
+    verify_webhook_signature,
+)
 
 router = APIRouter(prefix="/integrations/whatsapp", tags=["WhatsApp Cloud API"])
 
