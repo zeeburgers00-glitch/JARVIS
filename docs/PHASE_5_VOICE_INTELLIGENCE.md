@@ -18,3 +18,8 @@
 ## Not yet included
 - Wake-word detection, offline speech-to-text guarantees, streaming audio transport, conversation turn orchestration, voice settings persistence, and device-specific language packs.
 - End-to-end testing on physical Android devices remains necessary, including verifying Urdu recognition and installed TTS voices.
+
+
+## Foreground lifecycle hardening
+- Active speech recognition is cancelled and TextToSpeech output is stopped when the app enters the background (lifecycle ON_STOP).
+- The user must bring JARVIS to the foreground and tap Start listening again to resume recognition.
