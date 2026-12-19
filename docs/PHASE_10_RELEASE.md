@@ -7,7 +7,8 @@ The Android Compose client now uses a unified dark Liquid Glass-inspired materia
 - Translucent, softly elevated panels with rounded geometry and thin reflective rims.
 - Consistent translucent action buttons with visible disabled and pressed states.
 - Frosted-style input fields with explicit focus borders and readable text.
-- The AI chat panel is wired to the existing backend `/ai/chat` endpoint, keeps recent messages in the current app session, and defaults to local-only routing. Cloud routing requires the user to turn on a clearly labelled consent switch for that request.\n- Existing backend, security, device registration, OCR, device controls, and voice functions remain grouped in the glass surface layout.
+- The AI chat panel is wired to the existing backend `/ai/chat` endpoint, keeps recent messages in the current app session, and defaults to local-only routing. Cloud routing requires the user to turn on a clearly labelled consent switch for that request.
+- Existing backend, security, device registration, OCR, device controls, and voice functions remain grouped in the glass surface layout.
 
 This is a native Android Compose interpretation of the Liquid Glass visual language, not Apple's private rendering implementation. It uses layered translucent materials and gradients; it does not claim true optical refraction. Text and controls retain opaque-enough contrast for readability.
 
