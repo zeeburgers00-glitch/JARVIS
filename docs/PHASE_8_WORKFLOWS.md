@@ -43,3 +43,18 @@
 - Agent and skill persistence across registry instances, including status/enabled-state changes.
 - Permission review risk classification, empty permission lists, missing skills, and the invariant that review never grants execution.
 - Audit events for agent and skill lifecycle changes, metadata-only event shape, and bounded result limits.
+
+
+## Device registration milestone
+- Added a persistent SQLite device registry using the existing local registry database path.
+- Registration is explicit in Android: the user taps **Register this device**. The app creates and stores a random per-install UUID in private app preferences; it is not derived from hardware identifiers.
+- Only the install UUID, device label, Android API level, app version, and created/last-seen timestamps are stored. Re-registering the same UUID updates metadata without creating a duplicate record.
+- Added `POST /api/v1/device/register`, `GET /api/v1/device/registered`, and `DELETE /api/v1/device/register/{device_id}`.
+- The API middleware protects these routes with the configured shared owner bearer token. The Android client sends that token only over HTTPS or approved loopback endpoints.
+- Added tests for registration validation, idempotency, persistence across registry instances, list/delete behavior, not-found handling, and auth enforcement when a token is configured.
+
+## Device registration security boundary
+- Registration records are metadata, not credentials. The server does not issue a per-device token or grant device-specific permissions.
+- Deleting a registration forgets its metadata only; it does not revoke the shared owner token. Any client still holding that shared token remains authorized.
+- Development mode without a configured token remains intentionally compatible with local tests and is not safe for network exposure.
+- No agent/skill execution, arbitrary shell execution, or background device control is enabled by this milestone.
