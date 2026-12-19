@@ -1,13 +1,19 @@
 from fastapi import APIRouter, HTTPException, status
 
 from app.core.automation_manager import automation_manager
-from app.schemas.automation import AutomationPlan, AutomationPlanCreate
+from app.schemas.automation import (
+    AutomationApproval,
+    AutomationPlan,
+    AutomationPlanCreate,
+    AutomationPlanCreated,
+)
 
 router = APIRouter(prefix="/automation/plans", tags=["user-authorized automation"])
 
 
-@router.post("", response_model=AutomationPlan, status_code=status.HTTP_201_CREATED)
-def create_plan(payload: AutomationPlanCreate) -> AutomationPlan:
+@router.post("", response_model=AutomationPlanCreated, status_code=status.HTTP_201_CREATED)
+def create_plan(payload: AutomationPlanCreate) -> AutomationPlanCreated:
+    # The one-time bearer token is returned only at creation, never from list/get.
     return automation_manager.create(payload)
 
 
@@ -25,12 +31,12 @@ def get_plan(plan_id: str) -> AutomationPlan:
 
 
 @router.post("/{plan_id}/approve", response_model=AutomationPlan)
-def approve_plan(plan_id: str) -> AutomationPlan:
-    plan = automation_manager.approve(plan_id)
+def approve_plan(plan_id: str, payload: AutomationApproval) -> AutomationPlan:
+    plan = automation_manager.approve(plan_id, payload.approval_token)
     if plan is None:
         raise HTTPException(
             status_code=409,
-            detail="Plan is missing, expired, or no longer awaiting approval.",
+            detail="Invalid approval token, expired plan, or plan no longer awaiting approval.",
         )
     return plan
 
