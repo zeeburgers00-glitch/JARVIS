@@ -1,4 +1,5 @@
 from typing import Literal
+
 from pydantic import BaseModel, Field
 
 SkillCategory = Literal["productivity", "research", "communication", "device", "developer", "utility"]
