@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
                         Text("Device controls", style = MaterialTheme.typography.titleMedium)
                         Text(deviceStatus.value)
                         Text("Device: ${deviceCapabilities.manufacturer} ${deviceCapabilities.model} · Android API ${deviceCapabilities.androidApiLevel}")
+                        Text("RAM: ${deviceCapabilities.totalRamBytes / (1024L * 1024L)} MB · CPU ABI: ${deviceCapabilities.supportedAbis.firstOrNull() ?: "Unknown"}")
                         Text("Available storage: ${deviceCapabilities.availableStorageBytes / (1024 * 1024)} MB")
                         Text("Battery: ${deviceCapabilities.batteryPercent?.let { "$it%" } ?: "Unavailable"} · ${when (deviceCapabilities.isCharging) { true -> "Charging"; false -> "Not charging"; null -> "Power status unavailable" }}")
                         Button(onClick = {
