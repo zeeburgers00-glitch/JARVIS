@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  JARVIS orb mark, drawn inside the adaptive-icon safe zone (21,21)-(87,87)
+  of the 108x108 viewport: outer energy ring, dark core, bright nucleus
+  and one violet satellite on the ring.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer ring -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M54,27 a27,27 0 1,0 0.001,0 Z" />
+    <!-- Dark core -->
+    <path
+        android:fillColor="#070B16"
+        android:pathData="M54,36 a18,18 0 1,0 0.001,0 Z" />
+    <!-- Nucleus -->
+    <path
+        android:fillColor="#8CEBFF"
+        android:pathData="M54,47 a7,7 0 1,0 0.001,0 Z" />
+    <!-- Satellite on the ring (upper right) -->
+    <path
+        android:fillColor="#C4A7FF"
+        android:pathData="M73,31 a4,4 0 1,0 0.001,0 Z" />
+</vector>
