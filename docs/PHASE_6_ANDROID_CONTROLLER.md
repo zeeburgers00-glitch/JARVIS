@@ -7,7 +7,7 @@
 - Added device summary (manufacturer/model, Android API level, total RAM, primary CPU ABI, available app storage) to the controller screen.
 - Added battery percentage and charging-state reporting using Android's sticky battery broadcast; no runtime permission is requested.
 - Added visible success/failure feedback for settings navigation.
-- Added a microphone privacy explanation beside the voice controls: permission is requested only after the user taps Start listening, can be denied or revoked in Android settings, and audio handling depends on the selected Android recognition service.
+- Added a pre-permission microphone rationale dialog with Continue and Not now actions; the Android permission prompt appears only after Continue. The screen also explains that audio handling depends on the selected Android recognition service.
 - Uses Android-owned settings screens; it does not silently toggle protected settings, alter radios in the background, or bypass OS permission dialogs.
 
 ## Safety boundaries
@@ -18,6 +18,6 @@
 - Device information is limited to basic platform/build and available app-storage data; no serial number, IMEI, contacts, or location is collected.
 
 ## Remaining Phase 6 work
-- Add permission-gated controller actions with clear rationale and revocation handling.
+- Validate microphone permission denial, later grant, and revocation behavior on physical devices.
 - Add focused tests for action routing and error paths where practical.
 - Validate behavior on physical Android versions and OEM variants.
