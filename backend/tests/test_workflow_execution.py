@@ -15,6 +15,7 @@ def _client(tmp_path, monkeypatch):
     workflows = WorkflowOrchestrator(tmp_path / "workflows.sqlite3")
     monkeypatch.setattr(agents_api, "agent_factory", agents)
     monkeypatch.setattr("app.core.workflow_orchestrator.agent_factory", agents)
+    monkeypatch.setattr("app.core.task_runtime.agent_factory", agents)
     monkeypatch.setattr("app.core.workflow_orchestrator.skill_registry", __import__(
         "app.core.skill_registry", fromlist=["skill_registry"]
     ).skill_registry)
