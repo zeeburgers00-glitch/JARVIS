@@ -26,6 +26,7 @@ class WorkflowOrchestrator:
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self._storage_path, timeout=5.0)
         connection.execute("PRAGMA busy_timeout = 5000")
+        connection.execute("PRAGMA synchronous=NORMAL")
         return connection
 
     def _initialize_storage(self) -> None:
