@@ -64,6 +64,13 @@ class Settings(BaseSettings):
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
     gemini_api_key: str | None = None
 
+    # WhatsApp Business Cloud API credentials; secrets stay server-side.
+    whatsapp_verify_token: SecretStr | None = None
+    whatsapp_app_secret: SecretStr | None = None
+    whatsapp_access_token: SecretStr | None = None
+    whatsapp_phone_number_id: str | None = None
+    whatsapp_graph_api_version: str = "v21.0"
+
     workflow_db_path: str = "data/workflows.sqlite3"
     registry_db_path: str = "data/registries.sqlite3"
 
