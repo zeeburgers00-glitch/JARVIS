@@ -210,3 +210,7 @@ class TaskRuntime:
             self._save(cancelled, "cancelled")
             self._discard_input(task_id)
             return cancelled
+
+
+# Shared bounded runtime used by the API router.
+task_runtime = TaskRuntime()
