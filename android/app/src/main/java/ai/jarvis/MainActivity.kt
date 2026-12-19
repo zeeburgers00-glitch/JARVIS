@@ -242,7 +242,8 @@ class MainActivity : ComponentActivity() {
                                         chatMessages.add(AiChatMessage(role = "user", content = prompt))
                                         chatInput.value = ""
                                         isSendingChat.value = true
-                                        chatStatus.value = if (allowCloudForRequest.value) {
+                                        val requestPrivacyMode = if (allowCloudForRequest.value) "allow_cloud" else "local_only"
+                                        chatStatus.value = if (requestPrivacyMode == "allow_cloud") {
                                             "Sending with explicit cloud permission…"
                                         } else {
                                             "Requesting local-only model…"
@@ -250,7 +251,7 @@ class MainActivity : ComponentActivity() {
                                         coroutineScope.launch {
                                             try {
                                                 val request = AiChatRequest(
-                                                    privacy_mode = if (allowCloudForRequest.value) "allow_cloud" else "local_only",
+                                                    privacy_mode = requestPrivacyMode,
                                                     messages = chatMessages.takeLast(20)
                                                 )
                                                 val response = withContext(Dispatchers.IO) { apiClient.aiChat(request) }
