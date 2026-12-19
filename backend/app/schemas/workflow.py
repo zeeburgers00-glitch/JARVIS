@@ -3,11 +3,14 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 WorkflowStatus = Literal["draft", "validated"]
+WorkflowTool = Literal["text.word_count", "text.character_count"]
 
 
 class WorkflowStepCreate(BaseModel):
     step_id: str = Field(min_length=2, max_length=40, pattern=r"^[a-z][a-z0-9_-]*$")
     agent_id: str = Field(min_length=1, max_length=64)
+    tool_id: WorkflowTool = "text.word_count"
+    input_text: str = Field(default="", max_length=12000)
     skill_ids: list[str] = Field(default_factory=list, max_length=20)
     depends_on: list[str] = Field(default_factory=list, max_length=20)
 
