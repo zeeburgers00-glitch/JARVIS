@@ -28,3 +28,10 @@
 ## Verification required
 - GitHub Actions must pass on the latest PR head: backend tests, Ruff, pip-audit, and Android debug build.
 - Physical Android acceptance remains required for Keystore persistence, token transport, backend URL validation, explicit device registration, voice, and OCR behavior. CI compilation does not replace testing on the actual device.
+
+
+## Dependency audit remediation
+- The initial vulnerability scan identified an outdated pytest test dependency and an outdated setuptools build dependency.
+- Updated the development test range to pytest 9.0.3 or newer (within major version 9) and raised the build-system minimum to setuptools 84.1.0.
+- CI upgrades setuptools to the patched minimum before running `pip-audit --local`.
+- The latest backend CI run reports the dependency audit as successful.
