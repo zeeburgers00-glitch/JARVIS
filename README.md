@@ -3,7 +3,7 @@
 Private-first, hybrid AI assistant for Android with a modular multi-agent backend.
 
 ## Current status
-Phases 1–7 — implementation and CI milestones complete (physical-device acceptance remains for voice, Android controller, and OCR). Phase 8 — persistent agent/skill/workflow registries, workflow validation, metadata-only audit trail, shared bearer-token API protection, Android Keystore-backed token storage, configurable secure backend URL, and explicit device-registration metadata flow are implemented. Runtime agent/skill execution and per-device credentials/authorization remain disabled. Phases 9–10 remain.
+Phases 1–7 — implementation and CI milestones complete (physical-device acceptance remains for voice, Android controller, and OCR). Phase 8 — persistent agent/skill/workflow registries, workflow validation, metadata-only audit trail, shared bearer-token API protection, Android Keystore-backed token storage, configurable secure backend URL, and explicit device-registration metadata flow are implemented. Runtime agent/skill execution and per-device credentials/authorization remain disabled. Phase 9 — API hardening, SQLite WAL/backup utilities, regression tests, and dependency auditing implemented; latest CI verification pending. Phase 10 — APK completion and release preparation remains.
 
 ## Principles
 - Android-first client built with Kotlin and Jetpack Compose.
@@ -62,3 +62,9 @@ When a bearer token is configured, these routes require the shared owner token. 
 
 ## Security
 Do not commit API keys, tokens, passwords, personal data, or local environment files. See [Security](docs/SECURITY.md).
+
+
+## Phase 9 security configuration
+The API applies a bounded per-process request rate limit (default 120 requests/client/60 seconds), including before bearer-token checks, and enforces a 1 MiB request-body cap including streamed bodies. Security response headers are enabled; HSTS is added only for HTTPS. Rate limits are process-local and are not a substitute for a production gateway. See [Phase 9](docs/PHASE_9_SECURITY.md).
+
+Persistent SQLite stores use WAL mode. The backend also provides internal integrity-check and atomic backup helpers; no remote database-export endpoint is exposed.
