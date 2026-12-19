@@ -19,7 +19,7 @@
   - `POST /api/v1/automation/plans/{plan_id}/cancel`
 - Only a fixed allowlist of Android settings shortcuts and `speak_text` is accepted.
 - Settings actions reject arbitrary payloads; speech accepts only a bounded, non-empty text field.
-- New proposals begin as `pending_approval`, expire after 15 minutes, and require an explicit approval request.
+- New proposals begin as `pending_approval`, expire after 15 minutes, and require an explicit approval request with a one-time random bearer token. The token is returned only at creation, stored server-side as a hash, and never exposed by list/detail endpoints.
 - Approval changes proposal state only. The backend never executes device actions, shell commands, arbitrary code, or skill code.
 - Registry is in-memory and resets when the backend restarts.
 
