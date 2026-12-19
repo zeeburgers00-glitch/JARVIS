@@ -7,6 +7,7 @@ from app.api.routes import router
 from app.core.api_auth import api_auth_failure
 from app.core.config import get_settings
 from app.core.rate_limiter import InMemoryRateLimiter
+from app.core.request_limits import RequestBodyLimitMiddleware
 
 settings = get_settings()
 logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.INFO))
@@ -17,6 +18,10 @@ app = FastAPI(
     description="Foundation API for the JARVIS Android assistant.",
 )
 app.include_router(router, prefix=settings.api_prefix)
+app.add_middleware(
+    RequestBodyLimitMiddleware,
+    max_bytes=settings.max_request_body_bytes,
+)
 rate_limiter = InMemoryRateLimiter(
     limit=settings.rate_limit_requests,
     window_seconds=settings.rate_limit_window_seconds,
@@ -50,15 +55,7 @@ async def harden_api(request: Request, call_next):
             code, message = failure
             response = JSONResponse(status_code=code, content={"detail": message})
 
-    if (
-        response is None
-        and request.headers.get("content-length", "").isdigit()
-        and int(request.headers["content-length"]) > settings.max_request_body_bytes
-    ):
-        response = JSONResponse(
-            status_code=413,
-            content={"detail": "Request body exceeds the configured size limit."},
-        )
+
 
     if response is None:
         response = await call_next(request)
