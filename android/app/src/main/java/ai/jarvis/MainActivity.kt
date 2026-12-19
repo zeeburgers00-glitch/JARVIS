@@ -26,6 +26,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,6 +59,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 val context = LocalContext.current
+                val lifecycleOwner = LocalLifecycleOwner.current
                 val apiTokenStore = remember(context) { ApiTokenStore(context) }
                 val apiEndpointStore = remember(context) { ApiEndpointStore(context) }
                 val deviceIdentityStore = remember(context) { DeviceIdentityStore(context) }
@@ -109,8 +113,19 @@ class MainActivity : ComponentActivity() {
                         onReady = { listening -> status.value = if (listening) "Listening…" else "Not listening" }
                     )
                 }
-                DisposableEffect(controller) {
-                    onDispose { controller.shutdown() }
+                DisposableEffect(controller, lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_STOP) {
+                            controller.cancelListening()
+                            controller.stopSpeaking()
+                            status.value = "Voice stopped because JARVIS moved to the background"
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                        controller.shutdown()
+                    }
                 }
                 DisposableEffect(textRecognizer) {
                     onDispose { textRecognizer.close() }
