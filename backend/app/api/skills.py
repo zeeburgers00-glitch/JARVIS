@@ -1,6 +1,5 @@
 from fastapi import APIRouter, HTTPException, status
 
-from app.core.agent_factory import agent_factory
 from app.core.permission_review import (
     SkillPermissionReview,
     build_skill_permission_review,
@@ -34,7 +33,11 @@ def review_skill_permissions(skill_id: str) -> SkillPermissionReview:
     return build_skill_permission_review(skill)
 
 
-@router.post("/{skill_id}/run", response_model=TaskRecord, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{skill_id}/run",
+    response_model=TaskRecord,
+    status_code=status.HTTP_201_CREATED,
+)
 def run_skill(skill_id: str, payload: SkillRunRequest) -> TaskRecord:
     skill = skill_registry.get(skill_id)
     if skill is None:
