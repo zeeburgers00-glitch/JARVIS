@@ -3,7 +3,7 @@
 Private-first, hybrid AI assistant for Android with a modular multi-agent backend.
 
 ## Current status
-Phases 1–7 — implementation and CI milestones complete (physical-device acceptance remains for voice, Android controller, and OCR). Phase 8 — persistent registries, workflow validation, metadata audit trail, backend bearer-token protection, and Android Keystore-backed token storage are in progress. The user-facing token-entry/pairing flow and device-specific authorization/revocation are not implemented. Phases 9–10 remain.
+Phases 1–7 — implementation and CI milestones complete (physical-device acceptance remains for voice, Android controller, and OCR). Phase 8 — persistent agent/skill/workflow registries, workflow validation, metadata-only audit trail, shared bearer-token API protection, Android Keystore-backed token storage, configurable secure backend URL, and explicit device-registration metadata flow are implemented. Runtime agent/skill execution and per-device credentials/authorization remain disabled. Phases 9–10 remain.
 
 ## Principles
 - Android-first client built with Kotlin and Jetpack Compose.
@@ -49,6 +49,16 @@ gradle assembleDebug -PJARVIS_API_BASE_URL=https://your-development-host/api/v1/
 ```
 
 For the Android emulator, expose the backend through a reachable HTTPS development endpoint; do not enable cleartext traffic globally.
+
+The Android settings screen lets the user configure the backend URL, save/clear the shared owner token, test backend reachability, and explicitly register the current app installation. Registration uses a random app-install UUID and sends only the device label, Android API level, and app version. It does not read or transmit IMEI, serial number, advertising ID, or other hardware identifiers.
+
+## Phase 8 device API
+- `POST /api/v1/device/register` — create/update registration metadata for the supplied app-install UUID.
+- `GET /api/v1/device/registered` — list registration metadata.
+- `DELETE /api/v1/device/register/{device_id}` — forget registration metadata.
+- `GET /api/v1/device/capabilities` — return conservative server capabilities.
+
+When a bearer token is configured, these routes require the shared owner token. Development without a configured token remains unauthenticated for local testing. Device registration is metadata only: it does not issue a device credential, create per-device authorization, or revoke the shared owner token. Runtime agent/skill execution remains disabled.
 
 ## Security
 Do not commit API keys, tokens, passwords, personal data, or local environment files. See [Security](docs/SECURITY.md).
