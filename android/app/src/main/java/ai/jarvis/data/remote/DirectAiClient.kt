@@ -1,0 +1,95 @@
+package ai.jarvis.data.remote
+
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+data class AiProviderPreset(
+    val id: String,
+    val displayName: String,
+    val baseUrl: String,
+    val model: String
+)
+
+/**
+ * Calls an OpenAI-compatible provider directly from the phone using the
+ * user's own API key (stored encrypted in AiApiKeyStore, never in code).
+ * This is the personal-use "API lagi hui" mode: paste a free Groq/Gemini
+ * key once in Settings and voice/chat replies work without a PC server.
+ * For a Play Store release, move keys behind the backend server instead.
+ */
+object DirectAiClient {
+    val presets: List<AiProviderPreset> = listOf(
+        AiProviderPreset(
+            "groq",
+            "Groq (free tier)",
+            "https://api.groq.com/openai/v1",
+            "llama-3.3-70b-versatile"
+        ),
+        AiProviderPreset(
+            "gemini",
+            "Gemini (free tier)",
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+            "gemini-2.5-flash"
+        ),
+        AiProviderPreset(
+            "openai",
+            "OpenAI",
+            "https://api.openai.com/v1",
+            "gpt-4o-mini"
+        )
+    )
+
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
+        .build()
+
+    fun presetById(id: String): AiProviderPreset =
+        presets.firstOrNull { it.id == id } ?: presets.first()
+
+    /** Blocking call — always invoke from Dispatchers.IO. */
+    fun chat(apiKey: String, preset: AiProviderPreset, messages: List<AiChatMessage>): String {
+        require(apiKey.isNotBlank()) { "API key khaali hai" }
+        val jsonMessages = JSONArray()
+        messages.forEach { message ->
+            jsonMessages.put(
+                JSONObject()
+                    .put("role", message.role)
+                    .put("content", message.content)
+            )
+        }
+        val body = JSONObject()
+            .put("model", preset.model)
+            .put("messages", jsonMessages)
+            .put("temperature", 0.4)
+            .put("max_tokens", 700)
+            .toString()
+        val request = Request.Builder()
+            .url(preset.baseUrl.trimEnd('/') + "/chat/completions")
+            .header("Authorization", "Bearer $apiKey")
+            .header("Content-Type", "application/json")
+            .post(body.toRequestBody("application/json".toMediaType()))
+            .build()
+        client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException(
+                    "${preset.displayName} error ${response.code}: ${text.take(240)}"
+                )
+            }
+            val content = JSONObject(text)
+                .getJSONArray("choices")
+                .getJSONObject(0)
+                .getJSONObject("message")
+                .getString("content")
+            if (content.isBlank()) throw IOException("Provider ne khaali jawab diya")
+            return content.trim()
+        }
+    }
+}
