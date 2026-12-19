@@ -93,3 +93,33 @@ APK yahan milega: `android/app/build/outputs/apk/debug/app-debug.apk`
 Ye LAN mode sirf personal/development use ke liye hai. Kisi ko bhi
 asli (production) use ke liye backend ko **HTTPS** par rakho aur
 `JARVIS_ALLOW_INSECURE_LAN` band rakho — release APK usi tarah strict hai.
+
+## 5. Phase 1 (v0.3.0) — nayi simple UI aur bina-server API mode
+
+App ki pehli screen ab boht simple hai: **bara JARVIS orb + ek ON button**.
+ON dabao, bolo — JARVIS sunega, jawab dega aur bolega. Chat, Settings aur
+Action Log neeche chhote buttons ke peeche hain.
+
+### Bina PC server ke API lagao (Direct Key Mode)
+Sirf aik dafa apni **free Groq API key** lagani hai, phir chat/voice jawab
+bina PC ke chalenge:
+
+1. `console.groq.com` par free account banao → **API Keys** → **Create API Key**.
+2. App mein **Settings** kholo → `Groq (free tier)` select karo.
+3. "Provider API key" mein key paste karke **Save API key** dabao.
+   Key sirf is phone mein Android Keystore se encrypted save hoti hai —
+   APK ya GitHub mein kabhi nahi jati.
+4. Home par wapas jaao, **ON** dabao aur bolo, maslan: *"Assalamualaikum, tum kaun ho?"*
+
+Gemini (free tier) aur OpenAI (paid) bhi wahin se select ho sakte hain.
+Agar koi key na lagao to app pehle wale backend-server tareeqe par chalti hai
+(Section 2) — jo raasta pehle set hai wahi pehle koshish hoga.
+
+### Updates
+Home screen par **Update check** dabao — app GitHub par mojood `mobile`
+release ki latest APK check karega. Agar nayi APK publish ho chuki hai to
+download button aa jayega; wahan se browser khul kar APK download ho jayegi.
+
+### Action Log
+**Log** button dabao to pata chalta hai JARVIS ne kya suna, kya jawab diya,
+aur kab kya hua — sab sirf is phone mein save hota hai.
