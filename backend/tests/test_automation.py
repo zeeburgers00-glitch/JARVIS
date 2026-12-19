@@ -64,5 +64,23 @@ def test_plan_cancel_and_double_approval_are_guarded(client: TestClient) -> None
     assert second_approval.status_code == 409
 
 
+def test_action_payload_is_scoped_to_speak_text(client: TestClient) -> None:
+    settings_payload = client.post(
+        "/api/v1/automation/plans",
+        json={
+            "action": "open_wifi_settings",
+            "summary": "Open Wi-Fi settings",
+            "payload": {"command": "unexpected"},
+        },
+    )
+    assert settings_payload.status_code == 422
+
+    missing_speech = client.post(
+        "/api/v1/automation/plans",
+        json={"action": "speak_text", "summary": "Speak a message"},
+    )
+    assert missing_speech.status_code == 422
+
+
 def test_missing_plan_returns_404(client: TestClient) -> None:
     assert client.get("/api/v1/automation/plans/not-found").status_code == 404
