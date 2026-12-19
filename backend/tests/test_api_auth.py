@@ -42,7 +42,7 @@ def test_health_is_public_but_configured_api_and_docs_require_token(
         "settings",
         Settings(api_auth_token=SecretStr("owner-test-token")),
     )
-    client = TestClient(app)
+    client = TestClient(app, client=("127.0.0.1", 12345))
 
     assert client.get("/api/v1/health").status_code == 200
     assert client.get("/api/v1/config").status_code == 401
@@ -154,3 +154,28 @@ def test_invalid_token_attempts_are_rate_limited(monkeypatch) -> None:
 
     assert first.status_code == 401
     assert second.status_code == 429
+
+
+
+def test_development_without_token_rejects_non_loopback_client(monkeypatch) -> None:
+    monkeypatch.setattr(main_module, "settings", Settings(environment="development"))
+    client = TestClient(app, client=("192.0.2.10", 12345))
+
+    response = client.get("/api/v1/config")
+    assert response.status_code == 503
+    assert "non-loopback" in response.json()["detail"]
+
+
+def test_configured_owner_token_allows_remote_client(monkeypatch) -> None:
+    monkeypatch.setattr(
+        main_module,
+        "settings",
+        Settings(api_auth_token=SecretStr("owner-test-token")),
+    )
+    client = TestClient(app, client=("192.0.2.10", 12345))
+
+    response = client.get(
+        "/api/v1/config",
+        headers={"Authorization": "Bearer owner-test-token"},
+    )
+    assert response.status_code == 200
