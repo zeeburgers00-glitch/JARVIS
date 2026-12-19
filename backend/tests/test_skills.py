@@ -219,7 +219,7 @@ def test_task_runtime_verifies_builtin_text_transformations(tmp_path, monkeypatc
         ("text.lowercase", "JARVIS", {"text": "jarvis"}),
         ("text.trim", "  hello  ", {"text": "hello"}),
         ("text.slugify", "Hello, JARVIS World!", {"text": "hello-jarvis-world"}),
-        ("text.line_count", "one\\ntwo\\nthree", {"line_count": 3}),
+        ("text.line_count", "one\ntwo\nthree", {"line_count": 3}),
     ]
     for tool_id, input_text, expected in cases:
         task = runtime.create(TaskCreate(
