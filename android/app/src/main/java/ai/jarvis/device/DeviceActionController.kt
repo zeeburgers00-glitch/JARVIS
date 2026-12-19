@@ -3,6 +3,7 @@ package ai.jarvis.device
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 
@@ -13,18 +14,30 @@ import android.provider.Settings
 class DeviceActionController(context: Context) {
     private val appContext = context.applicationContext
 
+    fun canOpenWifiSettings(): Boolean = canResolve(Intent(Settings.ACTION_WIFI_SETTINGS))
+
+    fun canOpenBluetoothSettings(): Boolean = canResolve(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+
+    fun canOpenDisplaySettings(): Boolean = canResolve(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+
+    fun canOpenAppSettings(): Boolean = canResolve(appSettingsIntent())
+
     fun openWifiSettings(): Boolean = launch(Intent(Settings.ACTION_WIFI_SETTINGS))
 
     fun openBluetoothSettings(): Boolean = launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
 
     fun openDisplaySettings(): Boolean = launch(Intent(Settings.ACTION_DISPLAY_SETTINGS))
 
-    fun openAppSettings(): Boolean = launch(
-        Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.fromParts("package", appContext.packageName, null),
-        )
+    fun openAppSettings(): Boolean = launch(appSettingsIntent())
+
+    private fun appSettingsIntent() = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", appContext.packageName, null),
     )
+
+    @Suppress("DEPRECATION")
+    private fun canResolve(intent: Intent): Boolean =
+        appContext.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) != null
 
     private fun launch(intent: Intent): Boolean {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
