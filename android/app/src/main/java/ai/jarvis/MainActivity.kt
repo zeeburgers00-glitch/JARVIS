@@ -10,8 +10,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -19,10 +23,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Button as MaterialButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
@@ -30,6 +36,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -38,7 +45,14 @@ import ai.jarvis.data.local.ApiEndpointStore
 import ai.jarvis.data.local.DeviceIdentityStore
 import ai.jarvis.data.remote.JarvisApi
 import ai.jarvis.data.remote.DeviceRegistrationRequest
+import ai.jarvis.data.remote.AiChatMessage
+import ai.jarvis.data.remote.AiChatRequest
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -56,8 +70,10 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(7, 11, 22)
+        window.navigationBarColor = android.graphics.Color.rgb(7, 11, 22)
         setContent {
-            MaterialTheme {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8CEBFF), onPrimary = Color(0xFF06202A), secondary = Color(0xFFC4A7FF), onSecondary = Color(0xFF21133D), background = Color(0xFF070B16), onBackground = Color(0xFFF1F5FF), surface = Color(0xCC17243A), onSurface = Color(0xFFF1F5FF), surfaceVariant = Color(0xAA24334D), onSurfaceVariant = Color(0xFFC4D0E3), error = Color(0xFFFF8B9A))) {
                 val context = LocalContext.current
                 val lifecycleOwner = LocalLifecycleOwner.current
                 val apiTokenStore = remember(context) { ApiTokenStore(context) }
@@ -74,6 +90,11 @@ class MainActivity : ComponentActivity() {
                 val hasSavedApiToken = remember { mutableStateOf(apiTokenStore.readToken() != null) }
                 val apiTokenStatus = remember { mutableStateOf("No backend token saved") }
                 val apiConnectionStatus = remember { mutableStateOf("Backend connection not tested") }
+                val chatInput = remember { mutableStateOf("") }
+                val chatStatus = remember { mutableStateOf("Ask JARVIS anything. Cloud use is off by default.") }
+                val chatMessages = remember { mutableStateListOf<AiChatMessage>() }
+                val allowCloudForRequest = remember { mutableStateOf(false) }
+                val isSendingChat = remember { mutableStateOf(false) }
                 val apiClient = remember(apiBaseUrl.value, apiTokenStore) {
                     JarvisApi.create(apiBaseUrl.value, apiTokenStore)
                 }
@@ -141,7 +162,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                Surface(modifier = Modifier.fillMaxSize()) {
+                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF070B16)) {
                     if (showMicrophoneRationale.value) {
                         AlertDialog(
                             onDismissRequest = { showMicrophoneRationale.value = false },
@@ -168,21 +189,120 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     Column(
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                        modifier = Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF07101F), Color(0xFF111A31), Color(0xFF090D1A)))).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Top
                     ) {
-                        Text("JARVIS", style = MaterialTheme.typography.headlineLarge)
+                        GlassPanel {
+                        Text("JARVIS", style = MaterialTheme.typography.headlineLarge, color = Color(0xFFF5FAFF))
+                        Text("PERSONAL AI · LOCAL FIRST", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8CEBFF))
                         Spacer(Modifier.height(8.dp))
                         Text("Voice Intelligence", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(20.dp))
+                        }
+                        GlassPanel {
+                            Text("JARVIS AI", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
+                            Text("Your private assistant · Model router", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Allow cloud for this request")
+                                    Text("Off = local-only privacy mode", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Switch(
+                                    checked = allowCloudForRequest.value,
+                                    onCheckedChange = { allowCloudForRequest.value = it }
+                                )
+                            }
+                            OutlinedTextField(
+                                value = chatInput.value,
+                                onValueChange = { chatInput.value = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Message JARVIS") },
+                                placeholder = { Text("Type your question…") },
+                                minLines = 2,
+                                maxLines = 4,
+                                shape = RoundedCornerShape(18.dp),
+                                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Color(0xFF8CEBFF),
+                                    unfocusedBorderColor = Color(0x668CEBFF),
+                                    focusedContainerColor = Color(0x33101B2C),
+                                    unfocusedContainerColor = Color(0x33101B2C),
+                                    focusedTextColor = Color(0xFFF1F5FF),
+                                    unfocusedTextColor = Color(0xFFF1F5FF)
+                                )
+                            )
+                            Button(
+                                enabled = chatInput.value.isNotBlank() && !isSendingChat.value,
+                                onClick = {
+                                    val prompt = chatInput.value.trim()
+                                    if (prompt.isNotEmpty() && !isSendingChat.value) {
+                                        chatMessages.add(AiChatMessage(role = "user", content = prompt))
+                                        chatInput.value = ""
+                                        isSendingChat.value = true
+                                        val requestPrivacyMode = if (allowCloudForRequest.value) "allow_cloud" else "local_only"
+                                        chatStatus.value = if (requestPrivacyMode == "allow_cloud") {
+                                            "Sending with explicit cloud permission…"
+                                        } else {
+                                            "Requesting local-only model…"
+                                        }
+                                        coroutineScope.launch {
+                                            try {
+                                                val request = AiChatRequest(
+                                                    privacy_mode = requestPrivacyMode,
+                                                    messages = chatMessages.takeLast(20)
+                                                )
+                                                val response = withContext(Dispatchers.IO) { apiClient.aiChat(request) }
+                                                chatMessages.add(AiChatMessage(role = "assistant", content = response.content))
+                                                chatStatus.value = "Answered by ${response.provider} · ${response.model_id}"
+                                            } catch (exception: Exception) {
+                                                chatStatus.value = "Chat failed: ${exception.message ?: "Check backend, model availability, and privacy mode"}"
+                                            } finally {
+                                                isSendingChat.value = false
+                                            }
+                                        }
+                                    }
+                                }
+                            ) { Text(if (isSendingChat.value) "Thinking…" else "Send message") }
+                            chatMessages.takeLast(10).forEach { message ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (message.role == "user") Color(0x55417B9D) else Color(0x443E4B70),
+                                    border = BorderStroke(1.dp, Color(0x337ED7F4))
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Text(
+                                            if (message.role == "user") "YOU" else "JARVIS",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFF8CEBFF)
+                                        )
+                                        Text(message.content)
+                                    }
+                                }
+                            }
+                            Text(chatStatus.value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        GlassPanel {
                         Text("Backend connection", style = MaterialTheme.typography.titleMedium)
                         Text("Configure an HTTPS backend. HTTP is allowed only for localhost or 127.0.0.1; use HTTPS for a backend running on another device or computer.")
                         OutlinedTextField(
                             value = apiEndpointInput.value,
                             onValueChange = { apiEndpointInput.value = it },
                             label = { Text("Backend base URL") },
-                            singleLine = true
+                            singleLine = true,
+                            shape = RoundedCornerShape(18.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFF8CEBFF),
+                                unfocusedBorderColor = Color(0x668CEBFF),
+                                focusedContainerColor = Color(0x33101B2C),
+                                unfocusedContainerColor = Color(0x33101B2C),
+                                focusedTextColor = Color(0xFFF1F5FF),
+                                unfocusedTextColor = Color(0xFFF1F5FF)
+                            )
                         )
                         Button(
                             onClick = {
@@ -208,6 +328,8 @@ class MainActivity : ComponentActivity() {
                             apiConnectionStatus.value = "Connection not tested"
                         }) { Text("Reset backend URL") }
                         Text(apiEndpointStatus.value)
+                        }
+                        GlassPanel {
                         Text("Backend security", style = MaterialTheme.typography.titleMedium)
                         Text("Owner API token is encrypted with Android Keystore and is never shown again after saving.")
                         OutlinedTextField(
@@ -254,6 +376,8 @@ class MainActivity : ComponentActivity() {
                         }) { Text("Test backend connection") }
                         Text("Backend URL: ${apiBaseUrl.value}")
                         Text(apiConnectionStatus.value)
+                        }
+                        GlassPanel {
                         Text("Device registration", style = MaterialTheme.typography.titleMedium)
                         Text("Registration sends a random app-install ID, device label, Android API level, and app version only after you tap the button. It does not send hardware identifiers.")
                         Button(onClick = {
@@ -280,6 +404,8 @@ class MainActivity : ComponentActivity() {
                         Text(deviceRegistrationStatus.value)
                         Spacer(Modifier.height(12.dp))
                         Spacer(Modifier.height(16.dp))
+                        }
+                        GlassPanel {
                         Text("Vision · On-device OCR", style = MaterialTheme.typography.titleMedium)
                         Text("Images are selected through Android Photo Picker and processed on this device. JARVIS does not upload the image.")
                         Button(onClick = {
@@ -323,6 +449,8 @@ class MainActivity : ComponentActivity() {
                         }
                         Spacer(Modifier.height(16.dp))
                         Spacer(Modifier.height(12.dp))
+                        }
+                        GlassPanel {
                         Text("Device controls", style = MaterialTheme.typography.titleMedium)
                         Text(deviceStatus.value)
                         Button(onClick = {
@@ -354,6 +482,8 @@ class MainActivity : ComponentActivity() {
                             deviceStatus.value = if (deviceController.openNotificationSettings()) "Opened JARVIS notification settings" else "Could not open notification settings"
                         }, enabled = deviceController.canOpenNotificationSettings()) { Text("Open notification settings") }
                         Spacer(Modifier.height(16.dp))
+                        }
+                        GlassPanel {
                         Text("Recognition language: ${languageName.value}")
                         Button(onClick = {
                             languageTag.value = "en-US"
@@ -418,9 +548,53 @@ class MainActivity : ComponentActivity() {
                             Spacer(Modifier.height(12.dp))
                             Text("Speech recognition is not available on this device.")
                         }
+                        }
                     }
                 }
             }
+
         }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun Button(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    content: @androidx.compose.runtime.Composable RowScope.() -> Unit
+) {
+    MaterialButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, Color(0x779CEBFF)),
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+            containerColor = Color(0x663A779B),
+            contentColor = Color(0xFFF2FAFF),
+            disabledContainerColor = Color(0x332D3C50),
+            disabledContentColor = Color(0xFF8392A8)
+        ),
+        elevation = androidx.compose.material3.ButtonDefaults.buttonElevation(
+            defaultElevation = 3.dp,
+            pressedElevation = 1.dp
+        ),
+        content = content
+    )
+}
+
+@androidx.compose.runtime.Composable
+private fun GlassPanel(content: @androidx.compose.runtime.Composable () -> Unit) {
+    androidx.compose.material3.Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+            .border(BorderStroke(1.dp, Color(0x66C5E8FF)), RoundedCornerShape(26.dp)),
+        shape = RoundedCornerShape(26.dp),
+        color = Color(0x99152238),
+        shadowElevation = 12.dp,
+        tonalElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier.background(Brush.linearGradient(listOf(Color(0x553E5D80), Color(0x221D3150), Color(0x443D2D69)))).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) { content() }
     }
 }

@@ -10,11 +10,11 @@ The Android client is a Kotlin + Jetpack Compose application targeting Android S
 - Android Photo Picker and on-device Latin-script OCR using ML Kit.
 - Device capability summary and explicit shortcuts to Android-owned settings screens. JARVIS does not silently toggle protected system settings.
 
-## Build
+## Liquid Glass UI\n\nThe Android app uses a consistent dark, translucent Liquid Glass-inspired system for panels, action buttons, inputs, and section surfaces. The AI chat screen uses the existing `/ai/chat` backend route, defaults to local-only privacy mode, and requires an explicit per-request switch before allowing cloud routing. The implementation is native Compose layering and gradients with readable contrast; it does not claim platform-private optical refraction.\n\n## Build
 Open this directory in Android Studio with JDK 17 and Android SDK Platform 35 installed, or run:
 
 ```bash
-gradle assembleDebug
+gradle assembleDebug assembleRelease
 ```
 
 The default API URL is a deliberately non-routable placeholder. To set a backend endpoint at build time:
@@ -25,4 +25,4 @@ gradle assembleDebug -PJARVIS_API_BASE_URL=https://your-development-host/api/v1/
 
 The in-app settings screen can override the endpoint. Use HTTPS for non-loopback endpoints. HTTP is limited in app configuration and Android Network Security Configuration to exact app-local `localhost` and `127.0.0.1` endpoints. The Android emulator must use HTTPS to reach a backend running on the host computer.
 
-Physical-device validation is still required for voice, OCR, Keystore persistence, backend token transport, and device registration.
+The debug APK and unsigned release APK are generated under `app/build/outputs/apk/`. CI uploads both variants as the `jarvis-android-apks` artifact for 14 days. Release signing is configured through the `JARVIS_RELEASE_STORE_FILE`, `JARVIS_RELEASE_STORE_PASSWORD`, `JARVIS_RELEASE_KEY_ALIAS`, and `JARVIS_RELEASE_KEY_PASSWORD` environment variables; without all four, the release APK remains unsigned. Never commit signing files or passwords.\n\nPhysical-device validation is still required for voice, OCR, Keystore persistence, backend token transport, device registration, screen layouts, and low-memory performance. See `../docs/PHASE_10_RELEASE.md`.
