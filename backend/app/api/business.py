@@ -1,4 +1,4 @@
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter
 
@@ -13,8 +13,8 @@ def _money(value: Decimal) -> Decimal:
 
 @router.post("/economics/calculate", response_model=UnitEconomicsResponse)
 def calculate_unit_economics(payload: UnitEconomicsRequest) -> UnitEconomicsResponse:
-    marketplace_fee = payload.sale_price * payload.marketplace_fee_percent / Decimal("100")
-    payment_fee = payload.sale_price * payload.payment_fee_percent / Decimal("100")
+    marketplace_fee = payload.sale_price * payload.marketplace_fee_percent / Decimal(100)
+    payment_fee = payload.sale_price * payload.payment_fee_percent / Decimal(100)
     variable_fees = marketplace_fee + payment_fee
     total_costs = (
         payload.product_cost
@@ -27,10 +27,10 @@ def calculate_unit_economics(payload: UnitEconomicsRequest) -> UnitEconomicsResp
         + payload.returns_allowance
     )
     profit = payload.sale_price - total_costs
-    fee_rate = (payload.marketplace_fee_percent + payload.payment_fee_percent) / Decimal("100")
+    fee_rate = (payload.marketplace_fee_percent + payload.payment_fee_percent) / Decimal(100)
     fixed_costs = total_costs - variable_fees
-    break_even = fixed_costs / (Decimal("1") - fee_rate) if fee_rate < 1 else Decimal("0")
-    margin = (profit / payload.sale_price * Decimal("100")) if payload.sale_price else Decimal("0")
+    break_even = fixed_costs / (Decimal(1) - fee_rate) if fee_rate < 1 else Decimal(0)
+    margin = (profit / payload.sale_price * Decimal(100)) if payload.sale_price else Decimal(0)
     return UnitEconomicsResponse(
         currency=payload.currency_code,
         sale_price=_money(payload.sale_price),
