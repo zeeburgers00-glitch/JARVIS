@@ -2,10 +2,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, status
 
-from app.api.agents import router as agents_router
-from app.api.learning import router as learning_router
 from app.api.ai import router as ai_router
+from app.api.agents import router as agents_router
 from app.api.automation import router as automation_router
+from app.api.learning import router as learning_router
 from app.api.skills import router as skills_router
 from app.api.tasks import router as tasks_router
 from app.api.workflows import router as workflows_router
