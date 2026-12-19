@@ -1,10 +1,14 @@
 import hmac
+import ipaddress
 
 from app.core.config import Settings
 
 
 def api_auth_failure(
-    path: str, authorization: str | None, settings: Settings
+    path: str,
+    authorization: str | None,
+    settings: Settings,
+    client_host: str | None = None,
 ) -> tuple[int, str] | None:
     """Return an HTTP failure for protected requests, or None when allowed.
 
@@ -21,6 +25,12 @@ def api_auth_failure(
     if configured is None or not configured.get_secret_value().strip():
         if settings.environment.lower() == "production":
             return 503, "API authentication is not configured."
+        try:
+            is_loopback = ipaddress.ip_address(client_host or "").is_loopback
+        except ValueError:
+            is_loopback = False
+        if not is_loopback:
+            return 503, "API authentication is not configured for non-loopback access."
         return None
 
     expected = f"Bearer {configured.get_secret_value()}"
