@@ -4,7 +4,9 @@ import json
 from typing import Any
 
 
-def verify_webhook_signature(raw_body: bytes, signature: str | None, app_secret: str) -> bool:
+def verify_webhook_signature(
+    raw_body: bytes, signature: str | None, app_secret: str
+) -> bool:
     """Verify Meta's X-Hub-Signature-256 header without logging message content."""
     if not signature or not signature.startswith("sha256=") or not app_secret:
         return False
