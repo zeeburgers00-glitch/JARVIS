@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
                         Text(deviceStatus.value)
                         Text("Device: ${deviceCapabilities.manufacturer} ${deviceCapabilities.model} · Android API ${deviceCapabilities.androidApiLevel}")
                         Text("Available storage: ${deviceCapabilities.availableStorageBytes / (1024 * 1024)} MB")
+                        Text("Battery: ${deviceCapabilities.batteryPercent?.let { "$it%" } ?: "Unavailable"} · ${when (deviceCapabilities.isCharging) { true -> "Charging"; false -> "Not charging"; null -> "Power status unavailable" }}")
                         Button(onClick = {
                             deviceStatus.value = if (deviceController.openWifiSettings()) "Opened Wi-Fi settings" else "Could not open Wi-Fi settings"
                         }, enabled = deviceController.canOpenWifiSettings()) { Text("Open Wi-Fi settings") }
