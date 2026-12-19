@@ -41,12 +41,14 @@ def backup_sqlite_database(
         ) as temporary:
             temporary_path = Path(temporary.name)
 
-        with closing(sqlite3.connect(source, timeout=5.0)) as source_connection:
-            with closing(sqlite3.connect(temporary_path, timeout=5.0)) as backup_connection:
-                source_connection.backup(backup_connection)
-                result = backup_connection.execute("PRAGMA integrity_check").fetchall()
-                if result != [("ok",)]:
-                    raise sqlite3.DatabaseError("SQLite backup failed integrity_check.")
+        with (
+            closing(sqlite3.connect(source, timeout=5.0)) as source_connection,
+            closing(sqlite3.connect(temporary_path, timeout=5.0)) as backup_connection,
+        ):
+            source_connection.backup(backup_connection)
+            result = backup_connection.execute("PRAGMA integrity_check").fetchall()
+            if result != [("ok",)]:
+                raise sqlite3.DatabaseError("SQLite backup failed integrity_check.")
 
         if os.name == "posix":
             temporary_path.chmod(0o600)
