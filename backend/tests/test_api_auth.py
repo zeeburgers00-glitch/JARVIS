@@ -1,10 +1,10 @@
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from app.core.config import Settings
-from app.core.api_auth import api_auth_failure
-from app.main import app
 import app.main as main_module
+from app.core.api_auth import api_auth_failure
+from app.core.config import Settings
+from app.main import app
 
 
 def test_configured_token_is_required_and_compared_exactly() -> None:
