@@ -10,6 +10,7 @@
 - Agent profiles and skill manifests are also persisted in local SQLite. Agent status and skill enabled-state changes are saved, and deletion removes the stored record.
 - Both registries share the configurable `JARVIS_REGISTRY_DB_PATH` database (default: `data/registries.sqlite3` relative to the backend working directory). Workflow plans use `JARVIS_WORKFLOW_DB_PATH` (default: `data/workflows.sqlite3`).
 - Added a read-only permission review endpoint that classifies each declared skill permission by risk and marks explicit approval as required.
+- Added a SQLite metadata-only audit trail for agent and skill creation, updates, deletion, and registry clearing. Audit rows are committed in the same transaction as each registry mutation.
 
 ## API
 - `POST /api/v1/workflows`
@@ -19,12 +20,14 @@
 - `DELETE /api/v1/workflows/{workflow_id}`
 - `GET /api/v1/skills/{skill_id}/permissions` — read-only review of declared permissions and risk levels.
 - Existing agent and skill APIs continue to manage their records; their data now survives process restarts.
+- Audit events are currently available only to internal code and tests; no unauthenticated audit-reading endpoint is exposed.
 
 ## Safety and limitations
 - This phase creates, stores, and validates declarative profiles and workflow plans only; it does not execute agent prompts, skill code, shell commands, or arbitrary scripts.
 - The permission review endpoint is informational only: it cannot grant permissions, record approval, or enable execution. `execution_allowed` is always `false`, even when a skill is enabled or declares no permissions.
 - Declaring a permission is not an OS permission grant or user approval. Every requested permission is marked as requiring explicit approval; higher-impact capabilities are classified as high risk.
 - Skills remain declarative manifests; runtime execution, authenticated permission mediation, retries, and event-driven integrations are not yet implemented.
+- Audit events contain only event ID, timestamp, an explicit `local_api_unverified` actor marker, action, resource type, and resource ID. They do not store prompts, credentials, or request payloads. This is an application-level history, not tamper-proof security logging; an owner with database access can alter it.
 - Agent and skill records are loaded from SQLite when their registries initialize. If multiple independent backend processes write to the same database concurrently, restart each process to refresh its in-memory registry view.
 - Workflow validation does not lock referenced agent/skill state. Revalidate immediately before any future execution engine is introduced.
 
@@ -39,3 +42,4 @@
 - Workflow persistence across orchestrator instances.
 - Agent and skill persistence across registry instances, including status/enabled-state changes.
 - Permission review risk classification, empty permission lists, missing skills, and the invariant that review never grants execution.
+- Audit events for agent and skill lifecycle changes, metadata-only event shape, and bounded result limits.
