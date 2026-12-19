@@ -1,11 +1,28 @@
 # Security Baseline
 
+## Network and API exposure
+- The FastAPI development server defaults to loopback when started with the documented `uvicorn app.main:app --reload` command.
+- The current backend API does not yet implement user authentication or authorization. Keep it bound to `127.0.0.1`; do not expose it to a LAN, public network, reverse proxy, or the internet.
+- Before any remote/mobile-network access is enabled, implement and test authentication, authorization, TLS, rate limits, and secure secret handling.
+- Use HTTPS for non-local API traffic; never enable cleartext traffic globally in the Android app.
+
+## Data and credentials
+- Do not commit API keys, tokens, passwords, signing keys, device identifiers, personal data, or local environment files.
+- Provider keys belong in the ignored local `backend/.env` file.
+- Local SQLite workflow and registry databases are ignored by git. On POSIX systems, the backend restricts database file permissions to owner read/write (`0600`).
+- Back up local databases securely; they may contain agent prompts, workflow descriptions, and skill manifests.
+
+## Agent and skill safety
+- Agent and skill records are declarative metadata only; they are not executable code.
+- A skill's declared permissions are metadata, not an OS permission grant or user approval.
+- Do not implement skill execution, shell access, file writes, camera/microphone access, or device automation until a permission mediator and explicit per-action user approval are implemented.
+- Never automate password entry, banking approvals, payment confirmation, or other high-risk protected actions.
+
+## Android safety
 - No root access, privilege escalation, hidden monitoring, or Android security bypasses.
 - Request Android permissions only when a feature is invoked and explain why.
 - Accessibility service, if later added, must be user-enabled and limited to transparent assistive workflows.
-- Never automate password entry, banking approvals, payment confirmation, or other high-risk protected actions.
-- Do not commit API keys, tokens, passwords, signing keys, device identifiers, or personal data.
-- Use HTTPS for non-local API traffic; Phase 1 local development defaults to loopback.
+
+## Input and reporting
 - Validate all API input with Pydantic and cap free-text lengths.
-- Diagnostics are not stored by the Phase 1 backend.
 - Report security issues privately to the project maintainer; do not publish secrets in issues.
