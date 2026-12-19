@@ -9,8 +9,34 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 
 data class HealthResponse(val status: String)
+data class LearningCourseResponse(
+    val id: String,
+    val title: String,
+    val provider: String,
+    val category: String,
+    val url: String,
+    val description: String,
+    val level: String = "all",
+    val pricing: String = "unknown",
+    val language: String = "English",
+    val region_note: String = "",
+    val official: Boolean = false
+)
+data class LearningProgressRequest(
+    val status: String,
+    val progress_percent: Int,
+    val notes: String = ""
+)
+data class LearningProgressResponse(
+    val course_id: String,
+    val status: String,
+    val progress_percent: Int,
+    val notes: String,
+    val updated_at: String
+)
 data class VersionResponse(val name: String, val version: String, val environment: String)
 data class DeviceRegistrationRequest(
     val device_id: String,
