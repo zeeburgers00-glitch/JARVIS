@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import TypeVar
 
@@ -18,7 +19,7 @@ class RegistryStore:
             self._path = Path.cwd() / self._path
         self._path.parent.mkdir(parents=True, exist_ok=True)
         self._table = table
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute(
                 f"""
                 CREATE TABLE IF NOT EXISTS {self._table} (
@@ -27,6 +28,7 @@ class RegistryStore:
                 )
                 """
             )
+            connection.commit()
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self._path, timeout=5.0)
@@ -34,14 +36,14 @@ class RegistryStore:
         return connection
 
     def list(self, model: type[RecordT]) -> list[RecordT]:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             rows = connection.execute(
                 f"SELECT record_json FROM {self._table} ORDER BY rowid"
             ).fetchall()
         return [model.model_validate_json(row[0]) for row in rows]
 
     def get(self, record_id: str, model: type[RecordT]) -> RecordT | None:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             row = connection.execute(
                 f"SELECT record_json FROM {self._table} WHERE record_id = ?",
                 (record_id,),
@@ -49,7 +51,7 @@ class RegistryStore:
         return model.model_validate_json(row[0]) if row else None
 
     def save(self, record_id: str, record: BaseModel) -> None:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute(
                 f"""
                 INSERT INTO {self._table} (record_id, record_json)
@@ -59,15 +61,18 @@ class RegistryStore:
                 """,
                 (record_id, record.model_dump_json()),
             )
+            connection.commit()
 
     def delete(self, record_id: str) -> bool:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             cursor = connection.execute(
                 f"DELETE FROM {self._table} WHERE record_id = ?",
                 (record_id,),
             )
+            connection.commit()
             return cursor.rowcount > 0
 
     def clear(self) -> None:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute(f"DELETE FROM {self._table}")
+            connection.commit()
