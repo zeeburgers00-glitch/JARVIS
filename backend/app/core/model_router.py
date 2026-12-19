@@ -14,7 +14,7 @@ class ModelChoice:
 
 
 class ModelRouter:
-    """Selects only explicitly configured providers; local inference is preferred."""
+    """Select explicitly configured models; local inference is always preferred."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -47,6 +47,29 @@ class ModelRouter:
             )
         return models
 
+    def route_candidates(
+        self,
+        *,
+        task_type: str,
+        privacy_mode: str,
+        device_tier: str,
+    ) -> tuple[list[ModelChoice], str]:
+        """Return eligible models in preference order without silently enabling cloud."""
+        del task_type, device_tier  # Capability-aware profiles are added with model metadata.
+        models = self.configured_models()
+        local = [model for model in models if model.kind == "local"]
+        cloud = [model for model in models if model.kind == "cloud"]
+
+        if local:
+            if privacy_mode == "allow_cloud":
+                return local + cloud, "Local model first; cloud is an explicit fallback."
+            return local, "Local model selected to enforce local-only processing."
+        if privacy_mode == "allow_cloud" and cloud:
+            return cloud, "Cloud model selected because this request permits cloud processing."
+        if privacy_mode == "local_only":
+            return [], "No local model is configured; cloud use is blocked by local_only mode."
+        return [], "No eligible model is configured."
+
     def route(
         self,
         *,
@@ -54,14 +77,9 @@ class ModelRouter:
         privacy_mode: str,
         device_tier: str,
     ) -> tuple[ModelChoice | None, str]:
-        models = self.configured_models()
-        local = next((model for model in models if model.kind == "local"), None)
-        cloud = next((model for model in models if model.kind == "cloud"), None)
-
-        if local is not None:
-            return local, "Local model selected to prioritize privacy and reduce cloud usage."
-        if privacy_mode == "allow_cloud" and cloud is not None:
-            return cloud, "Cloud fallback selected because the request permits cloud processing."
-        if privacy_mode == "local_only":
-            return None, "No local model is configured; cloud use is blocked by local_only privacy mode."
-        return None, "No eligible model is configured. Configure a local model or explicitly enable a cloud provider."
+        candidates, reason = self.route_candidates(
+            task_type=task_type,
+            privacy_mode=privacy_mode,
+            device_tier=device_tier,
+        )
+        return (candidates[0], reason) if candidates else (None, reason)
