@@ -8,7 +8,7 @@ workflow_api = import_module("app.api.workflows")
 
 
 @pytest.fixture
-def client(monkeypatch: pytest.MonkeyPatch, tmp_path: pytest.TempPathFactory) -> TestClient:
+def client(monkeypatch: pytest.MonkeyPatch, tmp_path) -> TestClient:
     from app.api import agents as agents_api
     from app.api import skills as skills_api
     from app.core.agent_factory import AgentFactory
