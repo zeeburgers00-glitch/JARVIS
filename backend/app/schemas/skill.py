@@ -11,7 +11,7 @@ class SkillCreate(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     description: str = Field(min_length=1, max_length=500)
     category: SkillCategory = "utility"
-    version: str = Field(default="1.0.0", pattern=r"^\\d+\\.\\d+\\.\\d+$")
+    version: str = Field(default="1.0.0", pattern=r"^\d+\.\d+\.\d+$")
     required_permissions: list[SkillPermission] = Field(default_factory=list, max_length=6)
     input_schema: dict[str, object] = Field(default_factory=dict)
 
