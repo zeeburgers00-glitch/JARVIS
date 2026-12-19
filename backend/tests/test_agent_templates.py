@@ -1,9 +1,9 @@
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+import app.api.agents as agents_api
 from app.api.agents import router
 from app.core.agent_factory import AgentFactory
-import app.api.agents as agents_api
 
 
 def _client(tmp_path, monkeypatch):
@@ -14,15 +14,25 @@ def _client(tmp_path, monkeypatch):
     return TestClient(app), factory
 
 
-def test_lists_five_bounded_agent_templates(tmp_path, monkeypatch):
+def test_lists_twenty_five_bounded_agent_templates(tmp_path, monkeypatch):
     client, _ = _client(tmp_path, monkeypatch)
     response = client.get("/api/v1/agents/templates")
     assert response.status_code == 200
     templates = response.json()
-    assert {item["id"] for item in templates} == {
-        "planner", "researcher", "writer", "coder", "android_helper"
-    }
-    assert len(templates) == 5
+    ids = {item["id"] for item in templates}
+    assert {
+        "planner", "researcher", "writer", "coder", "android_helper",
+        "youtube_niche_researcher", "youtube_scriptwriter", "youtube_seo",
+        "youtube_analytics", "amazon_product_research", "amazon_listing_writer",
+        "supplier_due_diligence", "shopify_store_planner",
+        "reselling_margin_calculator", "freelance_proposal_writer",
+        "portfolio_builder", "seo_content_brief", "affiliate_disclosure_checker",
+        "course_curator", "learning_path_planner", "prompt_engineer",
+        "workflow_architect", "business_plan_writer", "customer_support_drafter",
+        "trading_education_analyst",
+    } == ids
+    assert len(templates) == 25
+    assert all(item["system_prompt"] for item in templates)
 
 
 def test_creates_template_as_draft_until_explicit_start(tmp_path, monkeypatch):
