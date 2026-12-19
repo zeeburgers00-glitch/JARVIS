@@ -30,3 +30,12 @@
 5. API base URL is configurable; production traffic must use HTTPS.
 
 Model router, agent factory, skills registry, workflow engine, voice, vision and integrations are deferred to their dedicated phases.
+
+
+## Phase 2 — AI brain and model router
+- Provider configuration is opt-in and read from environment variables; credentials must never be committed.
+- The router prefers a configured local OpenAI-compatible endpoint (for example, llama.cpp server).
+- Cloud fallback is considered only when cloud is explicitly enabled, credentials and endpoint are configured, and the request uses `allow_cloud` privacy mode.
+- `local_only` never sends prompts to a cloud provider.
+- API: GET `/api/v1/ai/models`, POST `/api/v1/ai/route`, POST `/api/v1/ai/chat`.
+- The backend does not download model weights. On low-memory CPUs, start with a small quantized model and keep inference on-demand.
