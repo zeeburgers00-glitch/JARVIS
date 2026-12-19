@@ -33,6 +33,8 @@ uvicorn app.main:app --reload
 
 The API is available at `http://127.0.0.1:8000`; interactive docs at `/docs`.
 
+To configure Groq and Gemini for local backend testing, follow [Cloud Provider Setup](docs/CLOUD_PROVIDERS_SETUP.md). Provider keys belong in the ignored `backend/.env` file, never in source control.
+
 Run tests with `pytest -q` from the `backend/` directory.
 
 ## Android quick start
