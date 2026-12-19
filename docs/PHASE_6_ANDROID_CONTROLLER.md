@@ -2,8 +2,8 @@
 
 ## Implemented
 - Added `DeviceActionController` as a narrow Android platform adapter.
-- Added explicit user-tapped shortcuts to Android Wi-Fi, Bluetooth, display, and JARVIS app settings screens.
-- Added runtime capability checks; settings buttons are disabled when the device cannot resolve the corresponding Android settings activity.
+- Added explicit user-tapped shortcuts to Android Wi-Fi, Bluetooth, display, sound, JARVIS app details, and JARVIS app notification settings screens.
+- Added runtime capability checks; settings buttons are disabled when the device cannot resolve the corresponding Android settings activity, including sound and app-notification settings.
 - Added device summary (manufacturer/model, Android API level, available app storage) to the controller screen.
 - Added visible success/failure feedback for settings navigation.
 - Uses Android-owned settings screens; it does not silently toggle protected settings, alter radios in the background, or bypass OS permission dialogs.
