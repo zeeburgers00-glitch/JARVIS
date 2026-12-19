@@ -48,5 +48,10 @@ class SkillRegistry:
             del self._skills[skill_id]
             return True
 
+    def clear(self) -> None:
+        """Remove all registered manifests; intended for isolated test setup."""
+        with self._lock:
+            self._skills.clear()
+
 
 skill_registry = SkillRegistry()
