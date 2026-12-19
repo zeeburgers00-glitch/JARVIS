@@ -11,9 +11,8 @@ def test_router_prefers_local_model() -> None:
     settings = Settings(
         local_model_enabled=True,
         local_model_id="tiny-local",
-        cloud_model_enabled=True,
-        cloud_model_base_url="https://example.invalid/v1",
-        cloud_model_api_key="test-key",
+        groq_enabled=True,
+        groq_api_key="test-groq-key",
     )
     choice, reason = ModelRouter(settings).route(
         task_type="chat", privacy_mode="allow_cloud", device_tier="lite"
@@ -24,11 +23,12 @@ def test_router_prefers_local_model() -> None:
     assert "local model first" in reason.lower()
 
 
-def test_router_blocks_cloud_in_local_only_mode() -> None:
+def test_router_blocks_all_cloud_providers_in_local_only_mode() -> None:
     settings = Settings(
-        cloud_model_enabled=True,
-        cloud_model_base_url="https://example.invalid/v1",
-        cloud_model_api_key="test-key",
+        groq_enabled=True,
+        groq_api_key="test-groq-key",
+        gemini_enabled=True,
+        gemini_api_key="test-gemini-key",
     )
     choice, reason = ModelRouter(settings).route(
         task_type="reasoning", privacy_mode="local_only", device_tier="advanced"
@@ -37,32 +37,38 @@ def test_router_blocks_cloud_in_local_only_mode() -> None:
     assert "blocked" in reason.lower()
 
 
-def test_router_allows_explicit_cloud_selection() -> None:
-    settings = Settings(
-        cloud_model_enabled=True,
-        cloud_model_id="cloud-test",
-        cloud_model_base_url="https://example.invalid/v1",
-        cloud_model_api_key="test-key",
-    )
+def test_router_allows_explicit_groq_selection() -> None:
+    settings = Settings(groq_enabled=True, groq_api_key="test-groq-key")
     choice, _ = ModelRouter(settings).route(
         task_type="coding", privacy_mode="allow_cloud", device_tier="standard"
     )
     assert choice is not None
-    assert choice.kind == "cloud"
-    assert choice.model_id == "cloud-test"
+    assert choice.provider == "groq"
+    assert choice.base_url == "https://api.groq.com/openai/v1"
 
 
-def test_router_exposes_cloud_only_as_explicit_fallback() -> None:
+def test_router_allows_explicit_gemini_selection() -> None:
+    settings = Settings(gemini_enabled=True, gemini_api_key="test-gemini-key")
+    choice, _ = ModelRouter(settings).route(
+        task_type="chat", privacy_mode="allow_cloud", device_tier="standard"
+    )
+    assert choice is not None
+    assert choice.provider == "gemini"
+    assert choice.base_url == "https://generativelanguage.googleapis.com/v1beta/openai"
+
+
+def test_router_exposes_cloud_fallbacks_only_with_explicit_consent() -> None:
     settings = Settings(
         local_model_enabled=True,
-        cloud_model_enabled=True,
-        cloud_model_base_url="https://example.invalid/v1",
-        cloud_model_api_key="test-key",
+        groq_enabled=True,
+        groq_api_key="test-groq-key",
+        gemini_enabled=True,
+        gemini_api_key="test-gemini-key",
     )
     choices, _ = ModelRouter(settings).route_candidates(
         task_type="chat", privacy_mode="allow_cloud", device_tier="standard"
     )
-    assert [choice.kind for choice in choices] == ["local", "cloud"]
+    assert [choice.provider for choice in choices] == ["llama_cpp", "groq", "gemini"]
 
 
 def test_router_reports_unavailable_without_provider() -> None:
