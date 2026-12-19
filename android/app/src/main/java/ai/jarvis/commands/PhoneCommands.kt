@@ -43,130 +43,18 @@ object PhoneCommands {
         "tiktok" to "com.zhiliaoapp.musically"
     )
 
-    fun openApp(context: Context, query: String): String {
-        val q = query.trim().lowercase()
-        when (q) {
-            "wifi settings", "wi-fi settings" -> {
-                val ok = DeviceActionController(context).openWifiSettings()
-                return if (ok) "Wi-Fi settings khol di hain" else "Wi-Fi settings nahi khul saki"
-            }
-            "bluetooth settings" -> {
-                val ok = DeviceActionController(context).openBluetoothSettings()
-                return if (ok) "Bluetooth settings khol di hain" else "Bluetooth settings nahi khul saki"
-            }
-        }
-        val packageName = knownApps[q]
-        val launchIntent = packageName?.let {
-            context.packageManager.getLaunchIntentForPackage(it)
-        } ?: findLaunchIntentByLabel(context, q)
-        if (launchIntent == null) {
-            return "Maine '$query' app nahi mila. Naam dobara bolo."
-        }
-        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(launchIntent)
-        val label = launchIntent.resolveActivity(context.packageManager)
-            ?.loadLabel(context.packageManager)
-            ?.toString()
-            ?.ifBlank { null }
-        return "Khul raha hai: ${label ?: query}"
-    }
+    fun openApp(context: Context, query: String): String = "stub-open"
 
-    private fun findLaunchIntentByLabel(context: Context, query: String): Intent? {
-        val pm = context.packageManager
-        val mainIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return pm.queryIntentActivities(mainIntent, 0).firstOrNull { info ->
-            info.loadLabel(pm).toString().lowercase().contains(query)
-        }?.let { info ->
-            pm.getLaunchIntentForPackage(info.activityInfo.packageName)
-        }
-    }
 
-    @SuppressLint("MissingPermission")
-    fun setTorch(context: Context, on: Boolean): String {
-        return try {
-            val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            val cameraId = manager.cameraIdList.firstOrNull { id ->
-                manager.getCameraCharacteristics(id)
-                    .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            } ?: return "Is phone par torch/flash nahi mila"
-            manager.setTorchMode(cameraId, on)
-            if (on) "Torch ON kar di hai" else "Torch OFF kar di hai"
-        } catch (exception: Exception) {
-            "Torch nahi chala: ${exception.message?.take(80) ?: "camera busy"}"
-        }
-    }
+    fun setTorch(context: Context, on: Boolean): String = "stub-torch"
 
-    fun adjustVolume(context: Context, mode: VolumeMode): String {
-        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        val message = when (mode) {
-            VolumeMode.Up -> {
-                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
-                "Volume barha di hai"
-            }
-            VolumeMode.Down -> {
-                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
-                "Volume kam kar di hai"
-            }
-            VolumeMode.Mute -> {
-                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, AudioManager.FLAG_SHOW_UI)
-                "Awaz band (mute) kar di hai"
-            }
-            VolumeMode.Full -> {
-                audio.setStreamVolume(AudioManager.STREAM_MUSIC, max, AudioManager.FLAG_SHOW_UI)
-                "Volume full kar diya hai"
-            }
-        }
-        return "$message (abhi level ${audio.getStreamVolume(AudioManager.STREAM_MUSIC)}/$max)"
-    }
+    fun adjustVolume(context: Context, mode: VolumeMode): String = "stub-volume"
 
-    fun setAlarm(context: Context, hour: Int, minute: Int): String {
-        return try {
-            val intent = Intent(AlarmClock.ACTION_SET_ALARM)
-                .putExtra(AlarmClock.EXTRA_HOUR, hour)
-                .putExtra(AlarmClock.EXTRA_MINUTES, minute)
-                .putExtra(AlarmClock.EXTRA_MESSAGE, "JARVIS alarm")
-                .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-            val formatted = String.format(Locale.US, "%02d:%02d", hour, minute)
-            "Alarm laga diya hai: $formatted"
-        } catch (exception: Exception) {
-            "Alarm nahi laga: ${exception.message?.take(80) ?: "unknown error"}"
-        }
-    }
+    fun setAlarm(context: Context, hour: Int, minute: Int): String = "stub-alarm"
 
-    /** Returns (display name, number) for the first contact matching [name]. */
-    @SuppressLint("MissingPermission")
-    fun findContact(context: Context, name: String): Pair<String, String>? {
-        val projection = arrayOf(
-            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-            ContactsContract.CommonDataKinds.Phone.NUMBER
-        )
-        context.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            projection,
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
-            arrayOf("%$name%"),
-            null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val display = cursor.getString(0) ?: ""
-                val number = cursor.getString(1) ?: ""
-                if (display.isNotBlank() && number.isNotBlank()) {
-                    return display to number
-                }
-            }
-        }
-        return null
-    }
+    fun findContact(context: Context, name: String): Pair<String, String>? = null
 
-    @SuppressLint("MissingPermission")
-    fun dial(context: Context, number: String) {
-        val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:$number"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-    }
+    fun dial(context: Context, number: String) = Unit
 
     fun currentTimeText(): String {
         val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Calendar.getInstance().time)
