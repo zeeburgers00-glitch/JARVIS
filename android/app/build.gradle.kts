@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -8,7 +10,7 @@ plugins {
 val jarvisApiBaseUrl = providers.gradleProperty("JARVIS_API_BASE_URL")
     .orElse("https://localhost.invalid/api/v1/")
     .get()
-val jarvisApiUri = java.net.URI(jarvisApiBaseUrl)
+val jarvisApiUri = URI(jarvisApiBaseUrl)
 require(
     jarvisApiUri.isAbsolute &&
         jarvisApiUri.host != null &&
