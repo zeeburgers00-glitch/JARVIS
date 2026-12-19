@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import ai.jarvis.device.DeviceActionController
+import ai.jarvis.device.DeviceCapabilitiesProvider
 import ai.jarvis.voice.VoiceController
 
 class MainActivity : ComponentActivity() {
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
                 val languageName = remember { mutableStateOf("English (US)") }
                 val deviceStatus = remember { mutableStateOf("Device controls are ready") }
                 val deviceController = remember(context) { DeviceActionController(context) }
+                val deviceCapabilities = remember(context) { DeviceCapabilitiesProvider(context).read() }
                 val controller = remember(context) {
                     VoiceController(
                         context = context,
@@ -80,18 +82,20 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(12.dp))
                         Text("Device controls", style = MaterialTheme.typography.titleMedium)
                         Text(deviceStatus.value)
+                        Text("Device: ${deviceCapabilities.manufacturer} ${deviceCapabilities.model} · Android API ${deviceCapabilities.androidApiLevel}")
+                        Text("Available storage: ${deviceCapabilities.availableStorageBytes / (1024 * 1024)} MB")
                         Button(onClick = {
                             deviceStatus.value = if (deviceController.openWifiSettings()) "Opened Wi-Fi settings" else "Could not open Wi-Fi settings"
-                        }) { Text("Open Wi-Fi settings") }
+                        }, enabled = deviceController.canOpenWifiSettings()) { Text("Open Wi-Fi settings") }
                         Button(onClick = {
                             deviceStatus.value = if (deviceController.openBluetoothSettings()) "Opened Bluetooth settings" else "Could not open Bluetooth settings"
-                        }) { Text("Open Bluetooth settings") }
+                        }, enabled = deviceController.canOpenBluetoothSettings()) { Text("Open Bluetooth settings") }
                         Button(onClick = {
                             deviceStatus.value = if (deviceController.openDisplaySettings()) "Opened display settings" else "Could not open display settings"
-                        }) { Text("Open display settings") }
+                        }, enabled = deviceController.canOpenDisplaySettings()) { Text("Open display settings") }
                         Button(onClick = {
                             deviceStatus.value = if (deviceController.openAppSettings()) "Opened JARVIS app settings" else "Could not open JARVIS app settings"
-                        }) { Text("Open JARVIS app settings") }
+                        }, enabled = deviceController.canOpenAppSettings()) { Text("Open JARVIS app settings") }
                         Spacer(Modifier.height(16.dp))
                         Text("Recognition language: ${languageName.value}")
                         Button(onClick = {
