@@ -1,3 +1,5 @@
+import hmac
+
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 
@@ -32,13 +34,17 @@ def verify_whatsapp_webhook(
     hub_challenge: str | None = Query(default=None, alias="hub.challenge"),
 ) -> PlainTextResponse:
     settings = get_settings()
-    expected = settings.whatsapp_verify_token
+    expected = (
+        settings.whatsapp_verify_token.get_secret_value()
+        if settings.whatsapp_verify_token
+        else None
+    )
     if (
         hub_mode != "subscribe"
         or not expected
         or not hub_verify_token
         or not hub_challenge
-        or hub_verify_token != expected
+        or not hmac.compare_digest(hub_verify_token, expected)
     ):
         raise HTTPException(status_code=403, detail="Webhook verification failed.")
     return PlainTextResponse(hub_challenge)
