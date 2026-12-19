@@ -50,6 +50,14 @@ jobs:
         run: |
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/jarvis-release.jks"
           chmod 600 "$RUNNER_TEMP/jarvis-release.jks"
+      - name: Calculate Android version code
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
+          VERSION_CODE=$((MAJOR * 1000000 + MINOR * 1000 + PATCH))
+          test "$VERSION_CODE" -le 2100000000 || { echo "Version is too large for Android versionCode"; exit 1; }
+          echo "JARVIS_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
       - name: Build signed release APK
         working-directory: android
         env:
