@@ -22,16 +22,16 @@ The APK does not bundle or host the FastAPI backend. Set a reachable HTTPS backe
 Open this directory in Android Studio with JDK 17 and Android SDK Platform 35 installed, or run:
 
 ```bash
-./gradlew assembleDebug assembleRelease
+gradle assembleDebug assembleRelease
 ```
 
 The default API URL is a deliberately non-routable placeholder. To set a backend endpoint at build time:
 
 ```bash
-./gradlew assembleDebug -PJARVIS_API_BASE_URL=https://your-development-host/api/v1/
+gradle assembleDebug -PJARVIS_API_BASE_URL=https://your-development-host/api/v1/
 ```
 
-The in-app settings screen can override the endpoint. Use HTTPS for non-loopback endpoints. HTTP is limited in app configuration and Android Network Security Configuration to exact app-local `localhost` and `127.0.0.1` endpoints in release builds; debug builds additionally allow a literal private-LAN address (paired with the backend's `JARVIS_ALLOW_INSECURE_LAN=true` opt-in) for phone-on-same-Wi-Fi use — see `../docs/MOBILE_SETUP.md`. The Android emulator must use HTTPS to reach a backend running on the host computer. A ready-made installable APK is published by the `build-apk` workflow to the rolling mobile GitHub Release, so no local build is needed just to try the app.
+The in-app settings screen can override the endpoint. Use HTTPS for non-loopback endpoints. HTTP is limited in app configuration and Android Network Security Configuration to exact app-local `localhost` and `127.0.0.1` endpoints. The Android emulator must use HTTPS to reach a backend running on the host computer.
 
 The debug APK and unsigned release APK are generated under `app/build/outputs/apk/`. CI uploads both variants as the `jarvis-android-apks` artifact for 14 days. Release signing is configured through the `JARVIS_RELEASE_STORE_FILE`, `JARVIS_RELEASE_STORE_PASSWORD`, `JARVIS_RELEASE_KEY_ALIAS`, and `JARVIS_RELEASE_KEY_PASSWORD` environment variables; without all four, the release APK remains unsigned. Never commit signing files or passwords.
 
