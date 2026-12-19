@@ -106,11 +106,10 @@ def test_rate_limit_returns_429_and_health_is_exempt(monkeypatch) -> None:
 
 
 def test_oversized_request_is_rejected_before_route_execution(monkeypatch) -> None:
-    monkeypatch.setattr(main_module, "settings", Settings(max_request_body_bytes=10))
     response = TestClient(app).post(
         "/api/v1/diagnostics",
         content=b"x",
-        headers={"content-length": "100"},
+        headers={"content-length": "2000000"},
     )
 
     assert response.status_code == 413
