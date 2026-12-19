@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, status
 
-from app.core.skill_registry import skill_registry
+from app.core.skill_registry import DuplicateSkillError, skill_registry
 from app.schemas.skill import SkillCreate, SkillRecord
 
 router = APIRouter(prefix="/skills", tags=["skills"])
@@ -10,7 +10,7 @@ router = APIRouter(prefix="/skills", tags=["skills"])
 def register_skill(payload: SkillCreate) -> SkillRecord:
     try:
         return skill_registry.register(payload)
-    except ValueError as exc:
+    except DuplicateSkillError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
