@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import ai.jarvis.data.local.ApiTokenStore
+import ai.jarvis.data.local.ApiEndpointStore
 import ai.jarvis.data.remote.JarvisApi
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,12 +54,19 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 val context = LocalContext.current
                 val apiTokenStore = remember(context) { ApiTokenStore(context) }
+                val apiEndpointStore = remember(context) { ApiEndpointStore(context) }
+                val defaultApiBaseUrl = BuildConfig.JARVIS_API_BASE_URL
+                val apiBaseUrl = remember(apiEndpointStore) {
+                    mutableStateOf(apiEndpointStore.readEndpoint(defaultApiBaseUrl))
+                }
+                val apiEndpointInput = remember(apiBaseUrl.value) { mutableStateOf(apiBaseUrl.value) }
+                val apiEndpointStatus = remember { mutableStateOf("Using configured backend URL") }
                 val apiTokenInput = remember { mutableStateOf("") }
                 val hasSavedApiToken = remember { mutableStateOf(apiTokenStore.readToken() != null) }
                 val apiTokenStatus = remember { mutableStateOf("No backend token saved") }
                 val apiConnectionStatus = remember { mutableStateOf("Backend connection not tested") }
-                val apiClient = remember(apiTokenStore) {
-                    JarvisApi.create(BuildConfig.JARVIS_API_BASE_URL, apiTokenStore)
+                val apiClient = remember(apiBaseUrl.value, apiTokenStore) {
+                    JarvisApi.create(apiBaseUrl.value, apiTokenStore)
                 }
                 val coroutineScope = rememberCoroutineScope()
                 val partialTranscript = remember { mutableStateOf("") }
@@ -148,6 +156,38 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(8.dp))
                         Text("Voice Intelligence", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(20.dp))
+                        Text("Backend connection", style = MaterialTheme.typography.titleMedium)
+                        Text("Configure an HTTPS backend. HTTP is allowed only for localhost or the Android emulator loopback.")
+                        OutlinedTextField(
+                            value = apiEndpointInput.value,
+                            onValueChange = { apiEndpointInput.value = it },
+                            label = { Text("Backend base URL") },
+                            singleLine = true
+                        )
+                        Button(
+                            onClick = {
+                                try {
+                                    apiEndpointStore.saveEndpoint(apiEndpointInput.value)
+                                    apiBaseUrl.value = apiEndpointStore.readEndpoint(defaultApiBaseUrl)
+                                    apiEndpointInput.value = apiBaseUrl.value
+                                    apiEndpointStatus.value = "Backend URL saved"
+                                    apiConnectionStatus.value = "Connection not tested"
+                                } catch (exception: IllegalArgumentException) {
+                                    apiEndpointStatus.value = exception.message ?: "Invalid backend URL"
+                                } catch (exception: Exception) {
+                                    apiEndpointStatus.value = exception.message ?: "Could not save backend URL"
+                                }
+                            },
+                            enabled = apiEndpointInput.value.isNotBlank()
+                        ) { Text("Save backend URL") }
+                        Button(onClick = {
+                            apiEndpointStore.clearEndpoint()
+                            apiBaseUrl.value = defaultApiBaseUrl
+                            apiEndpointInput.value = defaultApiBaseUrl
+                            apiEndpointStatus.value = "Restored default backend URL"
+                            apiConnectionStatus.value = "Connection not tested"
+                        }) { Text("Reset backend URL") }
+                        Text(apiEndpointStatus.value)
                         Text("Backend security", style = MaterialTheme.typography.titleMedium)
                         Text("Owner API token is encrypted with Android Keystore and is never shown again after saving.")
                         OutlinedTextField(
@@ -192,7 +232,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }) { Text("Test backend connection") }
-                        Text("Backend URL: ${BuildConfig.JARVIS_API_BASE_URL}")
+                        Text("Backend URL: ${apiBaseUrl.value}")
                         Text(apiConnectionStatus.value)
                         Spacer(Modifier.height(12.dp))
                         Spacer(Modifier.height(16.dp))
