@@ -135,6 +135,8 @@ class MainActivity : ComponentActivity() {
                             Text(error.value, color = MaterialTheme.colorScheme.error)
                         }
                         Spacer(Modifier.height(20.dp))
+                        Text("Microphone privacy: JARVIS requests microphone access only when you tap Start listening. You can deny or revoke this permission in Android settings. Speech may be processed by your selected Android recognition service according to its privacy policy.")
+                        Spacer(Modifier.height(8.dp))
                         Button(
                             enabled = controller.isRecognitionAvailable,
                             onClick = {
