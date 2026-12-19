@@ -4,7 +4,7 @@ from app.core.config import Settings
 from app.core.model_router import ModelRouter
 from app.main import app
 
-client = TestClient(app)
+client = TestClient(app, client=("127.0.0.1", 12345))
 
 
 def test_router_prefers_local_model() -> None:
