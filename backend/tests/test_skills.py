@@ -9,11 +9,13 @@ skills_api = import_module("app.api.skills")
 
 
 @pytest.fixture
-def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    """Build a test app with a fresh registry."""
+def client(monkeypatch: pytest.MonkeyPatch, tmp_path) -> TestClient:
+    """Build a test app with an isolated persistent registry."""
     from app.core.skill_registry import SkillRegistry
 
-    monkeypatch.setattr(skills_api, "skill_registry", SkillRegistry())
+    monkeypatch.setattr(
+        skills_api, "skill_registry", SkillRegistry(str(tmp_path / "skills.sqlite3"))
+    )
     test_app = FastAPI()
     test_app.include_router(skills_api.router, prefix="/api/v1")
     return TestClient(test_app)
