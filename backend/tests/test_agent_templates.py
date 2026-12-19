@@ -1,9 +1,9 @@
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+import app.api.agents as agents_api
 from app.api.agents import router
 from app.core.agent_factory import AgentFactory
-import app.api.agents as agents_api
 
 
 def _client(tmp_path, monkeypatch):
