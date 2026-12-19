@@ -1,0 +1,116 @@
+package ai.jarvis.data.remote
+
+import android.content.Context
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+data class UpdateInfo(
+    val updateAvailable: Boolean,
+    val assetId: Long,
+    val versionLabel: String,
+    val downloadUrl: String?,
+    val message: String
+)
+
+/**
+ * Checks the rolling "mobile" GitHub Release for a newer APK asset.
+ * The first check only records the current asset id (baseline); a later
+ * check that finds a different asset id means a new APK was published.
+ * Call [check] from Dispatchers.IO; call [markSeen] when the user opens
+ * the download link.
+ */
+class UpdateChecker(context: Context) {
+    private val preferences = context.applicationContext.getSharedPreferences(
+        "jarvis_update_state",
+        Context.MODE_PRIVATE
+    )
+
+    fun check(): UpdateInfo {
+        val request = Request.Builder()
+            .url("https://api.github.com/repos/zeeburgers00-glitch/JARVIS/releases/tags/mobile")
+            .header("User-Agent", "JARVIS-Android")
+            .header("Accept", "application/vnd.github+json")
+            .get()
+            .build()
+        client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("GitHub error ${response.code}")
+            }
+            val release = JSONObject(text)
+            val assets = release.getJSONArray("assets")
+            var assetId = 0L
+            var assetName = ""
+            var downloadUrl: String? = null
+            for (i in 0 until assets.length()) {
+                val asset = assets.getJSONObject(i)
+                if (asset.optString("name") == "JARVIS-mobile.apk") {
+                    assetId = asset.optLong("id", 0L)
+                    assetName = asset.optString("name")
+                    downloadUrl = asset.optString("browser_download_url").ifBlank { null }
+                    break
+                }
+            }
+            if (downloadUrl == null) {
+                return UpdateInfo(
+                    updateAvailable = false,
+                    assetId = 0L,
+                    versionLabel = "",
+                    downloadUrl = null,
+                    message = "Release par APK asset nahi mila"
+                )
+            }
+            val publishedAt = release.optString("published_at").take(10)
+            val versionLabel = extractVersion(assetName) ?: "mobile build ($publishedAt)"
+            val seenId = preferences.getLong(KEY_LAST_ASSET_ID, 0L)
+            return when {
+                seenId == 0L -> {
+                    preferences.edit().putLong(KEY_LAST_ASSET_ID, assetId).apply()
+                    UpdateInfo(
+                        updateAvailable = false,
+                        assetId = assetId,
+                        versionLabel = versionLabel,
+                        downloadUrl = downloadUrl,
+                        message = "App up to date hai ($versionLabel). Nayi APK aaye gi to yahin bata dunga."
+                    )
+                }
+                seenId == assetId -> UpdateInfo(
+                    updateAvailable = false,
+                    assetId = assetId,
+                    versionLabel = versionLabel,
+                    downloadUrl = downloadUrl,
+                    message = "App up to date hai ($versionLabel)"
+                )
+                else -> UpdateInfo(
+                    updateAvailable = true,
+                    assetId = assetId,
+                    versionLabel = versionLabel,
+                    downloadUrl = downloadUrl,
+                    message = "Nayi APK tayyar hai: $versionLabel — neeche wala button dabao"
+                )
+            }
+        }
+    }
+
+    fun markSeen(assetId: Long) {
+        if (assetId != 0L) {
+            preferences.edit().putLong(KEY_LAST_ASSET_ID, assetId).apply()
+        }
+    }
+
+    private fun extractVersion(assetName: String): String? {
+        val match = Regex("""JARVIS-(\d+\.\d+\.\d+)\.apk""").find(assetName)
+        return match?.groupValues?.getOrNull(1)
+    }
+
+    private companion object {
+        const val KEY_LAST_ASSET_ID = "last_asset_id"
+        val client: OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+}
