@@ -19,12 +19,12 @@ def client(monkeypatch: pytest.MonkeyPatch, tmp_path) -> TestClient:
     monkeypatch.setattr(
         skills_api, "skill_registry", SkillRegistry(str(tmp_path / "skills.sqlite3"))
     )
-    monkeypatch.setattr(skills_api, "agent_factory", agents)
     monkeypatch.setattr(
         skills_api, "task_runtime", TaskRuntime(tmp_path / "tasks.sqlite3")
     )
     monkeypatch.setattr("app.core.task_runtime.agent_factory", agents)
     test_app = FastAPI()
+    test_app.state.agents = agents
     test_app.include_router(skills_api.router, prefix="/api/v1")
     return TestClient(test_app)
 
@@ -161,10 +161,10 @@ def test_permission_review_handles_no_permissions_and_missing_skill(client: Test
 def test_enabled_builtin_skill_queues_verified_task(client: TestClient) -> None:
     from app.schemas.agent import AgentCreate
 
-    agent = skills_api.agent_factory.create(
+    agent = client.app.state.agents.create(
         AgentCreate(name="Text worker", system_prompt="Run approved text utilities.")
     )
-    active = skills_api.agent_factory.set_status(agent.id, "active")
+    active = client.app.state.agents.set_status(agent.id, "active")
     assert active is not None
 
     skill_id = f"uppercase-{uuid4().hex}"
