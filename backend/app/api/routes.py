@@ -1,10 +1,12 @@
 from fastapi import APIRouter
 
+from app.api.ai import router as ai_router
 from app.core.config import get_settings
 from app.schemas.device import DeviceCapabilities, DeviceRegistration
 from app.schemas.diagnostics import DiagnosticsReport
 
 router = APIRouter()
+router.include_router(ai_router)
 
 
 @router.get("/health", tags=["system"])
