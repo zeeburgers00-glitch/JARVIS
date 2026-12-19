@@ -10,7 +10,15 @@ The Android client is a Kotlin + Jetpack Compose application targeting Android S
 - Android Photo Picker and on-device Latin-script OCR using ML Kit.
 - Device capability summary and explicit shortcuts to Android-owned settings screens. JARVIS does not silently toggle protected system settings.
 
-## Liquid Glass UI\n\nThe Android app uses a consistent dark, translucent Liquid Glass-inspired system for panels, action buttons, inputs, and section surfaces. The AI chat screen uses the existing `/ai/chat` backend route, defaults to local-only privacy mode, and requires an explicit per-request switch before allowing cloud routing. The implementation is native Compose layering and gradients with readable contrast; it does not claim platform-private optical refraction.\n\n## Build
+## Liquid Glass UI
+
+The Android app uses a consistent dark, translucent Liquid Glass-inspired system for panels, action buttons, inputs, and section surfaces. The AI chat screen uses the existing `/ai/chat` backend route, defaults to local-only privacy mode, and requires an explicit per-request switch before allowing cloud routing. The implementation is native Compose layering and gradients with readable contrast; it does not claim platform-private optical refraction.
+
+## AI chat runtime requirements
+
+The APK does not bundle or host the FastAPI backend. Set a reachable HTTPS backend URL in the app before using chat, device registration, or server-backed features. The default build URL is intentionally non-routable. `local_only` chat requires `JARVIS_LOCAL_MODEL_ENABLED=true` and a reachable llama.cpp-compatible local model endpoint on the backend host. The cloud-consent switch only permits cloud routing; it still requires a valid Groq/Gemini (or other configured provider) key in the backend environment. Without an eligible model, chat correctly returns an unavailable/provider error instead of silently sending data to cloud.
+
+## Build
 Open this directory in Android Studio with JDK 17 and Android SDK Platform 35 installed, or run:
 
 ```bash
@@ -25,4 +33,6 @@ gradle assembleDebug -PJARVIS_API_BASE_URL=https://your-development-host/api/v1/
 
 The in-app settings screen can override the endpoint. Use HTTPS for non-loopback endpoints. HTTP is limited in app configuration and Android Network Security Configuration to exact app-local `localhost` and `127.0.0.1` endpoints. The Android emulator must use HTTPS to reach a backend running on the host computer.
 
-The debug APK and unsigned release APK are generated under `app/build/outputs/apk/`. CI uploads both variants as the `jarvis-android-apks` artifact for 14 days. Release signing is configured through the `JARVIS_RELEASE_STORE_FILE`, `JARVIS_RELEASE_STORE_PASSWORD`, `JARVIS_RELEASE_KEY_ALIAS`, and `JARVIS_RELEASE_KEY_PASSWORD` environment variables; without all four, the release APK remains unsigned. Never commit signing files or passwords.\n\nPhysical-device validation is still required for voice, OCR, Keystore persistence, backend token transport, device registration, screen layouts, and low-memory performance. See `../docs/PHASE_10_RELEASE.md`.
+The debug APK and unsigned release APK are generated under `app/build/outputs/apk/`. CI uploads both variants as the `jarvis-android-apks` artifact for 14 days. Release signing is configured through the `JARVIS_RELEASE_STORE_FILE`, `JARVIS_RELEASE_STORE_PASSWORD`, `JARVIS_RELEASE_KEY_ALIAS`, and `JARVIS_RELEASE_KEY_PASSWORD` environment variables; without all four, the release APK remains unsigned. Never commit signing files or passwords.
+
+Physical-device validation is still required for voice, OCR, Keystore persistence, backend token transport, device registration, screen layouts, and low-memory performance. See `../docs/PHASE_10_RELEASE.md`.

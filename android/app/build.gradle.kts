@@ -48,8 +48,8 @@ android {
         applicationId = "ai.jarvis"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.gradleProperty("JARVIS_VERSION_CODE").map { it.toInt() }.getOrElse(1)
+        versionName = providers.gradleProperty("JARVIS_VERSION_NAME").orElse("0.1.0").get()
         buildConfigField("String", "JARVIS_API_BASE_URL", "\"$escapedJarvisApiBaseUrl\"")
     }
 
