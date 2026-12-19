@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,7 +32,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import ai.jarvis.data.local.ApiTokenStore
 import ai.jarvis.data.local.ApiEndpointStore
+import ai.jarvis.data.local.DeviceIdentityStore
 import ai.jarvis.data.remote.JarvisApi
+import ai.jarvis.data.remote.DeviceRegistrationRequest
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,6 +58,8 @@ class MainActivity : ComponentActivity() {
                 val context = LocalContext.current
                 val apiTokenStore = remember(context) { ApiTokenStore(context) }
                 val apiEndpointStore = remember(context) { ApiEndpointStore(context) }
+                val deviceIdentityStore = remember(context) { DeviceIdentityStore(context) }
+                val deviceRegistrationStatus = remember { mutableStateOf("This app installation is not registered with the backend") }
                 val defaultApiBaseUrl = BuildConfig.JARVIS_API_BASE_URL
                 val apiBaseUrl = remember(apiEndpointStore) {
                     mutableStateOf(apiEndpointStore.readEndpoint(defaultApiBaseUrl))
@@ -234,6 +239,30 @@ class MainActivity : ComponentActivity() {
                         }) { Text("Test backend connection") }
                         Text("Backend URL: ${apiBaseUrl.value}")
                         Text(apiConnectionStatus.value)
+                        Text("Device registration", style = MaterialTheme.typography.titleMedium)
+                        Text("Registration sends a random app-install ID, device label, Android API level, and app version only after you tap the button. It does not send hardware identifiers.")
+                        Button(onClick = {
+                            deviceRegistrationStatus.value = "Registering this app installation…"
+                            val request = DeviceRegistrationRequest(
+                                device_id = deviceIdentityStore.getOrCreateId(),
+                                device_label = "${Build.MANUFACTURER} ${Build.MODEL}".take(80),
+                                android_api_level = Build.VERSION.SDK_INT,
+                                app_version = BuildConfig.VERSION_NAME
+                            )
+                            coroutineScope.launch {
+                                try {
+                                    val response = withContext(Dispatchers.IO) {
+                                        apiClient.registerDevice(request)
+                                    }
+                                    deviceRegistrationStatus.value =
+                                        "Registered: ${response.device_label} · ${response.device_id}"
+                                } catch (exception: Exception) {
+                                    deviceRegistrationStatus.value =
+                                        "Registration failed: ${exception.message ?: "Check backend URL and owner token"}"
+                                }
+                            }
+                        }) { Text("Register this device") }
+                        Text(deviceRegistrationStatus.value)
                         Spacer(Modifier.height(12.dp))
                         Spacer(Modifier.height(16.dp))
                         Text("Vision · On-device OCR", style = MaterialTheme.typography.titleMedium)
