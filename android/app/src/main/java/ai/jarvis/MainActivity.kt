@@ -195,7 +195,16 @@ class MainActivity : ComponentActivity() {
                             value = apiEndpointInput.value,
                             onValueChange = { apiEndpointInput.value = it },
                             label = { Text("Backend base URL") },
-                            singleLine = true
+                            singleLine = true,
+                            shape = RoundedCornerShape(18.dp),
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFF8CEBFF),
+                                unfocusedBorderColor = Color(0x668CEBFF),
+                                focusedContainerColor = Color(0x33101B2C),
+                                unfocusedContainerColor = Color(0x33101B2C),
+                                focusedTextColor = Color(0xFFF1F5FF),
+                                unfocusedTextColor = Color(0xFFF1F5FF)
+                            )
                         )
                         Button(
                             onClick = {
