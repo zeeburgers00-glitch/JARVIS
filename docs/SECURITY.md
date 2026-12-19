@@ -34,7 +34,7 @@
 - Device registration/list/forget routes are protected by the shared owner bearer token whenever one is configured. In development mode with no token configured, the existing local-testing compatibility behavior still permits API access; do not expose that mode to a network.
 - Forgetting a device deletes its registration metadata only. It does not revoke the shared owner token or block a device that still possesses that token. Per-device credentials, authorization scopes, and revocation are not implemented.
 - No root access, privilege escalation, hidden monitoring, or Android security bypasses.
-- Request Android permissions only when a feature is invoked and explain why.
+- Request Android permissions only when a feature is invoked and explain why. Speech recognition is cancelled and TextToSpeech output is stopped when the app leaves the foreground; voice does not remain active in the background.
 - Accessibility service, if later added, must be user-enabled and limited to transparent assistive workflows.
 
 ## Input and reporting
