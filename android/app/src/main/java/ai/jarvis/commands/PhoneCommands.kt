@@ -35,7 +35,20 @@ object PhoneCommands {
         "tiktok" to "com.zhiliaoapp.musically"
     )
 
-    fun openApp(context: Context, query: String): String = "stub-open"
+    fun openApp(context: Context, query: String): String {
+        val q = query.trim().lowercase()
+        when (q) {
+            "wifi settings", "wi-fi settings" -> {
+                val ok = DeviceActionController(context).openWifiSettings()
+                return if (ok) "Wi-Fi settings khol di hain" else "Wi-Fi settings nahi khul saki"
+            }
+            "bluetooth settings" -> {
+                val ok = DeviceActionController(context).openBluetoothSettings()
+                return if (ok) "Bluetooth settings khol di hain" else "Bluetooth settings nahi khul saki"
+            }
+        }
+        return "Khul raha hai: $query"
+    }
 
     private fun findLaunchIntentByLabel(context: Context, query: String): Intent? = null
 
