@@ -10,6 +10,17 @@ The Learning Lab course/resource directory and the online-business/creator-agent
 
 These are curated learning links and architecture plans, not a claim that external integrations, agent execution, marketplace operations, or income generation are already implemented. Course availability, pricing, and regional access can change. Consequential actions remain approval-gated.
 
+## Learning Lab API and agent catalog
+
+The backend now exposes a read-only course catalog and local learning progress:
+- `GET /api/v1/learning/courses` — list course resources; optional `category` and `q` filters.
+- `GET /api/v1/learning/categories` — category counts.
+- `GET /api/v1/learning/progress` — saved progress records.
+- `GET /api/v1/learning/courses/{course_id}/progress` — one course's progress.
+- `PUT /api/v1/learning/courses/{course_id}/progress` — save status, percentage, and private notes.
+
+The course catalog stores public course metadata and links only. It does not download or redistribute lessons. The Agent Factory now exposes 25 bounded role templates; new profiles remain drafts and template prompts do not grant tools or execute actions.
+
 ## Current status
 Phases 1–7 — implementation and CI milestones complete (physical-device acceptance remains for voice, Android controller, and OCR). Phase 8 — persistent agent/skill/workflow registries, workflow validation, metadata-only audit trail, shared bearer-token API protection, Android Keystore-backed token storage, configurable secure backend URL, and explicit device-registration metadata flow are implemented. Runtime agent/skill execution and per-device credentials/authorization remain disabled. Phase 9 — API hardening, SQLite WAL/backup utilities, regression tests, and dependency auditing implemented; latest code CI run #244 passed 76 backend tests, Ruff, pip-audit, and Android debug APK build. Physical-device acceptance remains. Phase 10 — Liquid Glass Android UI with an AI chat screen, explicit per-request cloud consent, debug/release APK packaging, optional environment-based release signing, and CI APK artifacts are implemented. Physical-device acceptance and user-owned release signing remain. See [Phase 10 release guide](docs/PHASE_10_RELEASE.md), including the signed GitHub Release workflow and required protected signing secrets. Phase 11 (mobile readiness, v0.2.0) — Gradle wrapper, launcher icon, a `build-apk` workflow publishing an installable APK to the rolling mobile GitHub Release, an explicit opt-in LAN development mode for phone-on-same-Wi-Fi use (debug builds + backend token + `JARVIS_ALLOW_INSECURE_LAN=true` only), opt-in CORS, and one-click backend start scripts are implemented; backend suite now 84 tests. See [Mobile setup](docs/MOBILE_SETUP.md).
 
