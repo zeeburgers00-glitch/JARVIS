@@ -1,3 +1,8 @@
+import os
+import stat
+
+import pytest
+
 from app.core.agent_factory import AgentFactory
 from app.core.skill_registry import SkillRegistry
 from app.schemas.agent import AgentCreate
@@ -45,3 +50,9 @@ def test_skill_registry_survives_registry_restart(tmp_path) -> None:
     assert record.name == "Persistent Search"
     assert record.enabled is True
     assert record.required_permissions == ["network"]
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file permissions only")
+def test_registry_database_is_owner_only(tmp_path) -> None:
+    database = tmp_path / "private.sqlite3"
+    AgentFactory(str(database))
+    assert stat.S_IMODE(database.stat().st_mode) == 0o600
