@@ -53,3 +53,38 @@ def test_router_reports_unavailable_without_provider() -> None:
     )
     assert choice is None
     assert "no local model" in reason.lower()
+
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def test_model_catalog_is_empty_when_providers_are_not_configured() -> None:
+    response = client.get("/api/v1/ai/models")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_route_endpoint_returns_unavailable_without_local_model() -> None:
+    response = client.post(
+        "/api/v1/ai/route",
+        json={"task_type": "chat", "privacy_mode": "local_only", "device_tier": "lite"},
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "unavailable"
+
+
+def test_chat_endpoint_does_not_use_cloud_without_explicit_consent() -> None:
+    response = client.post(
+        "/api/v1/ai/chat",
+        json={
+            "task_type": "chat",
+            "privacy_mode": "local_only",
+            "device_tier": "standard",
+            "messages": [{"role": "user", "content": "Hello"}],
+        },
+    )
+    assert response.status_code == 503
