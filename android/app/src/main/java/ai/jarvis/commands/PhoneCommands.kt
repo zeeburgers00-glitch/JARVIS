@@ -35,33 +35,7 @@ object PhoneCommands {
         "tiktok" to "com.zhiliaoapp.musically"
     )
 
-    fun openApp(context: Context, query: String): String {
-        val q = query.trim().lowercase()
-        when (q) {
-            "wifi settings", "wi-fi settings" -> {
-                val ok = DeviceActionController(context).openWifiSettings()
-                return if (ok) "Wi-Fi settings khol di hain" else "Wi-Fi settings nahi khul saki"
-            }
-            "bluetooth settings" -> {
-                val ok = DeviceActionController(context).openBluetoothSettings()
-                return if (ok) "Bluetooth settings khol di hain" else "Bluetooth settings nahi khul saki"
-            }
-        }
-        val packageName = knownApps[q]
-        val launchIntent = packageName?.let {
-            context.packageManager.getLaunchIntentForPackage(it)
-        } ?: findLaunchIntentByLabel(context, q)
-        if (launchIntent == null) {
-            return "Maine '$query' app nahi mila. Naam dobara bolo."
-        }
-        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(launchIntent)
-        val label = launchIntent.resolveActivity(context.packageManager)
-            ?.loadLabel(context.packageManager)
-            ?.toString()
-            ?.ifBlank { null }
-        return "Khul raha hai: ${label ?: query}"
-    }
+    fun openApp(context: Context, query: String): String = "stub-open"
 
     private fun findLaunchIntentByLabel(context: Context, query: String): Intent? = null
 
