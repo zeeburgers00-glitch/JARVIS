@@ -3,6 +3,7 @@ import hmac
 import json
 
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from app.core.config import get_settings
 from app.core.whatsapp import count_message_events, parse_webhook_payload, verify_webhook_signature
@@ -29,8 +30,8 @@ def test_payload_parser_and_message_count():
 
 def test_webhook_verification_and_signed_receive(monkeypatch):
     settings = get_settings()
-    monkeypatch.setattr(settings, "whatsapp_verify_token", "verify-me")
-    monkeypatch.setattr(settings, "whatsapp_app_secret", "app-secret")
+    monkeypatch.setattr(settings, "whatsapp_verify_token", SecretStr("verify-me"))
+    monkeypatch.setattr(settings, "whatsapp_app_secret", SecretStr("app-secret"))
     monkeypatch.setattr("app.api.whatsapp.get_settings", lambda: settings)
     client = TestClient(app)
 
