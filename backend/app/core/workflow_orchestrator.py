@@ -32,6 +32,8 @@ class WorkflowOrchestrator:
         with self._lock:
             connection = self._connect()
             try:
+                connection.execute("PRAGMA journal_mode=WAL")
+                connection.execute("PRAGMA synchronous=NORMAL")
                 connection.execute(
                     """
                     CREATE TABLE IF NOT EXISTS workflows (
