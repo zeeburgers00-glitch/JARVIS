@@ -11,6 +11,30 @@ val jarvisApiBaseUrl = providers.gradleProperty("JARVIS_API_BASE_URL")
     .orElse("https://localhost.invalid/api/v1/")
     .get()
 val jarvisApiUri = URI(jarvisApiBaseUrl)
+// HTTP is acceptable at build time only for loopback or site-local (private
+// LAN) hosts, e.g. a backend PC on the same Wi-Fi as the phone. Release
+// builds still enforce HTTPS-only at runtime (network security config and
+// endpoint validation), so this only enables personal debug sideloads.
+// (Kept as a plain value: top-level functions are not reliable in Gradle
+// Kotlin DSL build scripts.)
+val jarvisHostOctets = jarvisApiUri.host
+    ?.split(".")
+    ?.map { it.toIntOrNull() }
+val jarvisIsPrivateLanIpv4 = jarvisHostOctets?.let { octets ->
+    octets.size == 4 &&
+        octets.all { it != null && it in 0..255 } &&
+        (
+            octets[0] == 10 ||
+                (octets[0] == 172 && (octets[1] ?: -1) in 16..31) ||
+                (octets[0] == 192 && octets[1] == 168)
+        )
+} == true
+val jarvisApiHostAllowsHttp = jarvisApiUri.scheme == "http" &&
+    jarvisApiUri.host != null &&
+    (
+        jarvisApiUri.host in setOf("localhost", "127.0.0.1") ||
+            jarvisIsPrivateLanIpv4
+    )
 require(
     jarvisApiUri.isAbsolute &&
         jarvisApiUri.host != null &&
@@ -19,11 +43,10 @@ require(
         jarvisApiUri.fragment == null &&
         jarvisApiUri.path.orEmpty().endsWith("/") &&
         (
-            jarvisApiUri.scheme == "https" ||
-                (jarvisApiUri.scheme == "http" && jarvisApiUri.host in setOf("localhost", "127.0.0.1"))
+            jarvisApiUri.scheme == "https" || jarvisApiHostAllowsHttp
         )
 ) {
-    "JARVIS_API_BASE_URL must be an HTTPS URL, or HTTP only for localhost/127.0.0.1, with a trailing slash and no credentials, query, or fragment."
+    "JARVIS_API_BASE_URL must be an HTTPS URL, or HTTP only for localhost/127.0.0.1/a private LAN IP, with a trailing slash and no credentials, query, or fragment."
 }
 val escapedJarvisApiBaseUrl = jarvisApiBaseUrl
     .replace("\\", "\\\\")
@@ -48,8 +71,8 @@ android {
         applicationId = "ai.jarvis"
         minSdk = 26
         targetSdk = 35
-        versionCode = providers.gradleProperty("JARVIS_VERSION_CODE").map { it.toInt() }.getOrElse(1)
-        versionName = providers.gradleProperty("JARVIS_VERSION_NAME").orElse("0.1.0").get()
+        versionCode = providers.gradleProperty("JARVIS_VERSION_CODE").map { it.toInt() }.getOrElse(2)
+        versionName = providers.gradleProperty("JARVIS_VERSION_NAME").orElse("0.2.0").get()
         buildConfigField("String", "JARVIS_API_BASE_URL", "\"$escapedJarvisApiBaseUrl\"")
     }
 
