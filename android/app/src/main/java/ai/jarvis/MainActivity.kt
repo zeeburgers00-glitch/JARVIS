@@ -1,30 +1,124 @@
 package ai.jarvis
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import ai.jarvis.voice.VoiceController
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
+                val context = LocalContext.current
+                val partialTranscript = remember { mutableStateOf("") }
+                val finalTranscript = remember { mutableStateOf("") }
+                val status = remember { mutableStateOf("Voice is off") }
+                val error = remember { mutableStateOf("") }
+                val controller = remember(context) {
+                    VoiceController(
+                        context = context,
+                        onPartialResult = { partialTranscript.value = it },
+                        onFinalResult = {
+                            finalTranscript.value = it
+                            status.value = "Transcript received"
+                        },
+                        onError = { error.value = "Speech recognition error: $it" },
+                        onReady = { listening -> status.value = if (listening) "Listening…" else "Not listening" }
+                    )
+                }
+                DisposableEffect(controller) {
+                    onDispose { controller.shutdown() }
+                }
+                val permissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    if (granted) {
+                        error.value = ""
+                        controller.startListening()
+                    } else {
+                        status.value = "Microphone permission denied"
+                    }
+                }
+
                 Surface(modifier = Modifier.fillMaxSize()) {
                     Column(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text("JARVIS")
-                        Text("Foundation is ready to grow.")
+                        Text("JARVIS", style = MaterialTheme.typography.headlineLarge)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Voice Intelligence", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(20.dp))
+                        Text(status.value)
+                        if (partialTranscript.value.isNotBlank()) {
+                            Spacer(Modifier.height(12.dp))
+                            Text("Hearing: ${partialTranscript.value}")
+                        }
+                        if (finalTranscript.value.isNotBlank()) {
+                            Spacer(Modifier.height(12.dp))
+                            Text("You said: ${finalTranscript.value}")
+                        }
+                        if (error.value.isNotBlank()) {
+                            Spacer(Modifier.height(12.dp))
+                            Text(error.value, color = MaterialTheme.colorScheme.error)
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        Button(
+                            enabled = controller.isRecognitionAvailable,
+                            onClick = {
+                                val granted = ContextCompat.checkSelfPermission(
+                                    context, Manifest.permission.RECORD_AUDIO
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (granted) {
+                                    error.value = ""
+                                    controller.startListening()
+                                } else {
+                                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            }
+                        ) {
+                            Text("Start listening")
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { controller.stopListening() }) {
+                            Text("Stop listening")
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { controller.cancelListening() }) {
+                            Text("Cancel")
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { controller.speak("Hello. I am JARVIS.") }) {
+                            Text("Test voice response")
+                        }
+                        if (!controller.isRecognitionAvailable) {
+                            Spacer(Modifier.height(12.dp))
+                            Text("Speech recognition is not available on this device.")
+                        }
                     }
                 }
             }
