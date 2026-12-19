@@ -6,7 +6,11 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from app.core.config import get_settings
-from app.core.whatsapp import count_message_events, parse_webhook_payload, verify_webhook_signature
+from app.core.whatsapp import (
+    count_message_events,
+    parse_webhook_payload,
+    verify_webhook_signature,
+)
 from app.main import app
 
 
@@ -33,21 +37,29 @@ def test_webhook_verification_and_signed_receive(monkeypatch):
     monkeypatch.setattr(settings, "whatsapp_verify_token", SecretStr("verify-me"))
     monkeypatch.setattr(settings, "whatsapp_app_secret", SecretStr("app-secret"))
     monkeypatch.setattr("app.api.whatsapp.get_settings", lambda: settings)
-    client = TestClient(app)
+    client = TestClient(app, client=("127.0.0.1", 12345))
 
     verified = client.get(
         "/api/v1/integrations/whatsapp/webhook",
-        params={"hub.mode": "subscribe", "hub.verify_token": "verify-me", "hub.challenge": "12345"},
+        params={
+            "hub.mode": "subscribe",
+            "hub.verify_token": "verify-me",
+            "hub.challenge": "12345",
+        },
     )
     assert verified.status_code == 200
     assert verified.text == "12345"
 
-    body = json.dumps({"entry": [{"changes": [{"value": {"messages": [{"id": "m1"}]}}]}]}).encode()
+    payload = {"entry": [{"changes": [{"value": {"messages": [{"id": "m1"}]}}]}]}
+    body = json.dumps(payload).encode()
     signature = hmac.new(b"app-secret", body, hashlib.sha256).hexdigest()
     response = client.post(
         "/api/v1/integrations/whatsapp/webhook",
         content=body,
-        headers={"x-hub-signature-256": f"sha256={signature}", "content-type": "application/json"},
+        headers={
+            "x-hub-signature-256": f"sha256={signature}",
+            "content-type": "application/json",
+        },
     )
     assert response.status_code == 200
     assert response.json() == {"status": "accepted", "message_events": 1}
@@ -57,7 +69,7 @@ def test_webhook_rejects_invalid_signature(monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "whatsapp_app_secret", "app-secret")
     monkeypatch.setattr("app.api.whatsapp.get_settings", lambda: settings)
-    response = TestClient(app).post(
+    response = TestClient(app, client=("127.0.0.1", 12345)).post(
         "/api/v1/integrations/whatsapp/webhook",
         content=b'{"object":"whatsapp_business_account"}',
         headers={"x-hub-signature-256": "sha256=invalid"},
