@@ -4,8 +4,8 @@
 - [x] Phase 2 — AI brain and model router: local-first model selection, explicit cloud fallback, model discovery/chat APIs, privacy guardrails and request validation implemented; backend tests, Ruff and Android debug build passed in CI run 50481769655. Live llama.cpp and cloud-provider smoke tests remain credential/server-dependent.
 - [x] Phase 3 — Agent factory and lifecycle: declarative agent profiles and lifecycle API; backend tests, Ruff and Android debug build passed in CI run 50482804810.
 - [x] Phase 4 — Skills registry and permissions: declarative skill manifests, category and permission allowlists, registration/list/detail/enable/disable/delete APIs, validation and lifecycle tests; backend tests (24 passed), Ruff and Android debug build passed in CI run 50483867316.
-- [ ] Phase 5 — Voice intelligence (in progress): Android speech recognition and TextToSpeech adapter, explicit runtime microphone permission prompt, Compose start/stop/cancel controls, spoken-response test and English (US)/Urdu (Pakistan) recognition language selection added; physical-device end-to-end validation remains.
-- [ ] Phase 6 — Android controller.
+- [x] Phase 5 — Voice intelligence: Android speech recognition and TextToSpeech adapter, runtime microphone permission prompt, Compose start/stop/cancel controls, spoken-response test and English (US)/Urdu (Pakistan) recognition language selection; backend tests and Android debug build passed in CI run 50485013423. Physical-device end-to-end validation remains.
+- [ ] Phase 6 — Android controller (in progress): added explicit user-initiated shortcuts to Wi-Fi, Bluetooth, display and JARVIS app settings, with visible status feedback; no silent system changes or root access.
 - [ ] Phase 7 — Vision and user-authorized automation.
 - [ ] Phase 8 — Advanced agents and integrations.
 - [ ] Phase 9 — Testing, optimization and security review.
