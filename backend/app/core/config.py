@@ -32,7 +32,9 @@ class Settings(BaseSettings):
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
     gemini_api_key: str | None = None
 
-    workflow_db_path: str = "data/workflows.sqlite3"\n\n    model_request_timeout_seconds: float = 90.0
+    workflow_db_path: str = "data/workflows.sqlite3"
+
+    model_request_timeout_seconds: float = 90.0
 
     model_config = SettingsConfigDict(
         env_prefix="JARVIS_",
