@@ -8,6 +8,7 @@
 - Added battery percentage and charging-state reporting using Android's sticky battery broadcast; no runtime permission is requested.
 - Added a manual Refresh device status action so battery, storage, and device capability values can be re-read while the screen is open.
 - Added visible success/failure feedback for settings navigation.
+- Made the controller screen vertically scrollable so all controls and device details remain reachable on smaller phone displays.
 - Added a pre-permission microphone rationale dialog with Continue and Not now actions; the Android permission prompt appears only after Continue. The screen also explains that audio handling depends on the selected Android recognition service.
 - Uses Android-owned settings screens; it does not silently toggle protected settings, alter radios in the background, or bypass OS permission dialogs.
 
