@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from app.core.agent_templates import get_agent_template, list_agent_templates
+from app.core.agent_templates import list_agent_templates
 
 
 @dataclass(frozen=True)
