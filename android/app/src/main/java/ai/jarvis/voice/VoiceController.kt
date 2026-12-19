@@ -70,6 +70,10 @@ class VoiceController(
         }
     }
 
+    fun stopSpeaking() {
+        textToSpeech?.stop()
+    }
+
     fun shutdown() {
         recognizer?.cancel()
         recognizer?.destroy()
