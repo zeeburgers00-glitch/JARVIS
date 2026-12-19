@@ -1,8 +1,17 @@
+import pytest
 from fastapi.testclient import TestClient
 
+from app.api import skills as skills_api
+from app.core.skill_registry import SkillRegistry
 from app.main import app
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def isolate_skill_registry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give each test a clean registry so test order cannot affect results."""
+    monkeypatch.setattr(skills_api, "skill_registry", SkillRegistry())
 
 
 def _register_skill(skill_id: str = "web-search") -> dict:
