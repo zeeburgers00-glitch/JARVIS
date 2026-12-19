@@ -30,7 +30,9 @@
 - The Retrofit client reads the token at request time and sends it only over HTTPS or to exact loopback hostnames (localhost, 127.0.0.1, or 10.0.2.2). It does not forward the token to arbitrary cleartext hosts.
 - Android backend URL settings are stored in private app preferences. The app accepts HTTPS URLs, or HTTP only for exact loopback hosts (`localhost`, `127.0.0.1`, `10.0.2.2`); credentials, query strings, and fragments in the URL are rejected. The default URL can be overridden at build time with the Gradle property `JARVIS_API_BASE_URL`.
 - The Android settings screen can save/reset the backend URL and run a health check. A successful health check proves reachability only; it does not prove the owner token is accepted because the health endpoint is intentionally public.
-- The token store exposes save, read, and clear operations. A user-facing token-entry/pairing flow and device-specific revocation are not implemented yet; do not treat this as complete device pairing.
+- The Android settings screen exposes explicit owner-token entry/save/clear and a separate opt-in device registration action. The backend stores only a random app-install UUID, user-visible device label, Android API level, app version, and timestamps. It does not collect IMEI, serial number, advertising ID, or hardware fingerprints.
+- Device registration/list/forget routes are protected by the shared owner bearer token whenever one is configured. In development mode with no token configured, the existing local-testing compatibility behavior still permits API access; do not expose that mode to a network.
+- Forgetting a device deletes its registration metadata only. It does not revoke the shared owner token or block a device that still possesses that token. Per-device credentials, authorization scopes, and revocation are not implemented.
 - No root access, privilege escalation, hidden monitoring, or Android security bypasses.
 - Request Android permissions only when a feature is invoked and explain why.
 - Accessibility service, if later added, must be user-enabled and limited to transparent assistive workflows.
