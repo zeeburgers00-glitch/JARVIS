@@ -9,6 +9,7 @@ def api_auth_failure(
     authorization: str | None,
     settings: Settings,
     client_host: str | None = None,
+    is_https: bool = False,
 ) -> tuple[int, str] | None:
     """Return an HTTP failure for protected requests, or None when allowed.
 
@@ -32,6 +33,13 @@ def api_auth_failure(
         if not is_loopback:
             return 503, "API authentication is not configured for non-loopback access."
         return None
+
+    try:
+        is_loopback = ipaddress.ip_address(client_host or "").is_loopback
+    except ValueError:
+        is_loopback = False
+    if not is_loopback and not is_https:
+        return 403, "HTTPS is required for non-loopback API access."
 
     expected = f"Bearer {configured.get_secret_value()}"
     if authorization is None or not hmac.compare_digest(authorization, expected):
