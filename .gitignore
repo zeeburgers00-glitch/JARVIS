@@ -9,7 +9,7 @@ venv/
 .env
 .env.*
 !.env.example
-# Android / Gradle
+backend/data/\n\n# Android / Gradle
 .gradle/
 **/build/
 local.properties
