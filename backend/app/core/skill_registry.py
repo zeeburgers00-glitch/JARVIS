@@ -1,6 +1,8 @@
 from datetime import UTC, datetime
 from threading import RLock
 
+from app.core.config import get_settings
+from app.core.registry_store import RegistryStore
 from app.schemas.skill import SkillCreate, SkillRecord
 
 
@@ -11,8 +13,13 @@ class DuplicateSkillError(Exception):
 class SkillRegistry:
     """Stores declarative skill manifests; it never loads or executes skill code."""
 
-    def __init__(self) -> None:
-        self._skills: dict[str, SkillRecord] = {}
+    def __init__(self, storage_path: str | None = None) -> None:
+        self._store = RegistryStore(
+            storage_path or get_settings().registry_db_path, "skills"
+        )
+        self._skills: dict[str, SkillRecord] = {
+            record.skill_id: record for record in self._store.list(SkillRecord)
+        }
         self._lock = RLock()
 
     def register(self, payload: SkillCreate) -> SkillRecord:
@@ -24,6 +31,7 @@ class SkillRegistry:
                 enabled=False,
                 created_at=datetime.now(UTC).isoformat(),
             )
+            self._store.save(record.skill_id, record)
             self._skills[record.skill_id] = record
             return record
 
@@ -41,6 +49,7 @@ class SkillRegistry:
             if current is None:
                 return None
             updated = current.model_copy(update={"enabled": enabled})
+            self._store.save(skill_id, updated)
             self._skills[skill_id] = updated
             return updated
 
@@ -49,12 +58,14 @@ class SkillRegistry:
             current = self._skills.get(skill_id)
             if current is None or current.enabled:
                 return False
+            self._store.delete(skill_id)
             del self._skills[skill_id]
             return True
 
     def clear(self) -> None:
         """Remove all registered manifests; intended for isolated test setup."""
         with self._lock:
+            self._store.clear()
             self._skills.clear()
 
 
