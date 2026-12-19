@@ -86,21 +86,7 @@ object PhoneCommands {
 
     fun adjustVolume(context: Context, mode: VolumeMode): String = "stub-volume"
 
-    fun setAlarm(context: Context, hour: Int, minute: Int): String {
-        return try {
-            val intent = Intent(AlarmClock.ACTION_SET_ALARM)
-                .putExtra(AlarmClock.EXTRA_HOUR, hour)
-                .putExtra(AlarmClock.EXTRA_MINUTES, minute)
-                .putExtra(AlarmClock.EXTRA_MESSAGE, "JARVIS alarm")
-                .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-            val formatted = String.format(Locale.US, "%02d:%02d", hour, minute)
-            "Alarm laga diya hai: $formatted"
-        } catch (exception: Exception) {
-            "Alarm nahi laga: ${exception.message?.take(80) ?: "unknown error"}"
-        }
-    }
+    fun setAlarm(context: Context, hour: Int, minute: Int): String = "stub-alarm"
 
     fun findContact(context: Context, name: String): Pair<String, String>? = null
 
