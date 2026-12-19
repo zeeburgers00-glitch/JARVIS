@@ -48,7 +48,7 @@ The default API URL is a deliberately non-routable placeholder. To point the app
 gradle assembleDebug -PJARVIS_API_BASE_URL=https://your-development-host/api/v1/
 ```
 
-For the Android emulator, expose the backend through a reachable HTTPS development endpoint; do not enable cleartext traffic globally.
+For the Android emulator, expose the backend through a reachable HTTPS development endpoint; do not enable cleartext traffic globally. The Android network security configuration keeps cleartext disabled except for exact app-local `localhost` and `127.0.0.1` endpoints.
 
 The Android settings screen lets the user configure the backend URL, save/clear the shared owner token, test backend reachability, and explicitly register the current app installation. Registration uses a random app-install UUID and sends only the device label, Android API level, and app version. It does not read or transmit IMEI, serial number, advertising ID, or other hardware identifiers.
 
