@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
                 val languageName = remember { mutableStateOf("English (US)") }
                 val deviceStatus = remember { mutableStateOf("Device controls are ready") }
                 val deviceController = remember(context) { DeviceActionController(context) }
-                val deviceCapabilities = remember(context) { DeviceCapabilitiesProvider(context).read() }
+                val deviceCapabilities = remember(context) { mutableStateOf(DeviceCapabilitiesProvider(context).read()) }
                 val controller = remember(context) {
                     VoiceController(
                         context = context,
@@ -110,10 +110,16 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(12.dp))
                         Text("Device controls", style = MaterialTheme.typography.titleMedium)
                         Text(deviceStatus.value)
-                        Text("Device: ${deviceCapabilities.manufacturer} ${deviceCapabilities.model} · Android API ${deviceCapabilities.androidApiLevel}")
-                        Text("RAM: ${deviceCapabilities.totalRamBytes / (1024L * 1024L)} MB · CPU ABI: ${deviceCapabilities.supportedAbis.firstOrNull() ?: "Unknown"}")
-                        Text("Available storage: ${deviceCapabilities.availableStorageBytes / (1024 * 1024)} MB")
-                        Text("Battery: ${deviceCapabilities.batteryPercent?.let { "$it%" } ?: "Unavailable"} · ${when (deviceCapabilities.isCharging) { true -> "Charging"; false -> "Not charging"; null -> "Power status unavailable" }}")
+                        Button(onClick = {
+                            deviceCapabilities.value = DeviceCapabilitiesProvider(context).read()
+                            deviceStatus.value = "Device information refreshed"
+                        }) {
+                            Text("Refresh device status")
+                        }
+                        Text("Device: ${deviceCapabilities.value.manufacturer} ${deviceCapabilities.value.model} · Android API ${deviceCapabilities.value.androidApiLevel}")
+                        Text("RAM: ${deviceCapabilities.value.totalRamBytes / (1024L * 1024L)} MB · CPU ABI: ${deviceCapabilities.value.supportedAbis.firstOrNull() ?: "Unknown"}")
+                        Text("Available storage: ${deviceCapabilities.value.availableStorageBytes / (1024 * 1024)} MB")
+                        Text("Battery: ${deviceCapabilities.value.batteryPercent?.let { "$it%" } ?: "Unavailable"} · ${when (deviceCapabilities.value.isCharging) { true -> "Charging"; false -> "Not charging"; null -> "Power status unavailable" }}")
                         Button(onClick = {
                             deviceStatus.value = if (deviceController.openWifiSettings()) "Opened Wi-Fi settings" else "Could not open Wi-Fi settings"
                         }, enabled = deviceController.canOpenWifiSettings()) { Text("Open Wi-Fi settings") }
