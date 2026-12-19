@@ -1,6 +1,8 @@
 package ai.jarvis.data.remote
 
+import ai.jarvis.BuildConfig
 import ai.jarvis.data.local.ApiTokenStore
+import ai.jarvis.data.local.isPrivateLanHost
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -108,7 +110,9 @@ interface JarvisApi {
     companion object {
         /**
          * Creates an API client that reads the optional owner token at request time.
-         * The token is attached only to HTTPS endpoints or exact app-local loopback hosts.
+         * The token is attached only to HTTPS endpoints or exact app-local loopback
+         * hosts. In debug builds it may also be attached to a literal
+         * private-LAN HTTP endpoint (backend on the same trusted Wi-Fi).
          */
         fun create(
             baseUrl: String,
@@ -119,7 +123,8 @@ interface JarvisApi {
                     val request = chain.request()
                     val token = tokenStore?.readToken()
                     val secureTransport = request.url.isHttps ||
-                        request.url.host in setOf("localhost", "127.0.0.1")
+                        request.url.host in setOf("localhost", "127.0.0.1") ||
+                        (BuildConfig.DEBUG && isPrivateLanHost(request.url.host))
                     val authenticatedRequest = if (!token.isNullOrBlank() && secureTransport) {
                         request.newBuilder()
                             .header("Authorization", "Bearer $token")
