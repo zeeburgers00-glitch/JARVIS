@@ -18,6 +18,7 @@
 - All four settings must be positive integers.
 
 ## Operational boundaries
+- Tokenless development API access is restricted to direct loopback clients (`127.0.0.0/8` or `::1`). Non-loopback clients require a configured owner bearer token and HTTPS; plain HTTP remote requests are rejected. Forwarded headers are not trusted.
 - The rate limiter is in-memory and process-local. It resets on restart and each worker has its own counters; it is a local/single-process defense, not a distributed gateway limiter.
 - Client identity uses the direct ASGI peer address. Forwarded headers are deliberately not trusted. If a reverse proxy is introduced later, configure trusted proxy handling at that boundary rather than accepting arbitrary client-supplied IP headers.
 - SQLite WAL improves local concurrency but does not replace backups or make a shared network filesystem safe.
