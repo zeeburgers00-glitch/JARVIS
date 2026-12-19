@@ -56,5 +56,5 @@
 ## Device registration security boundary
 - Registration records are metadata, not credentials. The server does not issue a per-device token or grant device-specific permissions.
 - Deleting a registration forgets its metadata only; it does not revoke the shared owner token. Any client still holding that shared token remains authorized.
-- Development mode without a configured token remains intentionally compatible with local tests and is not safe for network exposure.
+- Development mode without a configured token is permitted only for direct loopback clients (`127.0.0.0/8` or `::1`). Non-loopback clients are rejected even if the developer accidentally binds the server to a network interface.
 - No agent/skill execution, arbitrary shell execution, or background device control is enabled by this milestone.
