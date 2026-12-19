@@ -1,5 +1,8 @@
 package ai.jarvis
 
+import ai.jarvis.ui.theme.JarvisDimensions
+import ai.jarvis.ui.theme.JarvisPalette
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -104,7 +107,7 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightNavigationBars = false
         }
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8CEBFF), onPrimary = Color(0xFF06202A), secondary = Color(0xFFC4A7FF), onSecondary = Color(0xFF21133D), background = Color(0xFF070B16), onBackground = Color(0xFFF1F5FF), surface = Color(0xCC17243A), onSurface = Color(0xFFF1F5FF), surfaceVariant = Color(0xAA24334D), onSurfaceVariant = Color(0xFFC4D0E3), error = Color(0xFFFF8B9A))) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = JarvisPalette.cyan, onPrimary = JarvisPalette.cyanInk, secondary = JarvisPalette.violet, onSecondary = JarvisPalette.violetInk, background = JarvisPalette.background, onBackground = JarvisPalette.foreground, surface = JarvisPalette.surface, onSurface = Color(0xFFF1F5FF), surfaceVariant = JarvisPalette.surfaceVariant, onSurfaceVariant = JarvisPalette.mutedForeground, error = JarvisPalette.error)) {
                 val context = LocalContext.current
                 val lifecycleOwner = LocalLifecycleOwner.current
                 val screen = remember { mutableStateOf(Screen.Home) }
@@ -421,7 +424,7 @@ class MainActivity : ComponentActivity() {
                                         2.dp,
                                         if (isListeningUi.value || isThinking.value) Color(0xFF8CEBFF) else Color(0x667ED7F4)
                                     ),
-                                    shadowElevation = 12.dp
+                                    shadowElevation = JarvisDimensions.panelElevation
                                 ) {
                                     Column(
                                         modifier = Modifier.fillMaxSize(),
@@ -471,7 +474,7 @@ class MainActivity : ComponentActivity() {
                                     .windowInsetsPadding(WindowInsets.safeDrawing)
                                     .verticalScroll(rememberScrollState())
                                     .padding(horizontal = 18.dp, vertical = 20.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(JarvisDimensions.panelVerticalSpacing)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { screen.value = Screen.Home }) { Text("< Wapas Home") }
@@ -502,7 +505,7 @@ class MainActivity : ComponentActivity() {
                                         placeholder = { Text("Type your question…") },
                                         minLines = 2,
                                         maxLines = 4,
-                                        shape = RoundedCornerShape(18.dp),
+                                        shape = RoundedCornerShape(JarvisDimensions.buttonRadius),
                                         colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                                             focusedBorderColor = Color(0xFF8CEBFF),
                                             unfocusedBorderColor = Color(0x668CEBFF),
@@ -632,7 +635,7 @@ class MainActivity : ComponentActivity() {
                                         onValueChange = { apiEndpointInput.value = it },
                                         label = { Text("Backend base URL") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(18.dp),
+                                        shape = RoundedCornerShape(JarvisDimensions.buttonRadius),
                                         colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                                             focusedBorderColor = Color(0xFF8CEBFF),
                                             unfocusedBorderColor = Color(0x668CEBFF),
@@ -968,13 +971,13 @@ private fun Button(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x779CEBFF)),
+        shape = RoundedCornerShape(JarvisDimensions.buttonRadius),
+        border = androidx.compose.foundation.BorderStroke(1.dp, JarvisPalette.cyan.copy(alpha = 0.47f)),
         colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-            containerColor = Color(0x663A779B),
+            containerColor = JarvisPalette.glassButton,
             contentColor = Color(0xFFF2FAFF),
-            disabledContainerColor = Color(0x332D3C50),
-            disabledContentColor = Color(0xFF8392A8)
+            disabledContainerColor = JarvisPalette.disabledSurface,
+            disabledContentColor = JarvisPalette.disabledForeground
         ),
         elevation = androidx.compose.material3.ButtonDefaults.buttonElevation(
             defaultElevation = 3.dp,
@@ -988,9 +991,9 @@ private fun Button(
 private fun GlassPanel(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-            .border(androidx.compose.foundation.BorderStroke(1.dp, Color(0x66C5E8FF)), RoundedCornerShape(26.dp)),
-        shape = RoundedCornerShape(26.dp),
-        color = Color(0x99152238),
+            .border(androidx.compose.foundation.BorderStroke(1.dp, JarvisPalette.glassBorder), RoundedCornerShape(JarvisDimensions.panelRadius)),
+        shape = RoundedCornerShape(JarvisDimensions.panelRadius),
+        color = JarvisPalette.surface,
         shadowElevation = 12.dp,
         tonalElevation = 0.dp
     ) {
