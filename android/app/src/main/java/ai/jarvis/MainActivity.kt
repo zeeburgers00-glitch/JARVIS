@@ -10,6 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -39,6 +42,10 @@ import ai.jarvis.data.local.DeviceIdentityStore
 import ai.jarvis.data.remote.JarvisApi
 import ai.jarvis.data.remote.DeviceRegistrationRequest
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -57,7 +64,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8CEBFF), onPrimary = Color(0xFF06202A), secondary = Color(0xFFC4A7FF), onSecondary = Color(0xFF21133D), background = Color(0xFF070B16), onBackground = Color(0xFFF1F5FF), surface = Color(0xCC17243A), onSurface = Color(0xFFF1F5FF), surfaceVariant = Color(0xAA24334D), onSurfaceVariant = Color(0xFFC4D0E3), error = Color(0xFFFF8B9A))) {
                 val context = LocalContext.current
                 val lifecycleOwner = LocalLifecycleOwner.current
                 val apiTokenStore = remember(context) { ApiTokenStore(context) }
@@ -141,7 +148,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                Surface(modifier = Modifier.fillMaxSize()) {
+                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF070B16)) {
                     if (showMicrophoneRationale.value) {
                         AlertDialog(
                             onDismissRequest = { showMicrophoneRationale.value = false },
@@ -168,14 +175,18 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     Column(
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                        modifier = Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF07101F), Color(0xFF111A31), Color(0xFF090D1A)))).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Top
                     ) {
-                        Text("JARVIS", style = MaterialTheme.typography.headlineLarge)
+                        GlassPanel {
+                        Text("JARVIS", style = MaterialTheme.typography.headlineLarge, color = Color(0xFFF5FAFF))
+                        Text("PERSONAL AI · LOCAL FIRST", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8CEBFF))
                         Spacer(Modifier.height(8.dp))
                         Text("Voice Intelligence", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(20.dp))
+                        GlassPanel {
+                        }
                         Text("Backend connection", style = MaterialTheme.typography.titleMedium)
                         Text("Configure an HTTPS backend. HTTP is allowed only for localhost or 127.0.0.1; use HTTPS for a backend running on another device or computer.")
                         OutlinedTextField(
@@ -208,6 +219,8 @@ class MainActivity : ComponentActivity() {
                             apiConnectionStatus.value = "Connection not tested"
                         }) { Text("Reset backend URL") }
                         Text(apiEndpointStatus.value)
+                        GlassPanel {
+                        }
                         Text("Backend security", style = MaterialTheme.typography.titleMedium)
                         Text("Owner API token is encrypted with Android Keystore and is never shown again after saving.")
                         OutlinedTextField(
@@ -254,6 +267,8 @@ class MainActivity : ComponentActivity() {
                         }) { Text("Test backend connection") }
                         Text("Backend URL: ${apiBaseUrl.value}")
                         Text(apiConnectionStatus.value)
+                        GlassPanel {
+                        }
                         Text("Device registration", style = MaterialTheme.typography.titleMedium)
                         Text("Registration sends a random app-install ID, device label, Android API level, and app version only after you tap the button. It does not send hardware identifiers.")
                         Button(onClick = {
@@ -280,6 +295,8 @@ class MainActivity : ComponentActivity() {
                         Text(deviceRegistrationStatus.value)
                         Spacer(Modifier.height(12.dp))
                         Spacer(Modifier.height(16.dp))
+                        GlassPanel {
+                        }
                         Text("Vision · On-device OCR", style = MaterialTheme.typography.titleMedium)
                         Text("Images are selected through Android Photo Picker and processed on this device. JARVIS does not upload the image.")
                         Button(onClick = {
@@ -323,6 +340,8 @@ class MainActivity : ComponentActivity() {
                         }
                         Spacer(Modifier.height(16.dp))
                         Spacer(Modifier.height(12.dp))
+                        GlassPanel {
+                        }
                         Text("Device controls", style = MaterialTheme.typography.titleMedium)
                         Text(deviceStatus.value)
                         Button(onClick = {
@@ -354,6 +373,8 @@ class MainActivity : ComponentActivity() {
                             deviceStatus.value = if (deviceController.openNotificationSettings()) "Opened JARVIS notification settings" else "Could not open notification settings"
                         }, enabled = deviceController.canOpenNotificationSettings()) { Text("Open notification settings") }
                         Spacer(Modifier.height(16.dp))
+                        GlassPanel {
+                        }
                         Text("Recognition language: ${languageName.value}")
                         Button(onClick = {
                             languageTag.value = "en-US"
@@ -418,9 +439,28 @@ class MainActivity : ComponentActivity() {
                             Spacer(Modifier.height(12.dp))
                             Text("Speech recognition is not available on this device.")
                         }
+                        }
                     }
                 }
             }
+
         }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun GlassPanel(content: @androidx.compose.runtime.Composable () -> Unit) {
+    androidx.compose.material3.Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+            .border(BorderStroke(1.dp, Color(0x66C5E8FF)), RoundedCornerShape(26.dp)),
+        shape = RoundedCornerShape(26.dp),
+        color = Color(0x99152238),
+        shadowElevation = 12.dp,
+        tonalElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier.background(Brush.linearGradient(listOf(Color(0x553E5D80), Color(0x221D3150), Color(0x443D2D69)))).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) { content() }
     }
 }
