@@ -11,7 +11,7 @@ def test_agent_registry_survives_factory_restart(tmp_path) -> None:
         AgentCreate(
             name="Persistent Researcher",
             system_prompt="Summarize provided sources.",
-            task_type="research" if False else "summarization",
+            task_type="summarization",
         )
     )
     factory.set_status(created.id, "paused")
