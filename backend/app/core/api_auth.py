@@ -52,7 +52,12 @@ def api_auth_failure(
     """
     prefix = settings.api_prefix.rstrip("/")
     protected = path.startswith(f"{prefix}/") or path in {"/docs", "/redoc", "/openapi.json"}
-    if not protected or path == f"{prefix}/health":
+    # Meta webhook callbacks authenticate with challenge verification (GET)
+    # or HMAC signature validation (POST), not the JARVIS bearer token.
+    if not protected or path in {
+        f"{prefix}/health",
+        f"{prefix}/integrations/whatsapp/webhook",
+    }:
         return None
 
     configured = settings.api_auth_token
