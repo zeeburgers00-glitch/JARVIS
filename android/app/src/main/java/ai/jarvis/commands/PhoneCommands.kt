@@ -47,6 +47,15 @@ object PhoneCommands {
                 return if (ok) "Bluetooth settings khol di hain" else "Bluetooth settings nahi khul saki"
             }
         }
+        val packageName = knownApps[q]
+        val launchIntent = packageName?.let {
+            context.packageManager.getLaunchIntentForPackage(it)
+        } ?: findLaunchIntentByLabel(context, q)
+        if (launchIntent == null) {
+            return "Maine '$query' app nahi mila. Naam dobara bolo."
+        }
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(launchIntent)
         return "Khul raha hai: $query"
     }
 
