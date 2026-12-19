@@ -123,3 +123,32 @@ download button aa jayega; wahan se browser khul kar APK download ho jayegi.
 ### Action Log
 **Log** button dabao to pata chalta hai JARVIS ne kya suna, kya jawab diya,
 aur kab kya hua — sab sirf is phone mein save hota hai.
+
+## 6. Phase 2 (v0.4.0) — awaz se phone commands (bina AI ke, foran)
+
+Home par **ON** dabao aur ye bolo — JARVIS pehle local command check karta
+hai; agar match na ho to wahi baat AI ko jati hai (Phase 1 wala tareeqa):
+
+- **App kholo:** "Open YouTube" / "WhatsApp kholo" / "Camera kholo"
+- **WiFi/Bluetooth settings:** "WiFi kholo" / "Bluetooth kholo"
+  (Android ki pabandi hai ke app WiFi khud ON/OFF nahi kar sakti — settings
+  screen khul jati hai, wahan se toggle karna hota hai)
+- **Torch:** "Torch ON karo" / "Torch band karo"
+- **Volume:** "Volume barhao" / "Volume kam karo" / "Awaz band karo" /
+  "Volume full karo"
+- **Alarm:** "Alarm lagao 7 baje" / "Alarm lagao 7:30 pm" / "saat baje alarm"
+- **Call:** "Call karo Ahmed ko" / "Ahmed ko call karo"
+  → Pehle Contacts + Call permissions mangega, phir **confirmation dialog**
+  ayega: "Call karein? Ahmed — 0300..." — **Call karo** dabane par hi call
+  lagegi. Bina aapki haan ke koi call nahi lagti.
+- **Waqt/tareekh/battery:** "Waqt kya hai?" / "Aaj ki date batao" /
+  "Battery kitni hai?"
+- **Sab band:** "Jarvis stop" / "Band karo" — bolna aur sunna dono foran ruk
+  jayenge.
+
+**Foreground service:** ON dabate hi screen par "JARVIS active hai"
+notification aa jati hai jisme **STOP** button hota hai — kabhi bhi band kar
+sakti hain. (Hamesha sunte rehne wala wake-word isi service mein Phase 6
+mein ayega; Phase 2 mein sunna ON dabane se shuru hota hai.)
+
+Har command Action Log mein likhi jati hai — **Log** button se check karo.
