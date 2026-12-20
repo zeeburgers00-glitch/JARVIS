@@ -35,3 +35,22 @@ class AgentInferenceResponse(BaseModel):
     provider: str
     model_id: str
     content: str
+
+
+class AgentExecutionRequest(AgentInferenceRequest):
+    max_tool_calls: int = Field(default=2, ge=0, le=4)
+
+
+class AgentToolExecution(BaseModel):
+    tool_id: str
+    task_id: str
+    result: dict[str, int | str]
+    verified: bool
+
+
+class AgentExecutionResponse(BaseModel):
+    agent_id: str
+    provider: str
+    model_id: str
+    content: str
+    tool_executions: list[AgentToolExecution] = Field(default_factory=list)
