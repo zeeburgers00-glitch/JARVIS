@@ -342,6 +342,41 @@ class MainActivity : ComponentActivity() {
                                     VoiceCommand.TellTime -> PhoneCommands.currentTimeText()
                                     VoiceCommand.TellDate -> PhoneCommands.currentDateText()
                                     VoiceCommand.TellBattery -> PhoneCommands.batteryText(context)
+                                    VoiceCommand.NavigateBack -> {
+                                        if (accessibilityBridge.sendNavigationCommand("back")) "Back action bhej diya."
+                                        else {
+                                            accessibilityBridge.openAccessibilitySettings()
+                                            "Android Accessibility settings khol di hain. JARVIS Device Navigation enable karo, phir dobara bolo."
+                                        }
+                                    }
+                                    VoiceCommand.NavigateHome -> {
+                                        if (accessibilityBridge.sendNavigationCommand("home")) "Home screen khol di."
+                                        else {
+                                            accessibilityBridge.openAccessibilitySettings()
+                                            "Android Accessibility settings khol di hain. JARVIS Device Navigation enable karo, phir dobara bolo."
+                                        }
+                                    }
+                                    VoiceCommand.NavigateRecents -> {
+                                        if (accessibilityBridge.sendNavigationCommand("recents")) "Recent apps khol diye."
+                                        else {
+                                            accessibilityBridge.openAccessibilitySettings()
+                                            "Android Accessibility settings khol di hain. JARVIS Device Navigation enable karo, phir dobara bolo."
+                                        }
+                                    }
+                                    VoiceCommand.ShowNotifications -> {
+                                        if (accessibilityBridge.sendNavigationCommand("notifications")) "Notifications panel khol diya."
+                                        else {
+                                            accessibilityBridge.openAccessibilitySettings()
+                                            "Android Accessibility settings khol di hain. JARVIS Device Navigation enable karo, phir dobara bolo."
+                                        }
+                                    }
+                                    VoiceCommand.ShowQuickSettings -> {
+                                        if (accessibilityBridge.sendNavigationCommand("quick_settings")) "Quick Settings khol di."
+                                        else {
+                                            accessibilityBridge.openAccessibilitySettings()
+                                            "Android Accessibility settings khol di hain. JARVIS Device Navigation enable karo, phir dobara bolo."
+                                        }
+                                    }
                                     VoiceCommand.StopAll -> {
                                         controllerHolder[0]?.stopSpeaking()
                                         controllerHolder[0]?.cancelListening()
