@@ -22,19 +22,11 @@ def register_skill(payload: SkillCreate) -> SkillRecord:
 
 @router.post("/import", response_model=list[SkillRecord], status_code=status.HTTP_201_CREATED)
 def import_skill_batch(payload: SkillImportBatch) -> list[SkillRecord]:
-    """Import attributed manifests without enabling or executing their instructions."""
-    existing = {item.skill_id for item in skill_registry.list()}
-    incoming = {item.skill_id for item in payload.skills}
-    if existing.intersection(incoming):
-        raise HTTPException(status_code=409, detail="One or more skill IDs already exist.")
-    imported: list[SkillRecord] = []
+    """Import attributed manifests atomically without enabling or executing their instructions."""
     try:
-        for item in payload.skills:
-            imported.append(skill_registry.register(item))
+        return skill_registry.register_many(payload.skills)
     except DuplicateSkillError as exc:
-        # Protect against a concurrent registration after the preflight check.
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    return imported
 
 
 @router.get("", response_model=list[SkillRecord])
