@@ -84,6 +84,13 @@ class KnowledgeStore:
                     content TEXT NOT NULL
                 )"""
             )
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(knowledge_documents)")}
+            if "course_id" not in columns:
+                connection.execute("ALTER TABLE knowledge_documents ADD COLUMN course_id TEXT")
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_knowledge_course "
+                "ON knowledge_documents(scope_digest, course_id, created_at)"
+            )
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_knowledge_scope "
                 "ON knowledge_chunks(scope_digest, document_id, chunk_index)"
@@ -97,7 +104,7 @@ class KnowledgeStore:
                     sidecar.chmod(0o600)
 
     def add(
-        self, memory_key: str, payload: KnowledgeDocumentCreate
+        self, memory_key: str, payload: KnowledgeDocumentCreate, course_id: str | None = None
     ) -> KnowledgeDocumentRecord:
         scope = _scope_digest(memory_key)
         chunks = _split_chunks(payload.content)
@@ -118,8 +125,8 @@ class KnowledgeStore:
             if total_chunks + len(chunks) > 5000:
                 raise ValueError("Knowledge chunk limit reached (5000 per user).")
             connection.execute(
-                "INSERT INTO knowledge_documents VALUES(?,?,?,?,?)",
-                (document_id, scope, payload.title, payload.source, created_at),
+                "INSERT INTO knowledge_documents (document_id,scope_digest,title,source,created_at,course_id) VALUES(?,?,?,?,?,?)",
+                (document_id, scope, payload.title, payload.source, created_at, course_id),
             )
             connection.executemany(
                 "INSERT INTO knowledge_chunks VALUES(?,?,?,?,?)",
@@ -135,10 +142,22 @@ class KnowledgeStore:
             source=payload.source,
             chunk_count=len(chunks),
             created_at=created_at,
+            course_id=course_id,
         )
 
+    def list_course_documents(self, memory_key: str, course_id: str) -> list[KnowledgeDocumentRecord]:
+        scope = _scope_digest(memory_key)
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT d.document_id,d.title,d.source,d.created_at,COUNT(c.chunk_id) "
+                "FROM knowledge_documents d LEFT JOIN knowledge_chunks c ON c.document_id=d.document_id "
+                "WHERE d.scope_digest=? AND d.course_id=? GROUP BY d.document_id ORDER BY d.created_at DESC",
+                (scope, course_id),
+            ).fetchall()
+        return [KnowledgeDocumentRecord(document_id=r[0], title=r[1], source=r[2], created_at=r[3], chunk_count=r[4], course_id=course_id) for r in rows]
+
     def search(
-        self, memory_key: str, query: str, limit: int = 5
+        self, memory_key: str, query: str, limit: int = 5, course_id: str | None = None
     ) -> list[KnowledgeSearchResult]:
         scope = _scope_digest(memory_key)
         terms = list(dict.fromkeys(re.findall(r"[\w'-]{2,}", query.casefold())))[:20]
@@ -150,10 +169,10 @@ class KnowledgeStore:
                 """SELECT c.document_id, d.title, d.source, c.chunk_index, c.content
                 FROM knowledge_chunks AS c
                 JOIN knowledge_documents AS d ON d.document_id=c.document_id
-                WHERE c.scope_digest=? AND d.scope_digest=?
+                WHERE c.scope_digest=? AND d.scope_digest=? AND (? IS NULL OR d.course_id=?)
                 ORDER BY d.created_at DESC, c.chunk_index ASC
                 LIMIT 5000""",
-                (scope, scope),
+                (scope, scope, course_id, course_id),
             ).fetchall()
         scored: list[KnowledgeSearchResult] = []
         for document_id, title, source, chunk_index, content in rows:
