@@ -6,7 +6,7 @@ from app.core.permission_review import (
 )
 from app.core.skill_registry import DuplicateSkillError, skill_registry
 from app.core.task_runtime import task_runtime
-from app.schemas.skill import SkillCreate, SkillRecord, SkillRunRequest
+from app.schemas.skill import SkillCreate, SkillImportBatch, SkillRecord, SkillRunRequest
 from app.schemas.task import TaskCreate, TaskRecord
 
 router = APIRouter(prefix="/skills", tags=["skills"])
@@ -16,6 +16,15 @@ router = APIRouter(prefix="/skills", tags=["skills"])
 def register_skill(payload: SkillCreate) -> SkillRecord:
     try:
         return skill_registry.register(payload)
+    except DuplicateSkillError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/import", response_model=list[SkillRecord], status_code=status.HTTP_201_CREATED)
+def import_skill_batch(payload: SkillImportBatch) -> list[SkillRecord]:
+    """Import attributed manifests atomically without enabling or executing their instructions."""
+    try:
+        return skill_registry.register_many(payload.skills)
     except DuplicateSkillError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
