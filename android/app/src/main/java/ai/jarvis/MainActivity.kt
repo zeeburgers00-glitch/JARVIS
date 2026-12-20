@@ -988,7 +988,16 @@ private fun OrionCrimsonOrb(
         ),
         label = "energy-counter-spin"
     ).value
-    val floatY = transition.animateFloat(\n        initialValue = -4.5f,\n        targetValue = 4.5f,\n        animationSpec = infiniteRepeatable(\n            animation = tween(durationMillis = if (active || thinking) 1050 else 2350),\n            repeatMode = RepeatMode.Reverse\n        ),\n        label = "energy-float"\n    ).value\n    val breathe = transition.animateFloat(
+    val floatY = transition.animateFloat(
+        initialValue = -4.5f,
+        targetValue = 4.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (active || thinking) 1050 else 2350),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "energy-float"
+    ).value
+    val breathe = transition.animateFloat(
         initialValue = 0.94f,
         targetValue = 1.07f,
         animationSpec = infiniteRepeatable(
@@ -999,7 +1008,7 @@ private fun OrionCrimsonOrb(
     ).value
 
     Canvas(modifier = modifier) {
-        val c = center
+        val c = center.copy(y = center.y + floatY.dp.toPx())
         val radius = size.minDimension * 0.335f
         val intensity = when {
             thinking -> 1f
