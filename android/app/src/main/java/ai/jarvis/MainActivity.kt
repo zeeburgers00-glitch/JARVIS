@@ -790,7 +790,7 @@ class MainActivity : ComponentActivity() {
                                 GlassPanel {
                                     Text("AI Provider API", style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        "Quick setup: choose Groq Cloud, add your own provider API key, save it, then use the home-screen switch to enable API replies. The key is encrypted on this phone and is never committed to the repository.",
+                                        "Quick setup: choose Groq Cloud, add your own provider API key, save it, then enable Use provider API for voice and chat in Home or here in Settings. The key is encrypted on this phone and is never committed to the repository.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -849,6 +849,27 @@ class MainActivity : ComponentActivity() {
                                             addLog("Removed provider API key")
                                         }
                                     ) { Text("Clear API key") }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("Use provider API for voice and chat")
+                                            Text(
+                                                "ON sends requests to the selected provider using your saved key. OFF keeps this phone from using that provider.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = allowCloudForRequest.value,
+                                            onCheckedChange = { enabled ->
+                                                allowCloudForRequest.value = enabled
+                                                providerApiConsentStore.setEnabled(enabled)
+                                            }
+                                        )
+                                    }
                                     Button(
                                         enabled = hasSavedAiKey.value && providerConnectionStatus.value != "Testing provider connection…",
                                         onClick = {
@@ -863,8 +884,7 @@ class MainActivity : ComponentActivity() {
                                                             key,
                                                             preset,
                                                             listOf(
-                                                                AiChatMessage("system", "You are checking API connectivity. Reply with exactly OK."),
-                                                                AiChatMessage("user", "Reply with OK.")
+                                                                AiChatMessage("user", "Reply with exactly OK to confirm the API connection.")
                                                             )
                                                         )
                                                     }
