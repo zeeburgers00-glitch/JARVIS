@@ -270,6 +270,8 @@ class MainActivity : ComponentActivity() {
                         VoiceCommand.TellTime -> PhoneCommands.currentTimeText()
                         VoiceCommand.TellDate -> PhoneCommands.currentDateText()
                         VoiceCommand.TellBattery -> PhoneCommands.batteryText(context)
+                        is VoiceCommand.SearchWeb -> PhoneCommands.searchWeb(context, command.query)
+                        is VoiceCommand.NavigateTo -> PhoneCommands.navigateTo(context, command.destination)
                         VoiceCommand.StopAll -> {
                             controllerHolder[0]?.cancelListening()
                             controllerHolder[0]?.stopSpeaking()
