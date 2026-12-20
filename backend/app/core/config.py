@@ -72,6 +72,12 @@ class Settings(BaseSettings):
 
     workflow_db_path: str = "data/workflows.sqlite3"
     registry_db_path: str = "data/registries.sqlite3"
+    # Optional local ComfyUI bridge. Workflows are owned/configured locally; no hosted API key.
+    comfyui_enabled: bool = False
+    comfyui_base_url: str = "http://127.0.0.1:8188"
+    comfyui_image_workflow_path: str | None = None
+    comfyui_video_workflow_path: str | None = None
+
     model_request_timeout_seconds: float = 90.0
 
     @field_validator(
