@@ -1,4 +1,4 @@
-name: JARVIS Mobile APK
+name: ORION AI Mobile APK
 
 on:
   push:
@@ -39,20 +39,20 @@ jobs:
         run: |
           mkdir -p release-output
           test -s android/app/build/outputs/apk/debug/app-debug.apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk release-output/JARVIS-mobile.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-output/ORION-AI.apk
       - name: Publish rolling mobile release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: mobile
           target_commitish: main
-          name: JARVIS Mobile (Debug Build)
+          name: ORION AI Mobile (Debug Build)
           body: |
-            Personal-use debug APK built from the latest main branch.
+            Personal-use ORION AI debug APK built from the latest main branch.
 
             This APK is debug-signed for testing and sideloading. It is not a
             production Play Store release. Configure the FastAPI backend and
             provider API credentials separately using docs/MOBILE_SETUP.md.
           prerelease: true
           make_latest: false
-          files: release-output/JARVIS-mobile.apk
+          files: release-output/ORION-AI.apk
           fail_on_unmatched_files: true
