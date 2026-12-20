@@ -19,6 +19,7 @@ async def test_planner_validates_model_plan_and_agent_allowlist(tmp_path, monkey
     factory = AgentFactory(str(tmp_path / "agents.sqlite3"))
     agent_id = _active_agent(factory)
     from app.core import agent_planner
+    from app.core.model_router import ModelChoice
 
     monkeypatch.setattr(agent_planner, "agent_factory", factory)
     # Test the validation boundary through a fake provider response.
