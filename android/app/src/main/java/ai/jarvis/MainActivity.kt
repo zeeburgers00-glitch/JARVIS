@@ -783,6 +783,16 @@ class MainActivity : ComponentActivity() {
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    Button(
+                                        onClick = {
+                                            context.startActivity(
+                                                Intent(
+                                                    Intent.ACTION_VIEW,
+                                                    Uri.parse("https://console.groq.com/keys")
+                                                )
+                                            )
+                                        }
+                                    ) { Text("Get a Groq API key") }
                                     DirectAiClient.presets.forEach { preset ->
                                         val selected = selectedProviderId.value == preset.id
                                         Button(
