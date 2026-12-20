@@ -102,7 +102,7 @@ object DirectAiClient {
                 when {
                     preset.id == "openai" -> {
                         put("reasoning_effort", "none")
-                        put("max_completion_tokens", 700)
+                        put("max_completion_tokens", 1200)
                     }
                     preset.model.startsWith("openai/gpt-oss") -> {
                         put("reasoning_effort", "medium")
@@ -130,13 +130,15 @@ object DirectAiClient {
                     "${preset.displayName} error ${response.code}: ${text.take(240)}"
                 )
             }
-            val content = JSONObject(text)
+            val message = JSONObject(text)
                 .getJSONArray("choices")
                 .getJSONObject(0)
                 .getJSONObject("message")
-                .getString("content")
-            if (content.isBlank()) throw IOException("Provider returned an empty response")
-            return content.trim()
+            val content = message.optString("content").trim()
+            if (content.isBlank()) {
+                throw IOException("Provider returned no final text. Check the selected model and token limit.")
+            }
+            return content
         }
     }
 }
