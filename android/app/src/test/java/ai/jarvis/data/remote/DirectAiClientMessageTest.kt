@@ -37,7 +37,7 @@ class DirectAiClientMessageTest {
             AiChatMessage("system", "Reply in English."),
             AiChatMessage("user", "Hello.")
         )
-        val gemini = groqGptOss.copy(id = "gemini", model = "gemini-2.5-flash")
+        val gemini = groqGptOss.copy(id = "gemini", model = "gemini-3.8-flash")
 
         assertEquals(messages, prepareProviderMessages(messages, gemini))
     }
@@ -60,6 +60,6 @@ class DirectAiClientMessageTest {
 
     @Test
     fun doesNotShipInventedOpenAiModelIdentifier() {
-        assertEquals("gpt-4.1-mini", DirectAiClient.presetById("openai").model)
+        assertEquals("gpt-6.2-sol", DirectAiClient.presetById("openai").model)
     }
 }
