@@ -5,6 +5,7 @@ from app.core.config import Settings
 from app.core.model_router import ModelChoice, ModelRouter
 from app.main import app
 from app.schemas.ai import ChatRequest
+
 client = TestClient(app, client=("127.0.0.1", 12345))
 
 
