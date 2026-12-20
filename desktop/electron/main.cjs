@@ -25,7 +25,7 @@ let mainWindow;
 function isInternalUrl(value) {
   try {
     const url = new URL(value);
-    return url.protocol === `${APP_SCHEME}:` && url.hostname === APP_HOST;
+    return (url.protocol === `${APP_SCHEME}:` && url.hostname === APP_HOST) ||\n      (!app.isPackaged && url.origin === "http://127.0.0.1:5173");
   } catch {
     return false;
   }
@@ -60,7 +60,7 @@ async function createWindow() {
     if (!isInternalUrl(url)) event.preventDefault();
   });
 
-  await mainWindow.loadURL(`${APP_SCHEME}://${APP_HOST}/`);
+  const startUrl = app.isPackaged\n    ? `${APP_SCHEME}://${APP_HOST}/`\n    : "http://127.0.0.1:5173";\n  await mainWindow.loadURL(startUrl);
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
@@ -80,7 +80,7 @@ if (!hasSingleInstance) {
   });
 
   app.whenReady().then(async () => {
-    if (!fs.existsSync(path.join(DIST_DIR, "index.html"))) {
+    if (app.isPackaged && !fs.existsSync(path.join(DIST_DIR, "index.html"))) {
       throw new Error("ORION UI build is missing. Run npm run build before packaging.");
     }
 
