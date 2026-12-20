@@ -26,6 +26,14 @@ class VoiceCommandParserTest {
         assertEquals(VoiceCommand.SetAlarm(6, 0), VoiceCommandParser.parse("subah chay baje alarm"))
     }
 
+    @Test fun parsesOptInSystemNavigationCommands() {
+        assertEquals(VoiceCommand.NavigateBack, VoiceCommandParser.parse("go back"))
+        assertEquals(VoiceCommand.NavigateHome, VoiceCommandParser.parse("home screen"))
+        assertEquals(VoiceCommand.NavigateRecents, VoiceCommandParser.parse("recent apps"))
+        assertEquals(VoiceCommand.ShowNotifications, VoiceCommandParser.parse("show notifications"))
+        assertEquals(VoiceCommand.ShowQuickSettings, VoiceCommandParser.parse("open quick settings"))
+    }
+
     @Test fun parsesLocalInformationAndStopCommands() {
         assertEquals(VoiceCommand.TellBattery, VoiceCommandParser.parse("battery kitni hai"))
         assertEquals(VoiceCommand.TellTime, VoiceCommandParser.parse("time batao"))
