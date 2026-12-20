@@ -488,6 +488,9 @@ class MainActivity : ComponentActivity() {
                 DisposableEffect(controller, lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_STOP) {
+                            activeVoiceJob[0]?.cancel()
+                            activeVoiceJob[0] = null
+                            isThinking.value = false
                             controller.cancelListening()
                             controller.stopSpeaking()
                             isListeningUi.value = false
@@ -497,6 +500,8 @@ class MainActivity : ComponentActivity() {
                     lifecycleOwner.lifecycle.addObserver(observer)
                     onDispose {
                         lifecycleOwner.lifecycle.removeObserver(observer)
+                        activeVoiceJob[0]?.cancel()
+                        activeVoiceJob[0] = null
                         controller.shutdown()
                     }
                 }
