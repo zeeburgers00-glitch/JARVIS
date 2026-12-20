@@ -1,15 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- JARVIS neural-orbit mark with a central J, designed for the adaptive-icon safe zone. -->
+<!-- AURION mark: an intelligent A core protected by a shield and connected nodes. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#38BDF8" android:pathData="M54,27 a27,27 0 1,0 0.001,0 Z" />
-    <path android:fillColor="#070B16" android:pathData="M54,35 a19,19 0 1,0 0.001,0 Z" />
-    <path android:fillColor="#123B5C" android:pathData="M54,39 a15,15 0 1,0 0.001,0 Z" />
-    <path android:fillColor="#8CEBFF" android:pathData="M42,43 H66 V57 C66,68 60,74 50,74 C43,74 38,71 34,65 L42,59 C44,64 47,66 51,66 C56,66 58,63 58,57 V51 H42 Z" />
-    <path android:fillColor="#C4A7FF" android:pathData="M73,31 a4,4 0 1,0 0.001,0 Z" />
-    <path android:fillColor="#8CEBFF" android:pathData="M30,50 a3,3 0 1,0 0.001,0 Z" />
-    <path android:fillColor="#8CEBFF" android:pathData="M78,63 a3,3 0 1,0 0.001,0 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8B5CF6"
+        android:strokeWidth="1.6"
+        android:pathData="M18,54 C18,34 34,18 54,18 C74,18 90,34 90,54 C90,74 74,90 54,90" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="1.6"
+        android:pathData="M90,54 C90,74 74,90 54,90 C34,90 18,74 18,54 C18,34 34,18 54,18" />
+    <path
+        android:fillColor="#10243B"
+        android:strokeColor="#38DDF5"
+        android:strokeWidth="2.4"
+        android:pathData="M54,25 L76,33 L76,52 C76,68 66,80 54,86 C42,80 32,68 32,52 L32,33 Z" />
+    <path
+        android:fillColor="#F2FCFF"
+        android:pathData="M54,37 L39,69 L47,69 L54,53 L61,69 L69,69 Z" />
+    <path
+        android:fillColor="#38DDF5"
+        android:pathData="M48,59 L60,59 L60,65 L48,65 Z" />
+    <path android:fillColor="#B7F4FF" android:pathData="M54,13 A4,4 0 1,0 54.001,13 Z" />
+    <path android:fillColor="#B7F4FF" android:pathData="M94,54 A4,4 0 1,0 94.001,54 Z" />
+    <path android:fillColor="#B7F4FF" android:pathData="M14,54 A4,4 0 1,0 14.001,54 Z" />
+    <path android:fillColor="#A78BFA" android:pathData="M54,95 A3,3 0 1,0 54.001,95 Z" />
 </vector>
