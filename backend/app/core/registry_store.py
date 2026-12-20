@@ -1,6 +1,6 @@
 import os
-from collections.abc import Sequence
 import sqlite3
+from collections.abc import Sequence
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
