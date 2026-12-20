@@ -7,10 +7,12 @@ from app.api.ai import router as ai_router
 from app.api.automation import router as automation_router
 from app.api.brain import router as brain_router
 from app.api.business import router as business_router
+from app.api.knowledge import router as knowledge_router
 from app.api.learning import router as learning_router
 from app.api.memory import router as memory_router
 from app.api.skills import router as skills_router
 from app.api.tasks import router as tasks_router
+from app.api.whatsapp import router as whatsapp_router
 from app.api.workflows import router as workflows_router
 from app.core.config import get_settings
 from app.core.device_registry import DeviceRegistry
@@ -32,6 +34,8 @@ router.include_router(workflows_router)
 router.include_router(tasks_router)
 router.include_router(learning_router)
 router.include_router(memory_router)
+router.include_router(knowledge_router)
+router.include_router(whatsapp_router)
 
 device_registry = DeviceRegistry(get_settings().registry_db_path)
 
