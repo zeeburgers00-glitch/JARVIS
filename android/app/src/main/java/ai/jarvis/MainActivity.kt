@@ -304,7 +304,7 @@ class MainActivity : ComponentActivity() {
                 }
                 fun executeLocalVoiceCommand(transcript: String): String? {
                     return when (val command = VoiceCommandParser.parse(transcript)) {
-                        is VoiceCommand.OpenApp -> try {
+                        is VoiceCommand.OpenApp -> handleDeviceVoiceCommand(transcript) ?: try {
                             PhoneCommands.openApp(context, command.query)
                         } catch (exception: Exception) {
                             "Could not open ${command.query}: ${exception.message?.take(100) ?: "unknown error"}"
