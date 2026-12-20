@@ -113,6 +113,18 @@ private fun detectVoiceEmotion(text: String): String {
     }
 }
 
+private fun emotionToneInstruction(label: String): String = when (label) {
+    "happy", "grateful" -> "Recent emotional context: the user sounded positive or appreciative. Be warm and encouraging."
+    "excited" -> "Recent emotional context: the user sounded excited. Match positive energy without exaggerating."
+    "concerned" -> "Recent emotional context: the user sounded worried. Be patient, reassuring, and practical."
+    "sad" -> "Recent emotional context: the user sounded sad. Be gentle and empathetic; avoid jokes or pressure."
+    "angry" -> "Recent emotional context: the user sounded frustrated. Stay calm, respectful, and focus on solving the problem."
+    "tired" -> "Recent emotional context: the user sounded tired. Keep answers concise and easy to follow."
+    "calm" -> "Recent emotional context: the user sounded calm. Keep a gentle, measured tone."
+    "focused" -> "Recent emotional context: the user sounded focused or urgent. Be direct and prioritize actionable steps."
+    else -> "Use a natural, neutral, respectful tone."
+}
+
 private enum class Screen { Home, Chat, More, Log, Learning, Memory, Media }
 
 class MainActivity : ComponentActivity() {
@@ -189,6 +201,18 @@ class MainActivity : ComponentActivity() {
                 val mediaOutputs = remember { mutableStateOf("") }
                 val isListeningUi = remember { mutableStateOf(false) }
                 val isThinking = remember { mutableStateOf(false) }
+                val recentEmotionLabel = remember { mutableStateOf("neutral") }
+                val recentEmotionTurns = remember { mutableStateOf(0) }
+                fun rememberEmotion(text: String) {
+                    val detected = detectVoiceEmotion(text)
+                    if (detected == "neutral") {
+                        recentEmotionTurns.value = (recentEmotionTurns.value - 1).coerceAtLeast(0)
+                        if (recentEmotionTurns.value == 0) recentEmotionLabel.value = "neutral"
+                    } else {
+                        recentEmotionLabel.value = detected
+                        recentEmotionTurns.value = 4
+                    }
+                }
                 val lastReply = remember { mutableStateOf("") }
                 val pulseOn = remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
@@ -203,11 +227,14 @@ class MainActivity : ComponentActivity() {
                     val key = aiKeyStore.readKey()
                     if (!key.isNullOrBlank()) {
                         val preset = DirectAiClient.presetById(aiKeyStore.readProvider())
-                        val messages = listOf(AiChatMessage("system", JARVIS_SYSTEM_PROMPT)) + history.takeLast(16)
+                        val systemPrompt = "$JARVIS_SYSTEM_PROMPT ${emotionToneInstruction(recentEmotionLabel.value)}"
+                        val messages = listOf(AiChatMessage("system", systemPrompt)) + history.takeLast(16)
                         return withContext(Dispatchers.IO) { DirectAiClient.chat(key, preset, messages) }
                     }
                     val privacyMode = if (allowCloudForRequest.value) "allow_cloud" else "local_only"
-                    val request = AiChatRequest(privacy_mode = privacyMode, messages = history.takeLast(20))
+                    val systemPrompt = "$JARVIS_SYSTEM_PROMPT ${emotionToneInstruction(recentEmotionLabel.value)}"
+                    val messages = listOf(AiChatMessage("system", systemPrompt)) + history.takeLast(19)
+                    val request = AiChatRequest(privacy_mode = privacyMode, messages = messages)
                     val response = withContext(Dispatchers.IO) { apiClient.aiChat(request) }
                     return response.content
                 }
@@ -230,6 +257,7 @@ class MainActivity : ComponentActivity() {
                         onPartialResult = { partialTranscript.value = it },
                         onFinalResult = { text ->
                             finalTranscript.value = text
+                            rememberEmotion(text)
                             status.value = "Transcript received"
                             addLog("Suna: $text")
                             coroutineScope.launch {
@@ -242,7 +270,7 @@ class MainActivity : ComponentActivity() {
                                 isThinking.value = false
                                 lastReply.value = reply
                                 addLog("JARVIS: ${reply.take(160)}")
-                                controllerHolder[0]?.speak(reply.take(900), detectVoiceEmotion(text), languageTag.value)
+                                controllerHolder[0]?.speak(reply.take(900), recentEmotionLabel.value, languageTag.value)
                             }
                         },
                         onError = { code ->
@@ -637,6 +665,7 @@ class MainActivity : ComponentActivity() {
                                         onClick = {
                                             val prompt = chatInput.value.trim()
                                             if (prompt.isNotEmpty() && !isSendingChat.value) {
+                                                rememberEmotion(prompt)
                                                 chatMessages.add(AiChatMessage(role = "user", content = prompt))
                                                 chatInput.value = ""
                                                 isSendingChat.value = true
@@ -954,6 +983,7 @@ class MainActivity : ComponentActivity() {
                                     }) { Text("Urdu (Pakistan)") }
                                     Text("Installed voice: ${controller.installedVoiceSummary(languageTag.value)}")
                                     Text("Expressive speech is enabled. JARVIS gently adjusts pitch and pace for happy, excited, calm, concerned, sad, tired, and focused replies.")
+                                    Text("Short-term emotion context: ${recentEmotionLabel.value} · retained for up to four neutral turns.")
                                     Spacer(Modifier.height(12.dp))
                                     Text(status.value)
                                     if (partialTranscript.value.isNotBlank()) {
