@@ -1,5 +1,6 @@
 import os
 import sqlite3
+from collections.abc import Sequence
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -138,6 +139,24 @@ class RegistryStore:
                 connection, "updated" if exists else "created", record_id
             )
             connection.commit()
+
+    def save_many(self, records: Sequence[tuple[str, BaseModel]]) -> None:
+        """Insert a batch and its audit events atomically; duplicates roll back all rows."""
+        if not records:
+            return
+        with closing(self._connect()) as connection:
+            try:
+                connection.execute("BEGIN IMMEDIATE")
+                for record_id, record in records:
+                    connection.execute(
+                        f"INSERT INTO {self._table} (record_id, record_json) VALUES (?, ?)",
+                        (record_id, record.model_dump_json()),
+                    )
+                    self._record_event(connection, "created", record_id)
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
 
     def delete(self, record_id: str) -> bool:
         with closing(self._connect()) as connection:
