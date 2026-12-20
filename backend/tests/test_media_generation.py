@@ -2,6 +2,8 @@ import json
 
 import pytest
 
+from pydantic import ValidationError
+
 from app.core.config import Settings
 from app.core.media_generation import (
     MediaGenerationError,
@@ -55,5 +57,5 @@ def test_video_workflow_is_separate_from_image_workflow(tmp_path):
 
 
 def test_media_request_limits_prompt_length():
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         MediaGenerationRequest(media_type="image", prompt="x" * 4001)
