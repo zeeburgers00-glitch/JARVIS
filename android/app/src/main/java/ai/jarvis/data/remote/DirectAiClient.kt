@@ -27,21 +27,21 @@ object DirectAiClient {
     val presets: List<AiProviderPreset> = listOf(
         AiProviderPreset(
             "groq",
-            "Groq (free tier)",
+            "Groq Cloud",
             "https://api.groq.com/openai/v1",
             "llama-3.3-70b-versatile"
         ),
         AiProviderPreset(
             "gemini",
-            "Gemini (free tier)",
+            "Google Gemini",
             "https://generativelanguage.googleapis.com/v1beta/openai",
-            "gemini-2.5-flash"
+            "gemini-3.8-flash"
         ),
         AiProviderPreset(
             "openai",
             "OpenAI",
             "https://api.openai.com/v1",
-            "gpt-4o-mini"
+            "gpt-6-luna"
         )
     )
 
@@ -67,8 +67,15 @@ object DirectAiClient {
         val body = JSONObject()
             .put("model", preset.model)
             .put("messages", jsonMessages)
-            .put("temperature", 0.4)
-            .put("max_tokens", 700)
+            .apply {
+                if (preset.id == "openai") {
+                    put("reasoning_effort", "none")
+                    put("max_completion_tokens", 700)
+                } else {
+                    put("temperature", 0.4)
+                    put("max_tokens", 700)
+                }
+            }
             .toString()
         val request = Request.Builder()
             .url(preset.baseUrl.trimEnd('/') + "/chat/completions")
