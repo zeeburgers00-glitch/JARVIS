@@ -26,6 +26,7 @@ class VoiceController(
     private var recognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private var preferredVoiceGender = "neutral"
 
     init {
         if (SpeechRecognizer.isRecognitionAvailable(appContext)) {
@@ -35,7 +36,10 @@ class VoiceController(
         }
         textToSpeech = TextToSpeech(appContext) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) textToSpeech?.language = Locale.getDefault()
+            if (ttsReady) {
+                textToSpeech?.language = Locale.getDefault()
+                applyPreferredVoice()
+            }
         }
     }
 
@@ -62,6 +66,30 @@ class VoiceController(
 
     fun cancelListening() {
         recognizer?.cancel()
+    }
+
+    /** Select a matching installed Android TTS voice when the engine exposes gender in its voice name. */
+    fun setVoiceGender(gender: String): Boolean {
+        preferredVoiceGender = gender.lowercase(Locale.ROOT)
+        return if (ttsReady) applyPreferredVoice() else true
+    }
+
+    private fun applyPreferredVoice(): Boolean {
+        val engine = textToSpeech ?: return false
+        if (preferredVoiceGender == "neutral") {
+            engine.language = Locale.getDefault()
+            return true
+        }
+        val match = engine.voices?.firstOrNull { voice ->
+            val name = voice.name.lowercase(Locale.ROOT)
+            voice.locale.language == Locale.getDefault().language && when (preferredVoiceGender) {
+                "female" -> name.contains("female") || name.contains("fem")
+                "male" -> name.contains("male") && !name.contains("female")
+                else -> false
+            }
+        } ?: return false
+        engine.voice = match
+        return true
     }
 
     fun speak(text: String) {
