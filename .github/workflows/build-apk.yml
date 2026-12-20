@@ -49,14 +49,20 @@ jobs:
           # Keep the previous filename too, so already-installed older updaters
           # can detect this APK and offer the upgrade to the new updater.
           cp android/app/build/outputs/apk/debug/app-debug.apk release-output/JARVIS-mobile.apk
-          cat > release-output/ORION-AI-update.json <<'EOF'
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk)"
+          VERSION_NAME="$(printf '%s\n' "$BADGING" | sed -n "s/.*versionName='\\([^']*\\)'.*/\\1/p" | head -n1)"
+          VERSION_CODE="$(printf '%s\n' "$BADGING" | sed -n "s/.*versionCode='\\([^']*\\)'.*/\\1/p" | head -n1)"
+          test -n "$VERSION_NAME"
+          test -n "$VERSION_CODE"
+          cat > release-output/ORION-AI-update.json <<EOF
           {
             "package_name": "ai.jarvis",
-            "version_name": "0.4.2",
-            "version_code": 6,
+            "version_name": "$VERSION_NAME",
+            "version_code": $VERSION_CODE,
             "apk_asset": "ORION-AI.apk"
           }
           EOF
+          echo "Published ORION AI version: $VERSION_NAME ($VERSION_CODE)"
       - name: Publish rolling mobile release
         uses: softprops/action-gh-release@v2
         with:
