@@ -87,6 +87,7 @@ import ai.jarvis.data.remote.MediaGenerationRequest
 import ai.jarvis.data.remote.UpdateChecker
 import ai.jarvis.data.remote.UpdateInfo
 import ai.jarvis.device.DeviceActionController
+import ai.jarvis.device.DeviceControlActivity
 import ai.jarvis.device.AccessibilityControlBridge
 import ai.jarvis.device.DeviceCapabilitiesProvider
 import ai.jarvis.voice.VoiceController
@@ -922,6 +923,12 @@ class MainActivity : ComponentActivity() {
                                 }
                                 GlassPanel {
                                     Text("Device controls", style = MaterialTheme.typography.titleMedium)
+                                    Button(onClick = {
+                                        context.startActivity(Intent(context, DeviceControlActivity::class.java))
+                                        addLog("Device console opened")
+                                    }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("OPEN FULL DEVICE CONSOLE")
+                                    }
                                     Text(deviceStatus.value)
                                     Button(onClick = {
                                         deviceCapabilities.value = DeviceCapabilitiesProvider(context).read()
