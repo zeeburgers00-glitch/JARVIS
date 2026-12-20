@@ -3,8 +3,8 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, status
 
 from app.api.agents import router as agents_router
-from app.api.assessments import router as assessments_router
 from app.api.ai import router as ai_router
+from app.api.assessments import router as assessments_router
 from app.api.automation import router as automation_router
 from app.api.brain import router as brain_router
 from app.api.business import router as business_router
