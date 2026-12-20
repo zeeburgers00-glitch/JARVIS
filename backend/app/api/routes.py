@@ -2,8 +2,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, status
 
-from app.api.agents import router as agents_router
 from app.api.agent_runs import router as agent_runs_router
+from app.api.agents import router as agents_router
 from app.api.agent_plans import router as agent_plans_router
 from app.api.ai import router as ai_router
 from app.api.automation import router as automation_router
