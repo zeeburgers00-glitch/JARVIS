@@ -1,10 +1,45 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 
+from app.core.agent_catalog import count_agent_profiles, get_agent_profile, list_agent_profiles
 from app.core.agent_factory import agent_factory
 from app.core.agent_templates import get_agent_template, list_agent_templates
 from app.schemas.agent import AgentCreate, AgentRecord
 
 router = APIRouter(prefix="/agents", tags=["agents"])
+
+
+@router.get("/catalog")
+def get_agent_catalog(
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+) -> dict[str, object]:
+    profiles = list_agent_profiles(offset=offset, limit=limit)
+    return {
+        "items": [item.__dict__ for item in profiles],
+        "count": len(profiles),
+        "total": count_agent_profiles(),
+        "offset": offset,
+        "limit": limit,
+    }
+
+
+@router.post(
+    "/from-catalog/{profile_id}",
+    response_model=AgentRecord,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_agent_from_catalog(profile_id: str) -> AgentRecord:
+    profile = get_agent_profile(profile_id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Agent profile not found.")
+    return agent_factory.create(
+        AgentCreate(
+            name=profile.name,
+            description=profile.description,
+            task_type=profile.task_type,
+            system_prompt=profile.system_prompt,
+        )
+    )
 
 
 @router.get("/templates")
