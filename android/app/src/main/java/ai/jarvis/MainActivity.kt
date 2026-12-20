@@ -201,10 +201,19 @@ class MainActivity : ComponentActivity() {
                 // API mode), otherwise the configured backend server.
                 suspend fun fetchReply(history: List<AiChatMessage>): String {
                     val key = aiKeyStore.readKey()
-                    if (!key.isNullOrBlank() && allowCloudForRequest.value) {
+                    if (shouldUseDirectProvider(!key.isNullOrBlank(), allowCloudForRequest.value)) {
+                        val providerKey = key ?: throw IllegalStateException("No provider API key is saved")
                         val preset = DirectAiClient.presetById(aiKeyStore.readProvider())
                         val messages = listOf(AiChatMessage("system", JARVIS_SYSTEM_PROMPT)) + history.takeLast(16)
-                        return withContext(Dispatchers.IO) { DirectAiClient.chat(key, preset, messages) }
+                        return withContext(Dispatchers.IO) { DirectAiClient.chat(providerKey, preset, messages) }
+                    }
+                    if (!isConfiguredBackendUrl(apiBaseUrl.value)) {
+                        val setupHint = if (!key.isNullOrBlank()) {
+                            "Your provider API key is saved. Turn on 'Use provider API for voice and chat' on the home screen."
+                        } else {
+                            "No AI connection is configured. Open Settings, choose Groq Cloud, save your provider API key, then enable 'Use provider API for voice and chat'. You can also configure a reachable backend URL."
+                        }
+                        throw IllegalStateException(setupHint)
                     }
                     val privacyMode = if (allowCloudForRequest.value) "allow_cloud" else "local_only"
                     val messages = listOf(AiChatMessage("system", JARVIS_SYSTEM_PROMPT)) + history.takeLast(19)
@@ -510,14 +519,41 @@ class MainActivity : ComponentActivity() {
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    if (hasSavedAiKey.value) {
-                                        "Provider API key saved (${DirectAiClient.presetById(selectedProviderId.value).displayName}) · test it in Settings"
-                                    } else {
-                                        "No direct API key saved. Responses use the configured backend."
+                                    when {
+                                        hasSavedAiKey.value && allowCloudForRequest.value ->
+                                            "Provider API active · ${DirectAiClient.presetById(selectedProviderId.value).displayName}"
+                                        hasSavedAiKey.value ->
+                                            "API key saved. Enable provider API below to use it for voice replies."
+                                        !isConfiguredBackendUrl(apiBaseUrl.value) ->
+                                            "No live backend URL or provider API key is configured yet."
+                                        else -> "Voice replies use your configured backend."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Use provider API for voice and chat")
+                                        Text(
+                                            "Only sends requests to the selected provider while enabled.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = allowCloudForRequest.value,
+                                        onCheckedChange = { allowCloudForRequest.value = it }
+                                    )
+                                }
+                                if (!hasSavedAiKey.value && !isConfiguredBackendUrl(apiBaseUrl.value)) {
+                                    TextButton(onClick = { screen.value = Screen.More }) {
+                                        Text("Set up AI API connection")
+                                    }
+                                }
                                 if (error.value.isNotBlank()) {
                                     Spacer(Modifier.height(6.dp))
                                     Text(error.value, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -743,10 +779,20 @@ class MainActivity : ComponentActivity() {
                                 GlassPanel {
                                     Text("AI Provider API", style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        "Add a provider API key to let ORION AI contact the provider directly. The key is stored encrypted on this device and is never committed to the repository.",
+                                        "Quick setup: choose Groq Cloud, add your own provider API key, save it, then use the home-screen switch to enable API replies. The key is encrypted on this phone and is never committed to the repository.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    Button(
+                                        onClick = {
+                                            context.startActivity(
+                                                Intent(
+                                                    Intent.ACTION_VIEW,
+                                                    Uri.parse("https://console.groq.com/keys")
+                                                )
+                                            )
+                                        }
+                                    ) { Text("Get a Groq API key") }
                                     DirectAiClient.presets.forEach { preset ->
                                         val selected = selectedProviderId.value == preset.id
                                         Button(
@@ -827,7 +873,13 @@ class MainActivity : ComponentActivity() {
                                 }
                                 GlassPanel {
                                     Text("Backend connection", style = MaterialTheme.typography.titleMedium)
-                                    Text("Configure an HTTPS backend. HTTP is allowed only for localhost or 127.0.0.1; use HTTPS for a backend running on another device or computer.")
+                                    Text(
+                                        if (!isConfiguredBackendUrl(apiBaseUrl.value)) {
+                                            "Not configured: this APK contains a placeholder URL (localhost.invalid), not a live API server. Use the provider API above or enter your real HTTPS backend URL."
+                                        } else {
+                                            "Configure an HTTPS backend. HTTP is allowed only for localhost or 127.0.0.1; use HTTPS for a backend running on another device or computer."
+                                        }
+                                    )
                                     OutlinedTextField(
                                         value = apiEndpointInput.value,
                                         onValueChange = { apiEndpointInput.value = it },

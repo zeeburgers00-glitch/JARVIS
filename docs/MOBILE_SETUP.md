@@ -56,8 +56,17 @@ JARVIS_ALLOW_INSECURE_LAN=true
 
 ### Step D — AI chat ke liye model (aik dafa)
 
-Chat ke liye backend ke paas koi model hona chahiye, warna app saaf error
-degah "All eligible model providers failed" — ye bug nahi, configuration hai.
+Important: agar Backend URL `https://localhost.invalid/api/v1/` dikh raha hai,
+to ye sirf placeholder hai—koi live API server nahi. Backend use karne ke liye
+apna real reachable HTTPS URL save karo.
+
+Asaan raasta: PC backend ke baghair direct provider API key use karo. Settings
+mein provider key save karne ke baad Home screen par **Use provider API for
+voice and chat** switch ON karo. Ye switch OFF ho to voice/chat backend ko
+call kareinge, direct provider ko nahi.
+
+Backend ke liye model configured na ho to app "All eligible model providers
+failed" dikhayegi—ye model/server configuration ka issue hai.
 
 - **Cloud (asaan):** `.env` mein `JARVIS_GROQ_ENABLED=true` aur
   `JARVIS_GROQ_API_KEY=apni-key`, phir backend restart karo. App mein chat
@@ -109,7 +118,13 @@ bina PC ke chalenge:
 3. "Provider API key" mein key paste karke **Save API key** dabao.
    Key sirf is phone mein Android Keystore se encrypted save hoti hai —
    APK ya GitHub mein kabhi nahi jati.
-4. Home par wapas jaao, **ON** dabao aur bolo, maslan: *"Assalamualaikum, tum kaun ho?"*
+4. Home par wapas jaao → **Use provider API for voice and chat** switch ON
+   karo → **ON** dabao aur bolo, maslan: *"Hello, who are you?"*
+5. Chat screen par bhi **Allow cloud for this request** switch ON karo,
+   warna Chat backend/local-only route use karega.
+
+Settings mein **Test provider connection** dabao. "Connected" aane se pehle
+voice/chat ko provider response nahi milega.
 
 Gemini (free tier) aur OpenAI (paid) bhi wahin se select ho sakte hain.
 Agar koi key na lagao to app pehle wale backend-server tareeqe par chalti hai
