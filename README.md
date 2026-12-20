@@ -5,7 +5,7 @@
 **ORION AI** is the Android app identity; ORION means **Operational Reasoning & Intelligent Orchestration Network**. The backend repository and API internals remain named JARVIS for compatibility.
 
 
-Private-first, hybrid AI assistant for Android with a modular multi-agent backend.
+Private-first, hybrid AI assistant with a modular multi-agent backend, an ORION PC command center, and the existing Android companion.
 
 ## Learning Lab and online business ecosystem
 
@@ -40,14 +40,14 @@ Phases 1–7 — implementation and CI milestones complete (physical-device acce
 
 ## Repository layout
 - `backend/` — FastAPI service, configuration, schemas, API routes, and tests.
-- `android/` — Android application, Room storage, API client, and device capability detection.
+- `android/` — existing Android application, Room storage, API client, and device capability detection.\n- `desktop/` — PC-first ORION Liquid Glass command center (React + Vite), connected to the same backend APIs.
 - `docs/` — architecture, setup, security, learning resources, and phase tracking.
 - `.github/workflows/ci.yml` — backend test/lint, Android debug/release APK builds, and downloadable APK artifacts.
 
 ## Mobile APK (just install it)
 A ready-to-install APK is published on every build to the rolling **mobile** release: https://github.com/zeeburgers00-glitch/JARVIS/releases/tag/mobile — download `ORION-AI.apk` on your phone (Android 8+) and install it. On-device features (voice, OCR, device info) work immediately; for AI chat run the backend on a PC on the same Wi-Fi. Step-by-step setup (Roman Urdu + English): [docs/MOBILE_SETUP.md](docs/MOBILE_SETUP.md).
 
-## Backend quick start
+## ORION PC quick start\n\nThe PC command center is in `desktop/`. It uses the same backend, agent registry, skill registry, task runtime, and model router as the Android app. Start the backend as described below, then in a second terminal run:\n\n\`\`\`powershell\ncd desktop\nnpm install\nnpm run dev\n\`\`\`\n\nOpen `http://127.0.0.1:5173`. If browser CORS blocks requests, set `JARVIS_CORS_ORIGINS=[\"http://127.0.0.1:5173\",\"http://localhost:5173\"]` in `backend/.env` and restart the backend. See [desktop setup](desktop/README.md) for details. The desktop UI is currently a local browser-based PC interface, not yet a packaged Windows installer.\n\n## Backend quick start
 Use Python 3.11+. On Windows you can double-click `backend\\start.bat`; on Linux/macOS run `backend/start.sh` — both create the venv, install the backend, create `.env` from the example on first run, and serve on `0.0.0.0:8000` so a phone on the same Wi-Fi can reach it. Or manually:
 
 ```bash
