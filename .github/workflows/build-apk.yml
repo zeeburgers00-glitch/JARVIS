@@ -46,6 +46,9 @@ jobs:
           echo "ORION AI APK size: $APK_BYTES bytes (budget: $MAX_APK_BYTES)"
           test "$APK_BYTES" -le "$MAX_APK_BYTES"
           cp android/app/build/outputs/apk/debug/app-debug.apk release-output/ORION-AI.apk
+          # Keep the previous filename too, so already-installed older updaters
+          # can detect this APK and offer the upgrade to the new updater.
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-output/JARVIS-mobile.apk
       - name: Publish rolling mobile release
         uses: softprops/action-gh-release@v2
         with:
@@ -60,5 +63,5 @@ jobs:
             provider API credentials separately using docs/MOBILE_SETUP.md.
           prerelease: true
           make_latest: false
-          files: release-output/ORION-AI.apk
+          files: release-output/ORION-AI.apk\n            release-output/JARVIS-mobile.apk
           fail_on_unmatched_files: true
