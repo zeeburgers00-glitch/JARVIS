@@ -43,7 +43,8 @@ object VoiceCommandParser {
     )
 
     fun parse(raw: String): VoiceCommand {
-        val text = raw.trim().lowercase().replace(", ", " ").replace(",", " ").trim().trimEnd('.', '!', '?')
+        val originalText = raw.trim().replace(", ", " ").replace(",", " ").trim().trimEnd('.', '!', '?')
+        val text = originalText.lowercase()
         if (text.isBlank()) return VoiceCommand.None
 
         // 1) Explicit stop phrase wins over everything.
@@ -84,8 +85,8 @@ object VoiceCommandParser {
         extractCallName(text)?.let { return VoiceCommand.CallContact(it) }
 
         // 6) Web search and navigation are explicit hand-offs to the user's browser/maps app.
-        extractSearchQuery(text)?.let { return VoiceCommand.SearchWeb(it) }
-        extractNavigationDestination(text)?.let { return VoiceCommand.NavigateTo(it) }
+        extractSearchQuery(originalText)?.let { return VoiceCommand.SearchWeb(it) }
+        extractNavigationDestination(originalText)?.let { return VoiceCommand.NavigateTo(it) }
 
         // 7) Open app / settings screens.
         if (text.contains("wifi") || text.contains("wi-fi")) {
@@ -173,8 +174,8 @@ object VoiceCommandParser {
 
     private fun extractSearchQuery(text: String): String? {
         val prefixes = listOf("search the web for ", "search web for ", "search for ", "google ")
-        val prefix = prefixes.firstOrNull { text.startsWith(it) } ?: return null
-        return text.removePrefix(prefix).trim().ifBlank { null }
+        val prefix = prefixes.firstOrNull { text.startsWith(it, ignoreCase = true) } ?: return null
+        return text.substring(prefix.length).trim().ifBlank { null }
     }
 
     private fun extractNavigationDestination(text: String): String? {
