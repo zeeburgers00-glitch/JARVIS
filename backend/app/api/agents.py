@@ -1,5 +1,6 @@
-import httpx
 import json
+
+import httpx
 from fastapi import APIRouter, HTTPException, Query, status
 
 from app.core.agent_catalog import count_agent_profiles, get_agent_profile, list_agent_profiles
@@ -18,6 +19,7 @@ from app.schemas.agent import (
     AgentInferenceResponse,
     AgentRecord,
 )
+from app.schemas.task import TaskCreate
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
