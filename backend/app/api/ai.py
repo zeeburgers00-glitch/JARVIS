@@ -4,7 +4,6 @@ from fastapi import APIRouter, HTTPException
 from app.core.config import get_settings
 from app.core.model_router import ModelChoice, ModelRouter
 from app.schemas.ai import (
-    ChatMessage,
     ChatRequest,
     ChatResponse,
     ModelDescriptor,
@@ -23,7 +22,7 @@ def _provider_messages(choice: ModelChoice, payload: ChatRequest) -> list[dict[s
 
     # Groq recommends placing GPT-OSS instructions in the user message rather
     # than using a system role for these reasoning models.
-    instructions = "\\n\\n".join(
+    instructions = "\n\n".join(
         message["content"].strip()
         for message in messages
         if message["role"] == "system" and message["content"].strip()
@@ -41,9 +40,9 @@ def _provider_messages(choice: ModelChoice, payload: ChatRequest) -> list[dict[s
     else:
         original_content = conversation[first_user_index]["content"]
         conversation[first_user_index]["content"] = (
-            "Instructions for this conversation:\\n"
-            f"{instructions}\\n\\n"
-            "User request:\\n"
+            "Instructions for this conversation:\n"
+            f"{instructions}\n\n"
+            "User request:\n"
             f"{original_content}"
         )
     return conversation
@@ -142,7 +141,7 @@ async def chat(payload: ChatRequest) -> ChatResponse:
                 except httpx.HTTPStatusError as exc:
                     # Include a bounded, provider-supplied reason so the Android
                     # client can show actionable 401/403/404/429 diagnostics.
-                    response_text = exc.response.text.strip().replace("\\n", " ")[:160]
+                    response_text = exc.response.text.strip().replace("\n", " ")[:160]
                     failures.append(
                         f"{choice.provider} HTTP {exc.response.status_code}"
                         + (f": {response_text}" if response_text else "")
