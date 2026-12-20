@@ -49,6 +49,14 @@ jobs:
           # Keep the previous filename too, so already-installed older updaters
           # can detect this APK and offer the upgrade to the new updater.
           cp android/app/build/outputs/apk/debug/app-debug.apk release-output/JARVIS-mobile.apk
+          cat > release-output/ORION-AI-update.json <<'EOF'
+          {
+            "package_name": "ai.jarvis",
+            "version_name": "0.4.2",
+            "version_code": 6,
+            "apk_asset": "ORION-AI.apk"
+          }
+          EOF
       - name: Publish rolling mobile release
         uses: softprops/action-gh-release@v2
         with:
@@ -66,4 +74,5 @@ jobs:
           files: |
             release-output/ORION-AI.apk
             release-output/JARVIS-mobile.apk
+            release-output/ORION-AI-update.json
           fail_on_unmatched_files: true
