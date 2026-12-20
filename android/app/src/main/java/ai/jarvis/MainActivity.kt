@@ -178,7 +178,6 @@ class MainActivity : ComponentActivity() {
                 val error = remember { mutableStateOf("") }
                 val showMicrophoneRationale = remember { mutableStateOf(false) }
                 val languageTag = remember(context) { mutableStateOf(context.getSharedPreferences("jarvis_voice", 0).getString("language_tag", "en-US") ?: "en-US") }
-                val languageName = remember { mutableStateOf("English (US)") }
                 val deviceStatus = remember { mutableStateOf("Device controls are ready") }
                 val selectedImageUri = remember { mutableStateOf<Uri?>(null) }
                 val visionText = remember { mutableStateOf("") }
