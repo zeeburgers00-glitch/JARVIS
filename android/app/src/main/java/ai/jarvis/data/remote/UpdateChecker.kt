@@ -34,10 +34,10 @@ data class UpdateInfo(
 
 /**
  * Checks the rolling "mobile" GitHub Release for a newer APK asset.
- * The first check only records the current asset id (baseline); a later
- * check that finds a different asset id means a new APK was published.
- * Call [check] from Dispatchers.IO; call [markSeen] when the user opens
- * the download link.
+ * Current releases include a version manifest; the installed Android
+ * versionCode is compared with its versionCode so first-run checks work.
+ * Older releases without a manifest use the saved asset-ID compatibility path.
+ * Call [check] from Dispatchers.IO.
  */
 class UpdateChecker(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences(
