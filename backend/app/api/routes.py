@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, status
 
+from app.api.agent_runs import router as agent_runs_router
 from app.api.agents import router as agents_router
 from app.api.ai import router as ai_router
 from app.api.assessments import router as assessments_router
@@ -32,6 +33,7 @@ router.include_router(automation_router)
 router.include_router(business_router)
 router.include_router(brain_router)
 router.include_router(agents_router)
+router.include_router(agent_runs_router)
 router.include_router(skills_router)
 router.include_router(workflows_router)
 router.include_router(tasks_router)
