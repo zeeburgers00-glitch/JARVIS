@@ -168,7 +168,7 @@ class HolographicCoreView(context: Context) : GLSurfaceView(context) {
         }
 
         private fun addVertex(target: MutableList<Float>, point: FloatArray) {
-            point.forEach(target::add)
+            point.forEach { target.add(it) }
         }
 
         private fun createRing(): FloatBuffer {
@@ -185,7 +185,7 @@ class HolographicCoreView(context: Context) : GLSurfaceView(context) {
 
         private fun floatBuffer(values: List<Float>): FloatBuffer {
             val buffer = ByteBuffer.allocateDirect(values.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-            values.forEach(buffer::put)
+            values.forEach { buffer.put(it) }
             buffer.position(0)
             return buffer
         }
