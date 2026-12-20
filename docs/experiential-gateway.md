@@ -28,8 +28,9 @@ local model remains first and the gateway is a fallback.
 
 The adapter uses the OpenAI-compatible `/chat/completions` endpoint. It does not add
 Experiential's Python package or native gateway dependencies to the JARVIS backend, and it
-does not enable telemetry, create provider credentials, start services, or incur provider
-spend. Configure and review those separately before enabling the gateway.
+does not configure upstream telemetry, create provider credentials, start services, or incur
+provider spend. Experiential documents anonymous aggregate product telemetry as enabled by
+default; review its upstream telemetry settings separately before enabling the gateway.
 
 ## Scope
 
