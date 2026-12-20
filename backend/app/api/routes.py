@@ -11,8 +11,8 @@ from app.api.knowledge import router as knowledge_router
 from app.api.learning import router as learning_router
 from app.api.memory import router as memory_router
 from app.api.skills import router as skills_router
-from app.api.tasks import router as tasks_router
 from app.api.task_chains import router as task_chains_router
+from app.api.tasks import router as tasks_router
 from app.api.whatsapp import router as whatsapp_router
 from app.api.workflows import router as workflows_router
 from app.core.config import get_settings
