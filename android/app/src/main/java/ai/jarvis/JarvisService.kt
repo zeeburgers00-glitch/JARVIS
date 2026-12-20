@@ -13,8 +13,8 @@ import android.os.IBinder
 import androidx.core.content.ContextCompat
 
 /**
- * Phase 2 foreground service: keeps a visible "JARVIS active" notification
- * with a big STOP action while the user is talking to JARVIS, so the mic
+ * Phase 2 foreground service: keeps a visible "ORION AI active" notification
+ * with a big STOP action while the user is talking to ORION AI, so the mic
  * session is never hidden. (Always-on wake-word listening inside this
  * service arrives in Phase 6; in Phase 2 the mic itself is still owned by
  * the Activity's VoiceController, started by the user's ON tap.)
@@ -50,7 +50,7 @@ class JarvisService : Service() {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "JARVIS active",
+                "ORION AI active",
                 NotificationManager.IMPORTANCE_LOW
             )
         )
@@ -71,14 +71,14 @@ class JarvisService : Service() {
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("JARVIS active hai")
-            .setContentText("Baat karne ke liye app kholo — band karne ke liye STOP dabao")
+            .setContentTitle("ORION AI is active")
+            .setContentText("Open the app to talk. Tap STOP to end the active session.")
             .setContentIntent(openIntent)
             .setOngoing(true)
             .addAction(
                 Notification.Action.Builder(
                     android.R.drawable.ic_menu_close_clear_cancel,
-                    "STOP — band karo",
+                    "STOP",
                     stopIntent
                 ).build()
             )
@@ -87,7 +87,7 @@ class JarvisService : Service() {
 
     companion object {
         const val ACTION_STOP = "ai.jarvis.STOP"
-        private const val CHANNEL_ID = "jarvis_active_v1"
+        private const val CHANNEL_ID = "orion_ai_active_v1"
         private const val NOTIFICATION_ID = 41
 
         fun start(context: Context) {
