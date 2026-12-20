@@ -16,6 +16,8 @@ sealed interface VoiceCommand {
     data object TellTime : VoiceCommand
     data object TellDate : VoiceCommand
     data object TellBattery : VoiceCommand
+    data class SearchWeb(val query: String) : VoiceCommand
+    data class NavigateTo(val destination: String) : VoiceCommand
     data object StopAll : VoiceCommand
     data object None : VoiceCommand
 }
@@ -81,7 +83,11 @@ object VoiceCommandParser {
         // 5) Call a contact: "call Ahmed", "Ahmed ko call karo", "phone lagao Ahmed"...
         extractCallName(text)?.let { return VoiceCommand.CallContact(it) }
 
-        // 6) Open app / settings screens.
+        // 6) Web search and navigation are explicit hand-offs to the user's browser/maps app.
+        extractSearchQuery(text)?.let { return VoiceCommand.SearchWeb(it) }
+        extractNavigationDestination(text)?.let { return VoiceCommand.NavigateTo(it) }
+
+        // 7) Open app / settings screens.
         if (text.contains("wifi") || text.contains("wi-fi")) {
             return VoiceCommand.OpenApp("wifi settings")
         }
@@ -91,7 +97,7 @@ object VoiceCommandParser {
         val openQuery = extractOpenQuery(text)
         if (openQuery != null) return VoiceCommand.OpenApp(openQuery)
 
-        // 7) Time / date / battery questions (answered locally, no AI cost).
+        // 8) Time / date / battery questions (answered locally, no AI cost).
         if (text.contains("battery") || text.contains("charge kitna")) {
             return VoiceCommand.TellBattery
         }
@@ -113,7 +119,7 @@ object VoiceCommandParser {
             return VoiceCommand.TellDate
         }
 
-        // 8) Generic stop words.
+        // 9) Generic stop words.
         if (text == "band karo" || text == "band kar do" || text == "ruk jao" || text == "stop karo") {
             return VoiceCommand.StopAll
         }
@@ -163,6 +169,18 @@ object VoiceCommandParser {
             }
         }
         return null
+    }
+
+    private fun extractSearchQuery(text: String): String? {
+        val prefixes = listOf("search the web for ", "search web for ", "search for ", "google ")
+        val prefix = prefixes.firstOrNull { text.startsWith(it) } ?: return null
+        return text.removePrefix(prefix).trim().ifBlank { null }
+    }
+
+    private fun extractNavigationDestination(text: String): String? {
+        val prefixes = listOf("navigate to ", "directions to ", "take me to ", "map to ")
+        val prefix = prefixes.firstOrNull { text.startsWith(it) } ?: return null
+        return text.removePrefix(prefix).trim().ifBlank { null }
     }
 
     private fun extractOpenQuery(text: String): String? {
