@@ -1,11 +1,11 @@
-# ruff: noqa: I001
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
-
 AgentTask = Literal["chat", "reasoning", "coding", "summarization", "translation"]
 AgentStatus = Literal["draft", "active", "paused"]
+AgentPrivacyMode = Literal["local_only", "allow_cloud"]
+AgentDeviceTier = Literal["lite", "standard", "advanced"]
 
 
 class AgentCreate(BaseModel):
@@ -20,3 +20,18 @@ class AgentRecord(AgentCreate):
     id: str
     status: AgentStatus
     created_at: str
+
+
+class AgentInferenceRequest(BaseModel):
+    input_text: str = Field(min_length=1, max_length=12000)
+    privacy_mode: AgentPrivacyMode = "local_only"
+    device_tier: AgentDeviceTier = "standard"
+    max_tokens: int = Field(default=512, ge=1, le=4096)
+    temperature: float = Field(default=0.4, ge=0, le=2)
+
+
+class AgentInferenceResponse(BaseModel):
+    agent_id: str
+    provider: str
+    model_id: str
+    content: str
