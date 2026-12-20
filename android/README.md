@@ -13,7 +13,7 @@ The Android client is a Kotlin + Jetpack Compose application targeting Android S
 
 ## ORION AI branding and crimson energy orb
 
-The installed app display name is **ORION AI**. Its original launcher mark and vector brand lockup use a crimson energy sphere with orbit trails and sparks. The home-screen assistant orb is a native Jetpack Compose Canvas animation: the rings counter-rotate, energy particles orbit, and the sphere pulses faster while listening or thinking. This is an original visual treatment inspired by the red energy mood of Free Fire Orion's Crimson Crush; it does not include Free Fire character artwork, game assets, or game code.
+The installed app display name is **ORION AI**. ORION is expanded in this project as **Operational Reasoning & Intelligent Orchestration Network**. Its original launcher mark and vector brand lockup use a crimson energy sphere with orbit trails and sparks. The home-screen assistant orb is a native Jetpack Compose Canvas animation: the rings counter-rotate, energy particles orbit, and the sphere pulses faster while listening or thinking. This is an original visual treatment inspired by the red energy mood of Free Fire Orion's Crimson Crush; it does not include Free Fire character artwork, game assets, or game code.
 
 - Brand logo: `../docs/assets/orion-ai-logo.svg`
 - Branded CI APK artifacts: `ORION-AI-debug.apk` and `ORION-AI-release.apk`
