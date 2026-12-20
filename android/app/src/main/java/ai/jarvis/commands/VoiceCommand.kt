@@ -41,7 +41,7 @@ object VoiceCommandParser {
     )
 
     fun parse(raw: String): VoiceCommand {
-        val text = raw.trim().lowercase().replace(',', ' ').replace(Regex("\\\\s+"), " ").trim().trimEnd('.', '!', '?')
+        val text = raw.trim().lowercase().replace(", ", " ").replace(",", " ").trim().trimEnd('.', '!', '?')
         if (text.isBlank()) return VoiceCommand.None
 
         // 1) Explicit stop phrase wins over everything.
