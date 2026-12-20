@@ -109,10 +109,12 @@ import kotlin.math.sin
 import java.util.Locale
 
 private const val JARVIS_SYSTEM_PROMPT =
-    "You are ORION AI, the personal AI assistant powered by the JARVIS engine, living on the user's own Android phone. " +
-        "Reply in clear English by default. If the user explicitly speaks another language, respond in that language. " +
-        "Keep replies short, warm and easy to speak aloud: one to three sentences. " +
-        "If the user asks you to control the phone, tell them simply what you understood."
+    "You are ORION AI, a precise, confident personal assistant powered by the JARVIS engine. " +
+        "Understand English, Urdu, and Roman Urdu input, but ALWAYS reply in natural English only. " +
+        "Use a calm, deep-voiced commander persona: confident, composed, respectful, and concise. " +
+        "Keep spoken replies to one or two short sentences. Never ramble, invent facts, or claim an action succeeded unless it really did. " +
+        "When a request is unclear, ask one direct question in English. " +
+        "For phone-control requests, explain the real action or permission needed without pretending."
 
 private enum class Screen { Home, Chat, More, Log, Learning, Memory, Editor, Agents }
 
@@ -205,7 +207,8 @@ class MainActivity : ComponentActivity() {
                         return withContext(Dispatchers.IO) { DirectAiClient.chat(key, preset, messages) }
                     }
                     val privacyMode = if (allowCloudForRequest.value) "allow_cloud" else "local_only"
-                    val request = AiChatRequest(privacy_mode = privacyMode, messages = history.takeLast(20))
+                    val messages = listOf(AiChatMessage("system", JARVIS_SYSTEM_PROMPT)) + history.takeLast(19)
+                    val request = AiChatRequest(privacy_mode = privacyMode, messages = messages)
                     val response = withContext(Dispatchers.IO) { apiClient.aiChat(request) }
                     return response.content
                 }
@@ -359,7 +362,8 @@ class MainActivity : ComponentActivity() {
                         onReady = { listening ->
                             isListeningUi.value = listening
                             status.value = if (listening) "Listening…" else "Not listening"
-                        }
+                        },
+                        initialLanguageTag = "en-US"
                     ).also { controllerHolder[0] = it }
                 }
                 fun startVoice() {
@@ -1017,20 +1021,15 @@ class MainActivity : ComponentActivity() {
                                     }, enabled = deviceController.canOpenNotificationSettings()) { Text("Open notification settings") }
                                 }
                                 GlassPanel {
-                                    Text("Recognition language: ${languageName.value}")
+                                    Text("Speech language: English (US)")
+                                    Text("Voice profile: ORION Commander · Deep, clear and measured")
                                     Button(onClick = {
                                         languageTag.value = "en-US"
                                         languageName.value = "English (US)"
-                                        status.value = "Language set to English (US)"
+                                        controller.setLanguage("en-US")
+                                        status.value = "English commander voice enabled"
                                     }) {
-                                        Text("English (US)")
-                                    }
-                                    Button(onClick = {
-                                        languageTag.value = "ur-PK"
-                                        languageName.value = "Urdu (Pakistan)"
-                                        status.value = "Language set to Urdu (Pakistan)"
-                                    }) {
-                                        Text("Urdu (Pakistan)")
+                                        Text("Enable English commander voice")
                                     }
                                     Spacer(Modifier.height(12.dp))
                                     Text(status.value)
@@ -1064,8 +1063,8 @@ class MainActivity : ComponentActivity() {
                                         Text("Cancel")
                                     }
                                     Spacer(Modifier.height(8.dp))
-                                    Button(onClick = { controller.speak("Hello. I am ORION AI.") }) {
-                                        Text("Test voice response")
+                                    Button(onClick = { controller.speak("ORION online. I am ready. State your command.") }) {
+                                        Text("Test ORION commander voice")
                                     }
                                     if (!controller.isRecognitionAvailable) {
                                         Spacer(Modifier.height(12.dp))

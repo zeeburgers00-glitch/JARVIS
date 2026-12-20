@@ -10,6 +10,10 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
+private const val ORION_DEFAULT_LANGUAGE = "en-US"
+private const val ORION_COMMANDER_PITCH = 0.82f
+private const val ORION_COMMANDER_RATE = 0.94f
+
 /**
  * Android speech adapter. The caller must obtain RECORD_AUDIO at runtime.
  * Audio is handled by Android's selected recognition service.
@@ -21,6 +25,7 @@ class VoiceController(
     private val onError: (Int) -> Unit,
     private val onReady: (Boolean) -> Unit = {},
     private val onSpeechReady: (Boolean) -> Unit = {},
+    initialLanguageTag: String = ORION_DEFAULT_LANGUAGE,
 ) : RecognitionListener {
 
     private val appContext = context.applicationContext
@@ -28,7 +33,7 @@ class VoiceController(
     private var textToSpeech: TextToSpeech? = null
     @Volatile private var ttsReady = false
     @Volatile private var pendingSpeech: String? = null
-    private var speechLanguageTag: String = Locale.getDefault().toLanguageTag()
+    private var speechLanguageTag: String = initialLanguageTag
 
     init {
         if (SpeechRecognizer.isRecognitionAvailable(appContext)) {
@@ -68,16 +73,21 @@ class VoiceController(
     }
 
     private fun applySpeechLanguage(languageTag: String) {
+        val engine = textToSpeech ?: return
         val locale = Locale.forLanguageTag(languageTag)
-        val result = textToSpeech?.setLanguage(locale)
+        val result = engine.setLanguage(locale)
         if (result == TextToSpeech.LANG_MISSING_DATA ||
             result == TextToSpeech.LANG_NOT_SUPPORTED
         ) {
-            textToSpeech?.language = Locale.US
+            engine.language = Locale.US
         }
+        // A lower pitch and slightly measured pace create ORION's confident,
+        // cinematic commander delivery using the phone's installed English TTS.
+        engine.setPitch(ORION_COMMANDER_PITCH)
+        engine.setSpeechRate(ORION_COMMANDER_RATE)
     }
 
-    fun startListening(languageTag: String = Locale.getDefault().toLanguageTag()) {
+    fun startListening(languageTag: String = ORION_DEFAULT_LANGUAGE) {
         val speechRecognizer = recognizer ?: run {
             onError(SpeechRecognizer.ERROR_CLIENT)
             return

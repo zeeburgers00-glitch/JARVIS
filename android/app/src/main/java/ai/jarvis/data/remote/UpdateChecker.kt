@@ -1,5 +1,7 @@
 package ai.jarvis.data.remote
 
+import ai.jarvis.BuildConfig
+
 import android.content.Context
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -13,6 +15,15 @@ internal fun preferredMobileApkAssetName(availableNames: List<String>): String? 
     else -> null
 }
 
+internal fun isNewerMobileVersion(installedVersionCode: Int, latestVersionCode: Int): Boolean =
+    latestVersionCode > installedVersionCode
+
+private data class MobileUpdateMetadata(
+    val versionName: String,
+    val versionCode: Int,
+    val apkAssetName: String
+)
+
 data class UpdateInfo(
     val updateAvailable: Boolean,
     val assetId: Long,
@@ -23,10 +34,10 @@ data class UpdateInfo(
 
 /**
  * Checks the rolling "mobile" GitHub Release for a newer APK asset.
- * The first check only records the current asset id (baseline); a later
- * check that finds a different asset id means a new APK was published.
- * Call [check] from Dispatchers.IO; call [markSeen] when the user opens
- * the download link.
+ * Current releases include a version manifest; the installed Android
+ * versionCode is compared with its versionCode so first-run checks work.
+ * Older releases without a manifest use the saved asset-ID compatibility path.
+ * Call [check] from Dispatchers.IO.
  */
 class UpdateChecker(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences(
@@ -51,7 +62,38 @@ class UpdateChecker(context: Context) {
             val availableNames = (0 until assets.length()).map { index ->
                 assets.getJSONObject(index).optString("name")
             }
-            val preferredAssetName = preferredMobileApkAssetName(availableNames)
+            val metadataAsset = (0 until assets.length())
+                .map { assets.getJSONObject(it) }
+                .firstOrNull { it.optString("name") == "ORION-AI-update.json" }
+            val metadata = metadataAsset?.optString("browser_download_url")
+                ?.takeIf { it.startsWith("https://") }
+                ?.let { metadataUrl ->
+                    runCatching {
+                        val metadataRequest = Request.Builder()
+                            .url(metadataUrl)
+                            .header("User-Agent", "ORION-AI-Android")
+                            .get()
+                            .build()
+                        client.newCall(metadataRequest).execute().use { metadataResponse ->
+                            if (!metadataResponse.isSuccessful) {
+                                throw IOException("Update metadata returned HTTP ${metadataResponse.code}")
+                            }
+                            val body = metadataResponse.body?.string().orEmpty()
+                            val json = JSONObject(body)
+                            val versionName = json.optString("version_name").trim()
+                            val versionCode = json.optInt("version_code", 0)
+                            val apkAssetName = json.optString("apk_asset", "ORION-AI.apk")
+                            if (versionName.isBlank() || versionCode <= 0 ||
+                                apkAssetName !in setOf("ORION-AI.apk", "JARVIS-mobile.apk")
+                            ) {
+                                throw IOException("Update metadata is invalid")
+                            }
+                            MobileUpdateMetadata(versionName, versionCode, apkAssetName)
+                        }
+                    }.getOrNull()
+                }
+            val preferredAssetName = metadata?.apkAssetName
+                ?: preferredMobileApkAssetName(availableNames)
             var assetId = 0L
             var assetName = ""
             var assetUpdatedAt = ""
@@ -79,34 +121,32 @@ class UpdateChecker(context: Context) {
             }
             val publishedAt = release.optString("published_at").take(10)
             val assetDate = assetUpdatedAt.take(10).ifBlank { publishedAt }
-            val versionLabel = extractVersion(assetName) ?: "mobile build ($assetDate)"
+            val versionLabel = metadata?.versionName
+                ?: extractVersion(assetName)
+                ?: "mobile build ($assetDate)"
             val seenId = preferences.getLong(KEY_LAST_ASSET_ID, 0L)
-            return when {
-                seenId == 0L -> {
-                    preferences.edit().putLong(KEY_LAST_ASSET_ID, assetId).apply()
-                    UpdateInfo(
-                        updateAvailable = false,
-                        assetId = assetId,
-                        versionLabel = versionLabel,
-                        downloadUrl = downloadUrl,
-                        message = "ORION AI is up to date ($versionLabel). New APK releases will appear here."
-                    )
-                }
-                seenId == assetId -> UpdateInfo(
-                    updateAvailable = false,
-                    assetId = assetId,
-                    versionLabel = versionLabel,
-                    downloadUrl = downloadUrl,
-                    message = "ORION AI is up to date ($versionLabel)"
-                )
-                else -> UpdateInfo(
-                    updateAvailable = true,
-                    assetId = assetId,
-                    versionLabel = versionLabel,
-                    downloadUrl = downloadUrl,
-                    message = "A new ORION AI APK is ready: $versionLabel. Tap the download button below."
-                )
+            val updateAvailable = if (metadata != null) {
+                // Compare the installed package version with release metadata.
+                // This detects upgrades even on a first check or after app data reset.
+                isNewerMobileVersion(BuildConfig.VERSION_CODE, metadata.versionCode)
+            } else {
+                // Compatibility path for releases created before version metadata existed.
+                seenId != 0L && seenId != assetId
             }
+            if (!updateAvailable) {
+                preferences.edit().putLong(KEY_LAST_ASSET_ID, assetId).apply()
+            }
+            return UpdateInfo(
+                updateAvailable = updateAvailable,
+                assetId = assetId,
+                versionLabel = versionLabel,
+                downloadUrl = downloadUrl,
+                message = if (updateAvailable) {
+                    "ORION AI update $versionLabel is available. Download and install the latest version."
+                } else {
+                    "ORION AI is up to date ($versionLabel)"
+                }
+            )
         }
     }
 
