@@ -1045,43 +1045,82 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+private fun HudMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0x6613263B),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x6675DFFF))
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, color = Color(0xFF83DFFF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Text(value, color = Color(0xFFE8F8FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun HudMessage(label: String, message: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0x6613263B),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x5575DFFF))
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, color = Color(0xFF83DFFF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Text(message, color = Color(0xFFE8F8FF), style = MaterialTheme.typography.bodyMedium, maxLines = 5, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
 private fun JarvisOrb(active: Boolean, thinking: Boolean, pulse: Boolean, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
-        val center = center
+        val center = this.center
         val base = size.minDimension / 2f
-        val glow = if (thinking) Color(0xFFC4A7FF) else Color(0xFF38BDF8)
-        val coreAlpha = when {
-            thinking -> 0.95f
-            active -> 0.9f
-            else -> 0.55f
-        }
-        val ringScale = if (pulse && (active || thinking)) 1.08f else 1f
-        drawCircle(color = glow, radius = base * 0.99f * ringScale, center = center, alpha = 0.14f)
-        drawCircle(color = glow, radius = base * 0.86f * ringScale, center = center, alpha = 0.20f)
+        val glow = if (thinking) Color(0xFFC4A7FF) else Color(0xFF38DDF8)
+        val alpha = if (active || thinking) 0.95f else 0.68f
+        val pulseScale = if (pulse && (active || thinking)) 1.045f else 1f
+        drawCircle(glow.copy(alpha = 0.10f), base * 0.98f * pulseScale, center)
+        drawCircle(glow.copy(alpha = 0.13f), base * 0.82f, center, style = Stroke(width = 2.dp.toPx()))
+        drawCircle(Color(0xFF153B5A).copy(alpha = 0.7f), base * 0.65f, center)
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color(0xFF9BEAFF), Color(0xFF2E7FB8), Color(0xFF15324D)),
+                listOf(Color(0xFFDBFBFF), Color(0xFF36BDEB), Color(0xFF12618C), Color(0xFF071B35)),
                 center = center,
-                radius = base * 0.72f
+                radius = base * 0.62f
             ),
-            radius = base * 0.72f,
+            radius = base * 0.59f,
             center = center,
-            alpha = coreAlpha
+            alpha = alpha
         )
-        drawCircle(
-            color = Color(0xFF8CEBFF),
-            radius = base * 0.72f,
-            center = center,
-            alpha = 0.9f,
+        drawCircle(glow.copy(alpha = 0.9f), base * 0.59f, center, style = Stroke(width = 2.4.dp.toPx()))
+        drawCircle(Color.White.copy(alpha = 0.75f), base * 0.12f, center.copy(x = center.x - base * 0.19f, y = center.y - base * 0.22f))
+        drawCircle(Color(0xFFBDF8FF), base * 0.07f, center)
+        drawCircle(glow.copy(alpha = 0.55f), base * 0.72f, center, style = Stroke(width = 1.dp.toPx()))
+        drawArc(glow.copy(alpha = 0.95f), 205f, 115f, false,
+            topLeft = androidx.compose.ui.geometry.Offset(center.x - base * 0.91f, center.y - base * 0.91f),
+            size = androidx.compose.ui.geometry.Size(base * 1.82f, base * 1.82f),
+            style = Stroke(width = 4.dp.toPx())
+        )
+        drawArc(Color(0xFFB49AFF).copy(alpha = 0.9f), 22f, 105f, false,
+            topLeft = androidx.compose.ui.geometry.Offset(center.x - base * 0.91f, center.y - base * 0.91f),
+            size = androidx.compose.ui.geometry.Size(base * 1.82f, base * 1.82f),
             style = Stroke(width = 3.dp.toPx())
         )
-        drawCircle(
-            color = Color.White,
-            radius = base * 0.18f,
-            center = center.copy(x = center.x - base * 0.26f, y = center.y - base * 0.30f),
-            alpha = 0.8f
+        drawArc(Color(0xFF7CEAFF).copy(alpha = 0.7f), 130f, 65f, false,
+            topLeft = androidx.compose.ui.geometry.Offset(center.x - base * 0.79f, center.y - base * 0.79f),
+            size = androidx.compose.ui.geometry.Size(base * 1.58f, base * 1.58f),
+            style = Stroke(width = 2.dp.toPx())
         )
-        drawCircle(color = Color(0xFF8CEBFF), radius = base * 0.15f, center = center, alpha = 0.95f)
+        for (index in 0..7) {
+            val angle = Math.toRadians(index * 45.0)
+            val radius = base * 0.88f
+            val x = center.x + kotlin.math.cos(angle).toFloat() * radius
+            val y = center.y + kotlin.math.sin(angle).toFloat() * radius
+            drawCircle(glow.copy(alpha = 0.85f), if (index % 2 == 0) 3.dp.toPx() else 1.8.dp.toPx(), androidx.compose.ui.geometry.Offset(x, y))
+        }
     }
 }
 
