@@ -59,7 +59,7 @@ class DirectAiClientMessageTest {
     }
 
     @Test
-    fun doesNotShipInventedOpenAiModelIdentifier() {
+    fun usesCurrentOpenAiModelProfile() {
         assertEquals("gpt-6.2-sol", DirectAiClient.presetById("openai").model)
     }
 }
