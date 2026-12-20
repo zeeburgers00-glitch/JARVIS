@@ -92,7 +92,6 @@ class VoiceController(
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
         }
         try {
-            speechRecognizer.cancel()
             speechRecognizer.startListening(intent)
         } catch (_: RuntimeException) {
             onReady(false)
