@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 fun LearningLabScreen(api: JarvisApi, onBack: () -> Unit) {
     val courses = remember { mutableStateListOf<LearningCourseResponse>() }
     val query = remember { mutableStateOf("") }
-    val status = remember { mutableStateOf("Learning Lab load ho raha hai…") }
+    val status = remember { mutableStateOf("Loading Learning Lab…") }
     val loading = remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
@@ -47,7 +47,7 @@ fun LearningLabScreen(api: JarvisApi, onBack: () -> Unit) {
                 courses.addAll(api.learningCourses())
                 status.value = "${courses.size} learning resources available"
             } catch (error: Exception) {
-                status.value = "Backend connect nahi hua: ${error.message?.take(120) ?: "connection check karo"}"
+                status.value = "Backend connection failed: ${error.message?.take(120) ?: "check your connection"}"
             } finally {
                 loading.value = false
             }
@@ -69,12 +69,12 @@ fun LearningLabScreen(api: JarvisApi, onBack: () -> Unit) {
             value = query.value,
             onValueChange = { query.value = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Course ya skill search karo") },
+            label = { Text("Search courses or skills") },
             singleLine = true
         )
         Text(status.value, style = MaterialTheme.typography.bodySmall)
         if (loading.value) {
-            Text("Resources load ho rahe hain…")
+            Text("Loading resources…")
         } else {
             val filtered = courses.filter {
                 val needle = query.value.trim().lowercase()
@@ -93,7 +93,7 @@ fun LearningLabScreen(api: JarvisApi, onBack: () -> Unit) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = {
                                 try { uriHandler.openUri(course.url) } catch (_: Exception) {
-                                    status.value = "Course link open nahi ho saka"
+                                    status.value = "Could not open course link"
                                 }
                             }) { Text("Open course") }
                             TextButton(onClick = {
@@ -105,7 +105,7 @@ fun LearningLabScreen(api: JarvisApi, onBack: () -> Unit) {
                                         )
                                         status.value = "Saved: ${course.title}"
                                     } catch (error: Exception) {
-                                        status.value = "Progress save nahi hua: ${error.message?.take(80) ?: "error"}"
+                                        status.value = "Could not save progress: ${error.message?.take(80) ?: "unknown error"}"
                                     }
                                 }
                             }) { Text("Start") }
@@ -118,7 +118,7 @@ fun LearningLabScreen(api: JarvisApi, onBack: () -> Unit) {
                                         )
                                         status.value = "Completed: ${course.title}"
                                     } catch (error: Exception) {
-                                        status.value = "Progress save nahi hua: ${error.message?.take(80) ?: "error"}"
+                                        status.value = "Could not save progress: ${error.message?.take(80) ?: "unknown error"}"
                                     }
                                 }
                             }) { Text("Done") }
@@ -126,7 +126,7 @@ fun LearningLabScreen(api: JarvisApi, onBack: () -> Unit) {
                     }
                 }
             }
-            if (filtered.isEmpty()) Text("Koi course nahi mila. Search change karo.")
+            if (filtered.isEmpty()) Text("No courses found. Try a different search.")
         }
         Spacer(Modifier.height(12.dp))
         TextButton(onClick = { refresh() }) { Text("Refresh courses") }

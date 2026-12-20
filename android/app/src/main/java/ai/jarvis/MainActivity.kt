@@ -93,6 +93,9 @@ import ai.jarvis.data.remote.UpdateChecker
 import ai.jarvis.data.remote.UpdateInfo
 import ai.jarvis.device.DeviceActionController
 import ai.jarvis.device.DeviceCapabilitiesProvider
+import ai.jarvis.commands.PhoneCommands
+import ai.jarvis.commands.VoiceCommand
+import ai.jarvis.commands.VoiceCommandParser
 import ai.jarvis.voice.VoiceController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -100,14 +103,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.sin
+import java.util.Locale
 
 private const val JARVIS_SYSTEM_PROMPT =
     "You are ORION AI, the personal AI assistant powered by the JARVIS engine, living on the user's own Android phone. " +
-        "Reply in the same language the user used (Urdu, Roman Urdu, Punjabi-accented Urdu, or English). " +
+        "Reply in clear English by default. If the user explicitly speaks another language, respond in that language. " +
         "Keep replies short, warm and easy to speak aloud: one to three sentences. " +
         "If the user asks you to control the phone, tell them simply what you understood."
 
-private enum class Screen { Home, Chat, More, Log, Learning, Memory }
+private enum class Screen { Home, Chat, More, Log, Learning, Memory, Editor }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -152,13 +156,14 @@ class MainActivity : ComponentActivity() {
                 val hasSavedAiKey = remember { mutableStateOf(aiKeyStore.readKey() != null) }
                 val aiKeyStatus = remember {
                     mutableStateOf(
-                        if (hasSavedAiKey.value) "API key lagi hui hai" else "API key nahi lagi — neeche key paste karke Save karo"
+                        if (hasSavedAiKey.value) "API key is saved" else "No provider API key saved. Add one in Settings or configure the backend."
                     )
                 }
+                val providerConnectionStatus = remember { mutableStateOf("Provider connection has not been tested") }
                 val updateStatus = remember { mutableStateOf("") }
                 val updateInfoState = remember { mutableStateOf<UpdateInfo?>(null) }
                 val chatInput = remember { mutableStateOf("") }
-                val chatStatus = remember { mutableStateOf("Yahan likh kar ORION AI se baat karo. Cloud use default band hai.") }
+                val chatStatus = remember { mutableStateOf("Type a message to chat with ORION AI. Cloud access is off by default.") }
                 val chatMessages = remember { mutableStateListOf<AiChatMessage>() }
                 val allowCloudForRequest = remember { mutableStateOf(false) }
                 val isSendingChat = remember { mutableStateOf(false) }
@@ -191,7 +196,7 @@ class MainActivity : ComponentActivity() {
                 // API mode), otherwise the configured backend server.
                 suspend fun fetchReply(history: List<AiChatMessage>): String {
                     val key = aiKeyStore.readKey()
-                    if (!key.isNullOrBlank()) {
+                    if (!key.isNullOrBlank() && allowCloudForRequest.value) {
                         val preset = DirectAiClient.presetById(aiKeyStore.readProvider())
                         val messages = listOf(AiChatMessage("system", JARVIS_SYSTEM_PROMPT)) + history.takeLast(16)
                         return withContext(Dispatchers.IO) { DirectAiClient.chat(key, preset, messages) }
@@ -200,6 +205,15 @@ class MainActivity : ComponentActivity() {
                     val request = AiChatRequest(privacy_mode = privacyMode, messages = history.takeLast(20))
                     val response = withContext(Dispatchers.IO) { apiClient.aiChat(request) }
                     return response.content
+                }
+                LaunchedEffect(apiClient) {
+                    apiConnectionStatus.value = "Checking backend connection…"
+                    try {
+                        val response = withContext(Dispatchers.IO) { apiClient.health() }
+                        apiConnectionStatus.value = "Connected · ${response.status}"
+                    } catch (exception: Exception) {
+                        apiConnectionStatus.value = "Not connected · ${exception.message?.take(140) ?: "check backend URL and network"}"
+                    }
                 }
                 val controllerHolder = remember { arrayOfNulls<VoiceController>(1) }
                 val textRecognizer = remember(context) {
@@ -214,6 +228,63 @@ class MainActivity : ComponentActivity() {
                 }
                 val deviceController = remember(context) { DeviceActionController(context) }
                 val deviceCapabilities = remember(context) { mutableStateOf(DeviceCapabilitiesProvider(context).read()) }
+                fun handleDeviceVoiceCommand(command: String): String? {
+                    val normalized = command.lowercase(Locale.ROOT)
+                    val action = when {
+                        normalized.contains("open wifi") || normalized.contains("open wi-fi") -> "wifi"
+                        normalized.contains("open bluetooth") -> "bluetooth"
+                        normalized.contains("open display settings") -> "display"
+                        normalized.contains("open sound settings") || normalized.contains("open volume settings") -> "sound"
+                        normalized.contains("open notification settings") -> "notifications"
+                        normalized.contains("open app settings") || normalized.contains("open orion settings") -> "app"
+                        else -> return null
+                    }
+                    val opened = when (action) {
+                        "wifi" -> deviceController.openWifiSettings()
+                        "bluetooth" -> deviceController.openBluetoothSettings()
+                        "display" -> deviceController.openDisplaySettings()
+                        "sound" -> deviceController.openSoundSettings()
+                        "notifications" -> deviceController.openNotificationSettings()
+                        else -> deviceController.openAppSettings()
+                    }
+                    val label = when (action) {
+                        "wifi" -> "Wi-Fi settings"
+                        "bluetooth" -> "Bluetooth settings"
+                        "display" -> "Display settings"
+                        "sound" -> "Sound settings"
+                        "notifications" -> "Notification settings"
+                        else -> "ORION AI app settings"
+                    }
+                    deviceStatus.value = if (opened) "Opened $label" else "Could not open $label on this device"
+                    addLog(deviceStatus.value)
+                    return deviceStatus.value
+                }
+                fun executeLocalVoiceCommand(transcript: String): String? {
+                    return when (val command = VoiceCommandParser.parse(transcript)) {
+                        is VoiceCommand.OpenApp -> handleDeviceVoiceCommand(transcript) ?: try {
+                            PhoneCommands.openApp(context, command.query)
+                        } catch (exception: Exception) {
+                            "Could not open ${command.query}: ${exception.message?.take(100) ?: "unknown error"}"
+                        }
+                        is VoiceCommand.SetAlarm -> PhoneCommands.setAlarm(context, command.hour, command.minute)
+                        is VoiceCommand.Volume -> PhoneCommands.adjustVolume(context, command.mode)
+                        VoiceCommand.TellTime -> PhoneCommands.currentTimeText()
+                        VoiceCommand.TellDate -> PhoneCommands.currentDateText()
+                        VoiceCommand.TellBattery -> PhoneCommands.batteryText(context)
+                        is VoiceCommand.SearchWeb -> PhoneCommands.searchWeb(context, command.query)
+                        is VoiceCommand.NavigateTo -> PhoneCommands.navigateTo(context, command.destination)
+                        VoiceCommand.StopAll -> {
+                            controllerHolder[0]?.cancelListening()
+                            controllerHolder[0]?.stopSpeaking()
+                            "Voice output and listening stopped."
+                        }
+                        is VoiceCommand.CallContact ->
+                            "Calling is not automatic. Open the Phone app and confirm the contact and call yourself."
+                        VoiceCommand.TorchOn, VoiceCommand.TorchOff ->
+                            "Flashlight voice control is not enabled in this build."
+                        VoiceCommand.None -> handleDeviceVoiceCommand(transcript)
+                    }
+                }
                 val controller = remember(context) {
                     VoiceController(
                         context = context,
@@ -221,13 +292,14 @@ class MainActivity : ComponentActivity() {
                         onFinalResult = { text ->
                             finalTranscript.value = text
                             status.value = "Transcript received"
-                            addLog("Suna: $text")
+                            addLog("Heard: $text")
                             coroutineScope.launch {
                                 isThinking.value = true
                                 val reply = try {
-                                    fetchReply(listOf(AiChatMessage("user", text)))
+                                    executeLocalVoiceCommand(text)
+                                        ?: fetchReply(listOf(AiChatMessage("user", text)))
                                 } catch (exception: Exception) {
-                                    "Maine sun liya, lekin jawab nahi mila. Pehle Settings me API key lagao ya backend server check karo."
+                                    "I heard you, but the request failed: ${exception.message?.take(180) ?: "unknown error"}. Check the API connection and model configuration in Settings."
                                 }
                                 isThinking.value = false
                                 lastReply.value = reply
@@ -236,9 +308,20 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onError = { code ->
-                            error.value = "Sunne me masla (code $code) — dobara try karo"
+                            error.value = when (code) {
+                                android.speech.SpeechRecognizer.ERROR_AUDIO -> "Microphone audio error. Check your microphone and try again."
+                                android.speech.SpeechRecognizer.ERROR_CLIENT -> "Speech service could not start. Restart voice input and try again."
+                                android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is required. Enable it in Android settings."
+                                android.speech.SpeechRecognizer.ERROR_NETWORK,
+                                android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech recognition network error. Check your internet connection."
+                                android.speech.SpeechRecognizer.ERROR_NO_MATCH -> "No speech was recognized. Speak clearly and try again."
+                                android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech service is busy. Wait a moment and try again."
+                                android.speech.SpeechRecognizer.ERROR_SERVER -> "The speech recognition service returned an error."
+                                android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected. Tap ON and speak."
+                                else -> "Speech recognition failed (code $code). Check microphone permission and speech services."
+                            }
                             isListeningUi.value = false
-                            addLog("Sunne me error: $code")
+                            addLog("Speech recognition error: $code")
                         },
                         onReady = { listening ->
                             isListeningUi.value = listening
@@ -253,13 +336,13 @@ class MainActivity : ComponentActivity() {
                     if (granted) {
                         error.value = ""
                         controller.startListening(languageTag.value)
-                        addLog("Sunna shuru kiya")
+                        addLog("Voice listening started")
                     } else {
                         showMicrophoneRationale.value = true
                     }
                 }
                 fun checkForUpdate() {
-                    updateStatus.value = "Update check ho raha hai…"
+                    updateStatus.value = "Checking for updates…"
                     coroutineScope.launch {
                         try {
                             val info = withContext(Dispatchers.IO) { UpdateChecker(context).check() }
@@ -289,9 +372,9 @@ class MainActivity : ComponentActivity() {
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                         UpdateChecker(context).markSeen(info.assetId)
-                        addLog("Nayi APK download kholi: ${info.versionLabel}")
+                        addLog("Opened APK download: ${info.versionLabel}")
                     } catch (exception: Exception) {
-                        updateStatus.value = "Browser nahi khula: ${exception.message?.take(100) ?: "unknown error"}"
+                        updateStatus.value = "Could not open browser: ${exception.message?.take(100) ?: "unknown error"}"
                     }
                 }
                 DisposableEffect(controller, lifecycleOwner) {
@@ -318,7 +401,7 @@ class MainActivity : ComponentActivity() {
                     if (granted) {
                         error.value = ""
                         controller.startListening(languageTag.value)
-                        addLog("Mic permission mili, sunna shuru")
+                        addLog("Microphone permission granted; listening started")
                     } else {
                         status.value = "Microphone permission denied"
                     }
@@ -370,7 +453,7 @@ class MainActivity : ComponentActivity() {
                                     Text("ORION AI", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Bold)
                                     TextButton(onClick = { checkForUpdate() }) { Text("Update check") }
                                 }
-                                Text("CRIMSON CORE · ON DABAO AUR BOLO", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF7186))
+                                Text("CRIMSON CORE · TAP ON AND SPEAK", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF7186))
                                 Spacer(Modifier.height(18.dp))
                                 OrionCrimsonOrb(
                                     active = isListeningUi.value,
@@ -381,9 +464,9 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.height(14.dp))
                                 Text(
                                     when {
-                                        isThinking.value -> "Soch raha hoon…"
-                                        isListeningUi.value -> "Sun raha hoon… bolo"
-                                        else -> "Ready hoon — ON dabao aur bolo"
+                                        isThinking.value -> "Thinking…"
+                                        isListeningUi.value -> "Listening… speak now"
+                                        else -> "Ready — tap ON and speak"
                                     },
                                     style = MaterialTheme.typography.titleMedium,
                                     color = Color(0xFFF5FAFF)
@@ -391,9 +474,9 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     if (hasSavedAiKey.value) {
-                                        "API lagi hui hai (${DirectAiClient.presetById(selectedProviderId.value).displayName})"
+                                        "Provider API key saved (${DirectAiClient.presetById(selectedProviderId.value).displayName}) · test it in Settings"
                                     } else {
-                                        "API key nahi lagi — Settings me free key lagao, warna jawab server se aayega"
+                                        "No direct API key saved. Responses use the configured backend."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -412,7 +495,7 @@ class MainActivity : ComponentActivity() {
                                         color = Color(0x55417B9D),
                                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x337ED7F4))
                                     ) {
-                                        Text("Aap: ${finalTranscript.value}", modifier = Modifier.padding(12.dp), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                                        Text("You: ${finalTranscript.value}", modifier = Modifier.padding(12.dp), maxLines = 4, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                                 if (lastReply.value.isNotBlank()) {
@@ -433,7 +516,7 @@ class MainActivity : ComponentActivity() {
                                             isThinking.value -> controller.stopSpeaking()
                                             isListeningUi.value -> {
                                                 controller.stopListening()
-                                                addLog("Sunna band kiya")
+                                                addLog("Stopped listening")
                                             }
                                             else -> startVoice()
                                         }
@@ -459,7 +542,7 @@ class MainActivity : ComponentActivity() {
                                             color = Color(0xFFF2FAFF)
                                         )
                                         Text(
-                                            if (isListeningUi.value) "band karo" else if (isThinking.value) "rok do" else "baat karo",
+                                            if (isListeningUi.value) "Stop listening" else if (isThinking.value) "Stop speaking" else "Speak",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = Color(0xFFC4D0E3)
                                         )
@@ -478,9 +561,12 @@ class MainActivity : ComponentActivity() {
                                 Button(onClick = { screen.value = Screen.Memory }, modifier = Modifier.fillMaxWidth()) {
                                     Text("Private Memory")
                                 }
+                                Button(onClick = { screen.value = Screen.Editor }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("3D Scene Editor")
+                                }
                                 if (updateInfoState.value?.updateAvailable == true) {
                                     Spacer(Modifier.height(10.dp))
-                                    Button(onClick = { openUpdateDownload() }) { Text("Nayi APK download karo (${updateInfoState.value?.versionLabel})") }
+                                    Button(onClick = { openUpdateDownload() }) { Text("Download update (${updateInfoState.value?.versionLabel})") }
                                 }
                                 if (updateStatus.value.isNotBlank()) {
                                     Spacer(Modifier.height(8.dp))
@@ -496,6 +582,9 @@ class MainActivity : ComponentActivity() {
                                 screen.value = Screen.Home
                             }
                         }
+                        Screen.Editor -> {
+                            Orion3DEditorScreen { screen.value = Screen.Home }
+                        }
                         Screen.Chat -> {
                             Column(
                                 modifier = Modifier.fillMaxSize()
@@ -506,11 +595,11 @@ class MainActivity : ComponentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(JarvisDimensions.panelVerticalSpacing)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Wapas Home") }
+                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Home") }
                                     Text("Chat", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                 }
                                 GlassPanel {
-                                    Text("ORION AI AI", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
+                                    Text("ORION AI", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                     Text("Your private assistant · Model router", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -552,16 +641,16 @@ class MainActivity : ComponentActivity() {
                                                 chatMessages.add(AiChatMessage(role = "user", content = prompt))
                                                 chatInput.value = ""
                                                 isSendingChat.value = true
-                                                chatStatus.value = "ORION AI soch raha hai…"
-                                                addLog("Chat bheja: ${prompt.take(80)}")
+                                                chatStatus.value = "ORION AI is thinking…"
+                                                addLog("Sent chat message: ${prompt.take(80)}")
                                                 coroutineScope.launch {
                                                     try {
                                                         val reply = fetchReply(chatMessages.toList())
                                                         chatMessages.add(AiChatMessage(role = "assistant", content = reply))
-                                                        chatStatus.value = "Jawab aa gaya"
-                                                        addLog("Chat jawab: ${reply.take(120)}")
+                                                        chatStatus.value = "Response received"
+                                                        addLog("Received chat response: ${reply.take(120)}")
                                                     } catch (exception: Exception) {
-                                                        chatStatus.value = "Jawab nahi mila: ${exception.message?.take(160) ?: "network check karo"}"
+                                                        chatStatus.value = "No response: ${exception.message?.take(160) ?: "check your network"}"
                                                     } finally {
                                                         isSendingChat.value = false
                                                     }
@@ -600,13 +689,13 @@ class MainActivity : ComponentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Wapas Home") }
+                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Home") }
                                     Text("Settings & More", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                 }
                                 GlassPanel {
-                                    Text("AI API — jawab ke liye (free Groq key)", style = MaterialTheme.typography.titleMedium)
+                                    Text("AI Provider API", style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        "Apni free API key yahan lagao to ORION AI bina PC ke seedha jawab dega. Key sirf is phone me encrypted save hoti hai, code/GitHub me kabhi nahi. Groq free key: groq.com par account bana kar API Keys se lo.",
+                                        "Add a provider API key to let ORION AI contact the provider directly. The key is stored encrypted on this device and is never committed to the repository.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -637,10 +726,11 @@ class MainActivity : ComponentActivity() {
                                                 aiKeyStore.saveKey(aiKeyInput.value.trim())
                                                 aiKeyInput.value = ""
                                                 hasSavedAiKey.value = true
-                                                aiKeyStatus.value = "API key save ho gayi (${DirectAiClient.presetById(selectedProviderId.value).displayName})"
-                                                addLog("API key save ki: ${selectedProviderId.value}")
+                                                aiKeyStatus.value = "API key saved (${DirectAiClient.presetById(selectedProviderId.value).displayName}). Test the connection below."
+                                                providerConnectionStatus.value = "Provider connection has not been tested"
+                                                addLog("Saved provider API key: ${selectedProviderId.value}")
                                             } catch (exception: Exception) {
-                                                aiKeyStatus.value = "Key save nahi hui: ${exception.message ?: "Unknown error"}"
+                                                aiKeyStatus.value = "Could not save API key: ${exception.message ?: "Unknown error"}"
                                             }
                                         }
                                     ) { Text("Save API key") }
@@ -649,11 +739,42 @@ class MainActivity : ComponentActivity() {
                                         onClick = {
                                             aiKeyStore.clearKey()
                                             hasSavedAiKey.value = false
-                                            aiKeyStatus.value = "API key hata di gayi"
-                                            addLog("API key hata di")
+                                            aiKeyStatus.value = "API key removed"
+                                            providerConnectionStatus.value = "No provider API key saved"
+                                            addLog("Removed provider API key")
                                         }
                                     ) { Text("Clear API key") }
-                                    Text(if (hasSavedAiKey.value) "Key status: lagi hui hai" else "Key status: nahi lagi")
+                                    Button(
+                                        enabled = hasSavedAiKey.value && providerConnectionStatus.value != "Testing provider connection…",
+                                        onClick = {
+                                            providerConnectionStatus.value = "Testing provider connection…"
+                                            coroutineScope.launch {
+                                                try {
+                                                    val key = aiKeyStore.readKey()
+                                                        ?: throw IllegalStateException("No provider API key is saved")
+                                                    val preset = DirectAiClient.presetById(selectedProviderId.value)
+                                                    val response = withContext(Dispatchers.IO) {
+                                                        DirectAiClient.chat(
+                                                            key,
+                                                            preset,
+                                                            listOf(
+                                                                AiChatMessage("system", "You are checking API connectivity. Reply with exactly OK."),
+                                                                AiChatMessage("user", "Reply with OK.")
+                                                            )
+                                                        )
+                                                    }
+                                                    providerConnectionStatus.value =
+                                                        if (response.isNotBlank()) "Connected · ${preset.displayName} · ${preset.model}"
+                                                        else "Connection failed: provider returned an empty response"
+                                                } catch (exception: Exception) {
+                                                    providerConnectionStatus.value =
+                                                        "Connection failed: ${exception.message?.take(180) ?: "check the key and network"}"
+                                                }
+                                            }
+                                        }
+                                    ) { Text("Test provider connection") }
+                                    Text(providerConnectionStatus.value)
+                                    Text(if (hasSavedAiKey.value) "Key status: saved" else "Key status: not saved")
                                     Text(aiKeyStatus.value)
                                 }
                                 GlassPanel {
@@ -682,7 +803,7 @@ class MainActivity : ComponentActivity() {
                                                 apiEndpointInput.value = apiBaseUrl.value
                                                 apiEndpointStatus.value = "Backend URL saved"
                                                 apiConnectionStatus.value = "Connection not tested"
-                                                addLog("Backend URL save kiya")
+                                                addLog("Saved backend URL")
                                             } catch (exception: IllegalArgumentException) {
                                                 apiEndpointStatus.value = exception.message ?: "Invalid backend URL"
                                             } catch (exception: Exception) {
@@ -766,7 +887,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 deviceRegistrationStatus.value =
                                                     "Registered: ${response.device_label} · ${response.device_id}"
-                                                addLog("Device register hua")
+                                                addLog("Device registered")
                                             } catch (exception: Exception) {
                                                 deviceRegistrationStatus.value =
                                                     "Registration failed: ${exception.message ?: "Check backend URL and owner token"}"
@@ -801,7 +922,7 @@ class MainActivity : ComponentActivity() {
                                                         } else {
                                                             "On-device text recognition complete"
                                                         }
-                                                        addLog("OCR chalaya")
+                                                        addLog("Ran on-device OCR")
                                                     }
                                                     .addOnFailureListener { exception ->
                                                         visionStatus.value = "Image analysis failed: ${exception.message ?: "Unknown error"}"
@@ -919,19 +1040,19 @@ class MainActivity : ComponentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Wapas Home") }
+                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Home") }
                                     Text("Action Log", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                 }
                                 GlassPanel {
-                                    Text("ORION AI ne kya kiya — sab yahan likha hai (sirf is phone mein save hota hai)")
+                                    Text("Activity performed by ORION AI is recorded here. Logs are stored on this device only.")
                                     Button(onClick = {
                                         actionLogStore.clear()
                                         logEntries.clear()
-                                        addLog("Log saaf kiya gaya")
-                                    }) { Text("Log saaf karo") }
+                                        addLog("Cleared activity log")
+                                    }) { Text("Clear log") }
                                     Spacer(Modifier.height(8.dp))
                                     if (logEntries.isEmpty()) {
-                                        Text("Abhi koi log nahi — Home par ON dabao aur ORION AI se baat karo, sab yahan aayega.")
+                                        Text("No activity yet. Tap ON on the Home screen to start using ORION AI.")
                                     } else {
                                         logEntries.forEach { entry ->
                                             Text(entry, style = MaterialTheme.typography.bodySmall)

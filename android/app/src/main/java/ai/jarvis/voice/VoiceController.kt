@@ -7,12 +7,12 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
 /**
- * Android platform speech adapter. The caller must obtain RECORD_AUDIO at runtime
- * before calling startListening. Audio is handled by Android's selected recognition
- * service; this class does not upload or persist recordings itself.
+ * Android speech adapter. The caller must obtain RECORD_AUDIO at runtime.
+ * Audio is handled by Android's selected recognition service.
  */
 class VoiceController(
     context: Context,
@@ -20,12 +20,15 @@ class VoiceController(
     private val onFinalResult: (String) -> Unit,
     private val onError: (Int) -> Unit,
     private val onReady: (Boolean) -> Unit = {},
+    private val onSpeechReady: (Boolean) -> Unit = {},
 ) : RecognitionListener {
 
     private val appContext = context.applicationContext
     private var recognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
-    private var ttsReady = false
+    @Volatile private var ttsReady = false
+    @Volatile private var pendingSpeech: String? = null
+    private var speechLanguageTag: String = Locale.getDefault().toLanguageTag()
 
     init {
         if (SpeechRecognizer.isRecognitionAvailable(appContext)) {
@@ -35,25 +38,65 @@ class VoiceController(
         }
         textToSpeech = TextToSpeech(appContext) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) textToSpeech?.language = Locale.getDefault()
+            if (ttsReady) {
+                applySpeechLanguage(speechLanguageTag)
+                textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) = Unit
+                    override fun onDone(utteranceId: String?) = Unit
+                    override fun onError(utteranceId: String?) = onSpeechReady(false)
+                })
+                onSpeechReady(true)
+                pendingSpeech?.also {
+                    pendingSpeech = null
+                    speak(it)
+                }
+            } else {
+                onSpeechReady(false)
+            }
         }
     }
 
     val isRecognitionAvailable: Boolean
         get() = recognizer != null
 
+    val isTextToSpeechReady: Boolean
+        get() = ttsReady
+
+    fun setLanguage(languageTag: String) {
+        speechLanguageTag = languageTag
+        if (ttsReady) applySpeechLanguage(languageTag)
+    }
+
+    private fun applySpeechLanguage(languageTag: String) {
+        val locale = Locale.forLanguageTag(languageTag)
+        val result = textToSpeech?.setLanguage(locale)
+        if (result == TextToSpeech.LANG_MISSING_DATA ||
+            result == TextToSpeech.LANG_NOT_SUPPORTED
+        ) {
+            textToSpeech?.language = Locale.US
+        }
+    }
+
     fun startListening(languageTag: String = Locale.getDefault().toLanguageTag()) {
         val speechRecognizer = recognizer ?: run {
             onError(SpeechRecognizer.ERROR_CLIENT)
             return
         }
+        setLanguage(languageTag)
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
         }
-        speechRecognizer.startListening(intent)
+        try {
+            speechRecognizer.startListening(intent)
+        } catch (_: RuntimeException) {
+            onReady(false)
+            onError(SpeechRecognizer.ERROR_CLIENT)
+        }
     }
 
     fun stopListening() {
@@ -62,25 +105,37 @@ class VoiceController(
 
     fun cancelListening() {
         recognizer?.cancel()
+        onReady(false)
     }
 
     fun speak(text: String) {
-        if (ttsReady && text.isNotBlank()) {
-            textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis-utterance")
+        if (text.isBlank()) return
+        if (!ttsReady) {
+            pendingSpeech = text
+            return
         }
+        val engine = textToSpeech ?: run {
+            onSpeechReady(false)
+            return
+        }
+        val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "orion-utterance")
+        onSpeechReady(result == TextToSpeech.SUCCESS)
     }
 
     fun stopSpeaking() {
+        pendingSpeech = null
         textToSpeech?.stop()
     }
 
     fun shutdown() {
+        pendingSpeech = null
         recognizer?.cancel()
         recognizer?.destroy()
         recognizer = null
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
+        ttsReady = false
     }
 
     override fun onReadyForSpeech(params: Bundle?) = onReady(true)

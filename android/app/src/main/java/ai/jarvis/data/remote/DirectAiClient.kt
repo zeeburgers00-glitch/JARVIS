@@ -27,21 +27,21 @@ object DirectAiClient {
     val presets: List<AiProviderPreset> = listOf(
         AiProviderPreset(
             "groq",
-            "Groq (free tier)",
+            "Groq Cloud",
             "https://api.groq.com/openai/v1",
-            "llama-3.3-70b-versatile"
+            "openai/gpt-oss-120b"
         ),
         AiProviderPreset(
             "gemini",
-            "Gemini (free tier)",
+            "Google Gemini",
             "https://generativelanguage.googleapis.com/v1beta/openai",
-            "gemini-2.5-flash"
+            "gemini-3.8-flash"
         ),
         AiProviderPreset(
             "openai",
             "OpenAI",
             "https://api.openai.com/v1",
-            "gpt-4o-mini"
+            "gpt-6-luna"
         )
     )
 
@@ -55,7 +55,7 @@ object DirectAiClient {
 
     /** Blocking call — always invoke from Dispatchers.IO. */
     fun chat(apiKey: String, preset: AiProviderPreset, messages: List<AiChatMessage>): String {
-        require(apiKey.isNotBlank()) { "API key khaali hai" }
+        require(apiKey.isNotBlank()) { "API key is empty" }
         val jsonMessages = JSONArray()
         messages.forEach { message ->
             jsonMessages.put(
@@ -67,8 +67,24 @@ object DirectAiClient {
         val body = JSONObject()
             .put("model", preset.model)
             .put("messages", jsonMessages)
-            .put("temperature", 0.4)
-            .put("max_tokens", 700)
+            .apply {
+                when {
+                    preset.id == "openai" -> {
+                        put("reasoning_effort", "none")
+                        put("max_completion_tokens", 700)
+                    }
+                    preset.model.startsWith("openai/gpt-oss") -> {
+                        put("reasoning_effort", "medium")
+                        put("include_reasoning", false)
+                        put("temperature", 0.4)
+                        put("max_completion_tokens", 700)
+                    }
+                    else -> {
+                        put("temperature", 0.4)
+                        put("max_tokens", 700)
+                    }
+                }
+            }
             .toString()
         val request = Request.Builder()
             .url(preset.baseUrl.trimEnd('/') + "/chat/completions")
@@ -88,7 +104,7 @@ object DirectAiClient {
                 .getJSONObject(0)
                 .getJSONObject("message")
                 .getString("content")
-            if (content.isBlank()) throw IOException("Provider ne khaali jawab diya")
+            if (content.isBlank()) throw IOException("Provider returned an empty response")
             return content.trim()
         }
     }

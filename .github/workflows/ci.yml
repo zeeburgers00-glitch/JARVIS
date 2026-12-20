@@ -41,6 +41,8 @@ jobs:
   android-debug-build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      JARVIS_API_BASE_URL: ${{ vars.JARVIS_API_BASE_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -58,13 +60,19 @@ jobs:
           gradle-version: "8.9"
       - name: Build debug and release APKs
         working-directory: android
-        run: gradle assembleDebug assembleRelease
+        run: gradle testDebugUnitTest assembleDebug assembleRelease -PJARVIS_API_BASE_URL="${JARVIS_API_BASE_URL:-https://localhost.invalid/api/v1/}"
       - name: Prepare branded ORION AI APKs
         run: |
           mkdir -p release-output
           test -s android/app/build/outputs/apk/debug/app-debug.apk
           RELEASE_APK="$(find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$RELEASE_APK"
+          MAX_APK_BYTES=$((500 * 1024 * 1024))
+          for APK in android/app/build/outputs/apk/debug/app-debug.apk "$RELEASE_APK"; do
+            APK_BYTES="$(stat -c%s "$APK")"
+            echo "$APK size: $APK_BYTES bytes (budget: $MAX_APK_BYTES)"
+            test "$APK_BYTES" -le "$MAX_APK_BYTES"
+          done
           cp android/app/build/outputs/apk/debug/app-debug.apk release-output/ORION-AI-debug.apk
           cp "$RELEASE_APK" release-output/ORION-AI-release.apk
       - name: Upload Android APK artifacts

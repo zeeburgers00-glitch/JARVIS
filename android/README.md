@@ -45,3 +45,15 @@ The in-app settings screen can override the endpoint. Use HTTPS for non-loopback
 The debug APK and unsigned release APK are generated under `app/build/outputs/apk/`. CI uploads both variants as the `orion-ai-android-apks` artifact for 14 days. Release signing is configured through the `JARVIS_RELEASE_STORE_FILE`, `JARVIS_RELEASE_STORE_PASSWORD`, `JARVIS_RELEASE_KEY_ALIAS`, and `JARVIS_RELEASE_KEY_PASSWORD` environment variables; without all four, the release APK remains unsigned. Never commit signing files or passwords.
 
 Physical-device validation is still required for voice, OCR, Keystore persistence, backend token transport, device registration, screen layouts, and low-memory performance. See `../docs/PHASE_10_RELEASE.md`.
+
+
+## 500 MB package budget and 3D editor
+
+The Android CI enforces a hard maximum of 500 MiB for each generated APK. The app is not padded with dummy files to reach that number. The built-in 3D Scene Editor is a lightweight native primitive editor with a live wireframe cube, X/Y rotation, scale controls, reset, and JSON scene export. It intentionally adds no large 3D engine or bundled model pack, keeping installation practical on mid-range devices.
+
+If larger AI models or high-detail 3D asset libraries are added later, they should be optional, user-selected downloads with clear storage estimates rather than forcing every user to install hundreds of megabytes.
+
+
+### Configure the API URL in GitHub Actions
+
+Set a repository Actions variable named `JARVIS_API_BASE_URL` to the reachable backend base URL, including the `/api/v1/` path and trailing slash (for example, `https://your-host.example/api/v1/`). CI and the rolling APK workflow pass this value into the Android build. If the variable is not set, the build deliberately uses a non-routable placeholder; the app will not pretend that the backend is connected. You can also enter the same URL in Settings → Backend connection on the device.

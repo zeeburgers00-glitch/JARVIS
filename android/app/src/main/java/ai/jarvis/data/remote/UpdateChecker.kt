@@ -38,7 +38,7 @@ class UpdateChecker(context: Context) {
         client.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                throw IOException("GitHub error ${response.code}")
+                throw IOException("GitHub returned error ${response.code}")
             }
             val release = JSONObject(text)
             val assets = release.getJSONArray("assets")
@@ -60,7 +60,7 @@ class UpdateChecker(context: Context) {
                     assetId = 0L,
                     versionLabel = "",
                     downloadUrl = null,
-                    message = "Release par APK asset nahi mila"
+                    message = "No APK asset was found in the release"
                 )
             }
             val publishedAt = release.optString("published_at").take(10)
@@ -74,7 +74,7 @@ class UpdateChecker(context: Context) {
                         assetId = assetId,
                         versionLabel = versionLabel,
                         downloadUrl = downloadUrl,
-                        message = "App up to date hai ($versionLabel). Nayi APK aaye gi to yahin bata dunga."
+                        message = "ORION AI is up to date ($versionLabel). New APK releases will appear here."
                     )
                 }
                 seenId == assetId -> UpdateInfo(
@@ -82,14 +82,14 @@ class UpdateChecker(context: Context) {
                     assetId = assetId,
                     versionLabel = versionLabel,
                     downloadUrl = downloadUrl,
-                    message = "App up to date hai ($versionLabel)"
+                    message = "ORION AI is up to date ($versionLabel)"
                 )
                 else -> UpdateInfo(
                     updateAvailable = true,
                     assetId = assetId,
                     versionLabel = versionLabel,
                     downloadUrl = downloadUrl,
-                    message = "Nayi APK tayyar hai: $versionLabel — neeche wala button dabao"
+                    message = "A new ORION AI APK is ready: $versionLabel. Tap the download button below."
                 )
             }
         }
