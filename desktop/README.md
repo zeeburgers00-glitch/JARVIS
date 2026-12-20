@@ -6,6 +6,8 @@ A Windows desktop app for the existing JARVIS FastAPI backend. The product ident
 
 The GitHub Actions workflow builds a Windows x64 NSIS installer named `ORION-AI-Setup-<version>-x64.exe`. Download it from the **ORION-AI-Windows-Installer** artifact on the successful workflow run for this branch/PR. The installer is currently unsigned, so Windows SmartScreen may show an unknown-publisher warning. No code-signing certificate or paid service is included.
 
+The verified build run is [GitHub Actions run 50661727994](https://github.com/zeeburgers00-glitch/JARVIS/actions/runs/50661727994). Its Windows installer artifact is retained for 30 days from the run.
+
 Install for the current Windows user; the setup wizard offers an install-folder choice and creates Start Menu/Desktop shortcuts. The app opens as a native desktop window and loads the bundled local UI. It does not require a browser or internet connection for the UI itself.
 
 ## Backend requirement
@@ -37,7 +39,7 @@ Open ORION AI from the Start Menu or Desktop shortcut. In System Settings, enter
 
 ## Build the installer locally
 
-Requirements: Windows x64, Node.js 20+, npm, Python 3.11+ for the backend.
+Requirements: Windows x64, Node.js 22.12 or newer, npm, Python 3.11+ for the backend.
 
 ```powershell
 cd desktop
