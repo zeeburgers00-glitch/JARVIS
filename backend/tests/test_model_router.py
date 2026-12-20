@@ -1,11 +1,10 @@
 from fastapi.testclient import TestClient
 
-from app.core.config import Settings
 from app.api.ai import _provider_messages
+from app.core.config import Settings
 from app.core.model_router import ModelChoice, ModelRouter
-from app.schemas.ai import ChatRequest
 from app.main import app
-
+from app.schemas.ai import ChatRequest
 client = TestClient(app, client=("127.0.0.1", 12345))
 
 
@@ -117,7 +116,6 @@ def test_chat_rejects_oversized_combined_prompt() -> None:
         },
     )
     assert response.status_code == 422
-
 
 
 def test_groq_gpt_oss_messages_move_system_instructions_into_first_user_message() -> None:
