@@ -106,6 +106,7 @@ async def chat(payload: ChatRequest) -> ChatResponse:
         + emotion_instructions[preferences.emotion_style]
         + " " + gender_instruction
         + f" Response warmth preference: {preferences.response_warmth}/100."
+        + (" Use natural emotional expression when suitable." if preferences.use_natural_emotion else " Keep emotional expression restrained and direct.")
         + " Be truthful; do not claim to be human or to feel emotions."
     )
     chat_messages = [message.model_dump() for message in payload.messages]
