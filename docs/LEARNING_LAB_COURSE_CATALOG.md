@@ -152,6 +152,64 @@ Trading integrations in JARVIS must default to paper trading, show risk and fees
 - Payment methods such as JazzCash, Easypaisa, Raast and bank transfer require official merchant/API onboarding and server-side verification; a screenshot or redirect is not proof of payment.
 - Display local currency only when exchange-rate data is current and sourced.
 
+## Additional resources from the expanded course collection
+
+These entries supplement the original curated catalog and are mirrored in the backend API catalog. Pricing is a conservative catalog label, not a live verification: provider access, certificates, regional availability and subscription requirements can change.
+
+### YouTube creator and faceless-channel learning
+| Resource | Focus | Link |
+|---|---|---|
+| Saad Rashid — YouTube Automation | Third-party channel automation tutorial | https://www.youtube.com/watch?v=gOd_QxYkOn4 |
+| Fabio Morena — Faceless YouTube | Third-party faceless-channel tutorial | https://www.youtube.com/watch?v=Bbjv9-00tv0 |
+| Think Media | Creator strategy and video production | https://www.youtube.com/@ThinkMediaTV |
+| Google News Initiative YouTube training | Creator skills | https://newsinitiative.withgoogle.com/resources/trainings/youtube-creator-academy-improve-your-youtube-skills/ |
+
+### Ecommerce and marketplace learning
+| Resource | Focus | Link |
+|---|---|---|
+| Shopify video playlists | Official Shopify tutorials | https://www.youtube.com/@shopify/playlists |
+| Spocket Dropshipping 101 | Dropshipping and Shopify store basics | https://site.spocket.co/academy/dropshipping-101-build-your-first-shopify-store |
+| eBay Seller Center | Official seller guides | https://www.ebay.com/sellercenter |
+| Walmart Seller Center | Official seller portal | https://marketplace.walmart.com/ |
+| Alison — Selling on eBay | Beginner seller course | https://alison.com/course/a-beginner-s-guide-to-selling-on-ebay |
+
+### Marketing and SEO
+| Resource | Focus | Link |
+|---|---|---|
+| HubSpot Email Marketing | Email campaign training | https://academy.hubspot.com/courses/email-marketing-certification-en |
+| HubSpot Content Strategy | Editorial planning | https://academy.hubspot.com/courses/content-strategy |
+| HubSpot Ecommerce Marketing | Ecommerce growth | https://academy.hubspot.com/courses/ecommerce-marketing |
+| Semrush SEO Essentials | SEO foundations | https://www.semrush.com/academy/courses/seo-essentials-with-semrush/ |
+| Semrush SEO Crash Course | SEO fundamentals | https://www.semrush.com/academy/courses/semrush-seo-crash-course-with-brian-dean/ |
+
+### AI, automation and prompting
+| Resource | Focus | Link |
+|---|---|---|
+| Google AI Skills | AI literacy and generative AI | https://ai.google/learn-ai-skills/ |
+| Google Cloud Generative AI Path | Generative AI foundations | https://www.cloudskillsboost.google/paths/118 |
+| Coursera — Introduction to Generative AI | Introductory course; access varies | https://www.coursera.org/learn/introduction-to-generative-ai |
+| Coursera — Prompt Engineering | Prompting; access varies | https://www.coursera.org/learn/generative-ai-prompt-engineering-for-everyone |
+| Simplilearn SkillUp — Generative AI | Introductory AI learning | https://www.simplilearn.com/introduction-to-generative-ai-fundamentals-skillup |
+| Zapier Academy | Workflow automation | https://learn.zapier.com/ |
+| Make Academy | No-code automation | https://academy.make.com/ |
+
+### Freelancing, general education and creative skills
+| Resource | Focus | Link |
+|---|---|---|
+| Upwork Academy | Freelancer onboarding | https://www.upwork.com/academy |
+| Fiverr Learn | Freelance skills; pricing varies | https://learn.fiverr.com/ |
+| Coursera | University and professional courses | https://www.coursera.org/ |
+| edX | University and professional courses | https://www.edx.org/ |
+| Class Central | Course discovery | https://www.classcentral.com/ |
+| OpenLearn | Free Open University courses | https://www.open.edu/openlearn/ |
+| Saylor Academy | Free self-paced courses | https://www.saylor.org/ |
+| Khan Academy Finance | Finance and economics foundations | https://www.khanacademy.org/economics-finance-domain |
+| Adobe Learn | Creative software tutorials | https://www.adobe.com/learn |
+| Alison | Business and professional learning | https://alison.com/ |
+| CME Institute | Derivatives education; education only | https://www.cmegroup.com/education.html |
+| Binance Academy | Crypto education; jurisdiction rules apply | https://academy.binance.com/ |
+| TradingView Education | Charting and market concepts | https://www.tradingview.com/education/ |
+
 ## Learning Lab product requirements
 1. Search/filter by topic, platform, language, difficulty, free/paid, duration, certificate, and Pakistan availability.
 2. Save course, bookmark lesson URL, write private notes, set progress percentage, and track practical assignments.
