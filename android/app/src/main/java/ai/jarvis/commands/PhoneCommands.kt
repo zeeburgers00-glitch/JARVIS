@@ -16,7 +16,7 @@ import java.util.Calendar
 import java.util.Locale
 
 /** Executes Phase 2 local commands with plain Android APIs. Every function
- *  returns a short speakable result string in Roman Urdu/English mix. */
+ *  returns a short, clear English result string. */
 object PhoneCommands {
     private val knownApps = mapOf(
         "youtube" to "com.google.android.youtube",
@@ -113,7 +113,7 @@ object PhoneCommands {
                 "Volume set to maximum"
             }
         }
-        return "$message (abhi level ${audio.getStreamVolume(AudioManager.STREAM_MUSIC)}/$max)"
+        return "$message (current level ${audio.getStreamVolume(AudioManager.STREAM_MUSIC)}/$max)"
     }
 
     fun setAlarm(context: Context, hour: Int, minute: Int): String {
@@ -171,7 +171,7 @@ object PhoneCommands {
 
     fun currentDateText(): String {
         val date = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Calendar.getInstance().time)
-        return "Aaj ki tareekh: $date"
+        return "Today is $date"
     }
 
     fun batteryText(context: Context): String {
