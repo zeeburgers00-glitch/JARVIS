@@ -158,6 +158,8 @@ class MainActivity : ComponentActivity() {
                 }
                 val coroutineScope = rememberCoroutineScope()
                 val assistantVoiceGender = remember { mutableStateOf("female") }
+                val assistantVoiceId = remember { mutableStateOf("default") }
+                val availableVoiceIds = remember { mutableStateListOf<String>() }
                 val assistantEmotionStyle = remember { mutableStateOf("natural") }
                 val assistantResponseWarmth = remember { mutableStateOf(70f) }
                 val assistantNaturalEmotion = remember { mutableStateOf(true) }
@@ -240,6 +242,10 @@ class MainActivity : ComponentActivity() {
                         onReady = { listening ->
                             isListeningUi.value = listening
                             status.value = if (listening) "Listening…" else "Not listening"
+                        },
+                        onTtsReady = { voices ->
+                            availableVoiceIds.clear()
+                            availableVoiceIds.addAll(voices)
                         }
                     ).also { controllerHolder[0] = it }
                 }
@@ -249,10 +255,11 @@ class MainActivity : ComponentActivity() {
                         try {
                             val saved = withContext(Dispatchers.IO) { apiClient.getAssistantPersona() }
                             assistantVoiceGender.value = saved.voice_gender
+                            assistantVoiceId.value = saved.voice_id
                             assistantEmotionStyle.value = saved.emotion_style
                             assistantResponseWarmth.value = saved.response_warmth.toFloat()
                             assistantNaturalEmotion.value = saved.use_natural_emotion
-                            val voiceApplied = controller.setVoiceGender(saved.voice_gender)
+                            val voiceApplied = if (saved.voice_id != "default") controller.setVoiceId(saved.voice_id) else controller.setVoiceGender(saved.voice_gender)
                             assistantSettingsStatus.value = if (voiceApplied) {
                                 "Assistant settings backend se load ho gayi hain"
                             } else {
@@ -623,11 +630,30 @@ class MainActivity : ComponentActivity() {
                                 GlassPanel {
                                     Text("JARVIS voice & personality", style = MaterialTheme.typography.titleMedium)
                                     Text("Voice gender installed Android speech engine ki available voices se select hota hai. Emotion style AI ke jawab ka tone badalta hai.")
-                                    Text("Voice")
+                                    Text("Installed device voices")
+                                    if (availableVoiceIds.isEmpty()) {
+                                        Text("TTS voices load ho rahi hain ya installed engine ne voice list expose nahi ki. Default voice available rahegi.")
+                                    } else {
+                                        availableVoiceIds.take(12).forEach { voiceId ->
+                                            Button(
+                                                onClick = { assistantVoiceId.value = voiceId },
+                                                enabled = assistantVoiceId.value != voiceId,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text(voiceId) }
+                                        }
+                                    }
+                                    Button(
+                                        onClick = { controller.previewVoice() },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Preview selected voice") }
+                                    Text("Voice gender preference")
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         listOf("male", "female", "neutral").forEach { gender ->
                                             Button(
-                                                onClick = { assistantVoiceGender.value = gender },
+                                                onClick = {
+                                                    assistantVoiceGender.value = gender
+                                                    assistantVoiceId.value = "default"
+                                                },
                                                 enabled = assistantVoiceGender.value != gender,
                                                 modifier = Modifier.weight(1f)
                                             ) { Text(gender.replaceFirstChar { it.uppercase() }) }
@@ -665,13 +691,14 @@ class MainActivity : ComponentActivity() {
                                                         apiClient.updateAssistantPersona(
                                                             ai.jarvis.data.remote.AssistantPersonaRequest(
                                                                 voice_gender = assistantVoiceGender.value,
+                                                                voice_id = assistantVoiceId.value,
                                                                 emotion_style = assistantEmotionStyle.value,
                                                                 response_warmth = assistantResponseWarmth.value.toInt(),
                                                                 use_natural_emotion = assistantNaturalEmotion.value
                                                             )
                                                         )
                                                     }
-                                                    val voiceApplied = controller.setVoiceGender(saved.voice_gender)
+                                                    val voiceApplied = if (saved.voice_id != "default") controller.setVoiceId(saved.voice_id) else controller.setVoiceGender(saved.voice_gender)
                                                     assistantSettingsStatus.value = if (voiceApplied) {
                                                         "Assistant voice aur personality settings save ho gayi hain"
                                                     } else {
