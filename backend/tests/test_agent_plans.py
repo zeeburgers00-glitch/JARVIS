@@ -1,11 +1,7 @@
 import json
 
-import httpx
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
-from app.api import agent_plans as plans_api
 from app.core.agent_factory import AgentFactory
 from app.schemas.agent import AgentCreate
 from app.schemas.agent_plan import AgentPlanCreate
@@ -22,8 +18,6 @@ def _active_agent(factory: AgentFactory) -> str:
 async def test_planner_validates_model_plan_and_agent_allowlist(tmp_path, monkeypatch):
     factory = AgentFactory(str(tmp_path / "agents.sqlite3"))
     agent_id = _active_agent(factory)
-    monkeypatch.setattr(plans_api, "create_plan", lambda payload: None)
-
     from app.core import agent_planner
 
     monkeypatch.setattr(agent_planner, "agent_factory", factory)
