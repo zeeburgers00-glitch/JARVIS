@@ -44,3 +44,27 @@ def test_learning_progress_persists_and_validates():
 def test_learning_progress_rejects_unknown_course():
     response = client.put("/api/v1/learning/courses/not-real/progress", json={"status": "saved"})
     assert response.status_code == 404
+
+
+
+def test_expanded_learning_catalog_includes_requested_course_families():
+    response = client.get("/api/v1/learning/courses")
+    assert response.status_code == 200
+    courses = {item["id"]: item for item in response.json()}
+    expected = {
+        "saad-rashid-youtube-automation", "fabio-morena-faceless-youtube",
+        "think-media", "spocket-dropshipping-101", "hubspot-email-marketing",
+        "google-ai-skills", "coursera-prompt-engineering", "zapier-academy",
+        "openlearn", "saylor-academy", "khan-academy-finance",
+        "adobe-learn", "cme-institute", "binance-academy", "tradingview-education",
+    }
+    assert expected.issubset(courses)
+    assert all(courses[item]["url"].startswith("https://") for item in expected)
+
+
+def test_expanded_catalog_categories_are_filterable():
+    for category in ("youtube", "shopify", "marketing", "ai_automation", "business", "trading_education"):
+        response = client.get("/api/v1/learning/courses", params={"category": category})
+        assert response.status_code == 200
+        assert response.json()
+        assert all(item["category"] == category for item in response.json())
