@@ -59,7 +59,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Alignment
@@ -263,13 +262,43 @@ class MainActivity : ComponentActivity() {
                     addLog(deviceStatus.value)
                     return deviceStatus.value
                 }
+                fun handleInAppNavigation(query: String): String? {
+                    return when (query.trim().lowercase(Locale.ROOT)) {
+                        "agent hub", "agents", "orion agent hub" -> {
+                            screen.value = Screen.Agents
+                            "Opening ORION Agent Hub"
+                        }
+                        "3d editor", "scene editor", "3d scene editor" -> {
+                            screen.value = Screen.Editor
+                            "Opening the 3D Scene Editor"
+                        }
+                        "memory", "private memory" -> {
+                            screen.value = Screen.Memory
+                            "Opening Private Memory"
+                        }
+                        "learning", "learn", "learning lab" -> {
+                            screen.value = Screen.Learning
+                            "Opening Learning Lab"
+                        }
+                        "chat" -> {
+                            screen.value = Screen.Chat
+                            "Opening ORION chat"
+                        }
+                        "settings", "orion settings" -> {
+                            screen.value = Screen.More
+                            "Opening ORION settings"
+                        }
+                        else -> null
+                    }
+                }
                 fun executeLocalVoiceCommand(transcript: String): String? {
                     return when (val command = VoiceCommandParser.parse(transcript)) {
-                        is VoiceCommand.OpenApp -> handleDeviceVoiceCommand(transcript) ?: try {
-                            PhoneCommands.openApp(context, command.query)
-                        } catch (exception: Exception) {
-                            "Could not open ${command.query}: ${exception.message?.take(100) ?: "unknown error"}"
-                        }
+                        is VoiceCommand.OpenApp -> handleInAppNavigation(command.query)
+                            ?: handleDeviceVoiceCommand(transcript) ?: try {
+                                PhoneCommands.openApp(context, command.query)
+                            } catch (exception: Exception) {
+                                "Could not open ${command.query}: ${exception.message?.take(100) ?: "unknown error"}"
+                            }
                         is VoiceCommand.SetAlarm -> PhoneCommands.setAlarm(context, command.hour, command.minute)
                         is VoiceCommand.Volume -> PhoneCommands.adjustVolume(context, command.mode)
                         VoiceCommand.TellTime -> PhoneCommands.currentTimeText()
