@@ -12,6 +12,7 @@ from app.api.learning import router as learning_router
 from app.api.memory import router as memory_router
 from app.api.skills import router as skills_router
 from app.api.tasks import router as tasks_router
+from app.api.tools import router as tools_router
 from app.api.whatsapp import router as whatsapp_router
 from app.api.workflows import router as workflows_router
 from app.core.config import get_settings
@@ -32,6 +33,7 @@ router.include_router(agents_router)
 router.include_router(skills_router)
 router.include_router(workflows_router)
 router.include_router(tasks_router)
+router.include_router(tools_router)
 router.include_router(learning_router)
 router.include_router(memory_router)
 router.include_router(knowledge_router)
@@ -94,7 +96,16 @@ def device_capabilities() -> DeviceCapabilities:
 
 @router.get("/config", tags=["system"])
 def public_config() -> dict[str, object]:
-    return {"api_version": "v1", "features": {"diagnostics": True, "agent_execution": False}}
+    return {
+        "api_version": "v1",
+        "features": {
+            "diagnostics": True,
+            "agent_execution": True,
+            "bounded_tool_gateway": True,
+            "external_actions": False,
+            "device_control": False,
+        },
+    }
 
 
 @router.post("/diagnostics", tags=["diagnostics"])

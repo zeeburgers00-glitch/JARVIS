@@ -92,7 +92,10 @@ def test_device_capabilities() -> None:
 def test_public_config() -> None:
     response = client.get("/api/v1/config")
     assert response.status_code == 200
-    assert response.json()["features"]["agent_execution"] is False
+    assert response.json()["features"]["agent_execution"] is True
+    assert response.json()["features"]["bounded_tool_gateway"] is True
+    assert response.json()["features"]["external_actions"] is False
+    assert response.json()["features"]["device_control"] is False
 
 
 def test_diagnostics_validation() -> None:
