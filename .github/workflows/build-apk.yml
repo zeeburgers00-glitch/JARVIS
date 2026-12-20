@@ -16,6 +16,8 @@ jobs:
   build-and-publish:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      JARVIS_API_BASE_URL: ${{ vars.JARVIS_API_BASE_URL }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,7 +36,7 @@ jobs:
           gradle-version: "8.9"
       - name: Build debug APK
         working-directory: android
-        run: gradle assembleDebug
+        run: gradle assembleDebug -PJARVIS_API_BASE_URL="${JARVIS_API_BASE_URL:-https://localhost.invalid/api/v1/}"
       - name: Prepare mobile APK
         run: |
           mkdir -p release-output
