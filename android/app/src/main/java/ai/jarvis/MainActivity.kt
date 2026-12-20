@@ -227,50 +227,6 @@ class MainActivity : ComponentActivity() {
                 }
                 val deviceController = remember(context) { DeviceActionController(context) }
                 val deviceCapabilities = remember(context) { mutableStateOf(DeviceCapabilitiesProvider(context).read()) }
-                val controller = remember(context) {
-                    VoiceController(
-                        context = context,
-                        onPartialResult = { partialTranscript.value = it },
-                        onFinalResult = { text ->
-                            finalTranscript.value = text
-                            status.value = "Transcript received"
-                            addLog("Heard: $text")
-                            coroutineScope.launch {
-                                isThinking.value = true
-                                val reply = try {
-                                    executeLocalVoiceCommand(text)
-                                        ?: fetchReply(listOf(AiChatMessage("user", text)))
-                                } catch (exception: Exception) {
-                                    "I heard you, but the request failed: ${exception.message?.take(180) ?: "unknown error"}. Check the API connection and model configuration in Settings."
-                                }
-                                isThinking.value = false
-                                lastReply.value = reply
-                                addLog("ORION AI: ${reply.take(160)}")
-                                controllerHolder[0]?.speak(reply.take(900))
-                            }
-                        },
-                        onError = { code ->
-                            error.value = when (code) {
-                                android.speech.SpeechRecognizer.ERROR_AUDIO -> "Microphone audio error. Check your microphone and try again."
-                                android.speech.SpeechRecognizer.ERROR_CLIENT -> "Speech service could not start. Restart voice input and try again."
-                                android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is required. Enable it in Android settings."
-                                android.speech.SpeechRecognizer.ERROR_NETWORK,
-                                android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech recognition network error. Check your internet connection."
-                                android.speech.SpeechRecognizer.ERROR_NO_MATCH -> "No speech was recognized. Speak clearly and try again."
-                                android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech service is busy. Wait a moment and try again."
-                                android.speech.SpeechRecognizer.ERROR_SERVER -> "The speech recognition service returned an error."
-                                android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected. Tap ON and speak."
-                                else -> "Speech recognition failed (code $code). Check microphone permission and speech services."
-                            }
-                            isListeningUi.value = false
-                            addLog("Speech recognition error: $code")
-                        },
-                        onReady = { listening ->
-                            isListeningUi.value = listening
-                            status.value = if (listening) "Listening…" else "Not listening"
-                        }
-                    ).also { controllerHolder[0] = it }
-                }
                 fun handleDeviceVoiceCommand(command: String): String? {
                     val normalized = command.lowercase(Locale.ROOT)
                     val action = when {
@@ -325,6 +281,50 @@ class MainActivity : ComponentActivity() {
                             "Flashlight voice control is not enabled in this build."
                         VoiceCommand.None -> handleDeviceVoiceCommand(transcript)
                     }
+                }
+                val controller = remember(context) {
+                    VoiceController(
+                        context = context,
+                        onPartialResult = { partialTranscript.value = it },
+                        onFinalResult = { text ->
+                            finalTranscript.value = text
+                            status.value = "Transcript received"
+                            addLog("Heard: $text")
+                            coroutineScope.launch {
+                                isThinking.value = true
+                                val reply = try {
+                                    executeLocalVoiceCommand(text)
+                                        ?: fetchReply(listOf(AiChatMessage("user", text)))
+                                } catch (exception: Exception) {
+                                    "I heard you, but the request failed: ${exception.message?.take(180) ?: "unknown error"}. Check the API connection and model configuration in Settings."
+                                }
+                                isThinking.value = false
+                                lastReply.value = reply
+                                addLog("ORION AI: ${reply.take(160)}")
+                                controllerHolder[0]?.speak(reply.take(900))
+                            }
+                        },
+                        onError = { code ->
+                            error.value = when (code) {
+                                android.speech.SpeechRecognizer.ERROR_AUDIO -> "Microphone audio error. Check your microphone and try again."
+                                android.speech.SpeechRecognizer.ERROR_CLIENT -> "Speech service could not start. Restart voice input and try again."
+                                android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is required. Enable it in Android settings."
+                                android.speech.SpeechRecognizer.ERROR_NETWORK,
+                                android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech recognition network error. Check your internet connection."
+                                android.speech.SpeechRecognizer.ERROR_NO_MATCH -> "No speech was recognized. Speak clearly and try again."
+                                android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech service is busy. Wait a moment and try again."
+                                android.speech.SpeechRecognizer.ERROR_SERVER -> "The speech recognition service returned an error."
+                                android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected. Tap ON and speak."
+                                else -> "Speech recognition failed (code $code). Check microphone permission and speech services."
+                            }
+                            isListeningUi.value = false
+                            addLog("Speech recognition error: $code")
+                        },
+                        onReady = { listening ->
+                            isListeningUi.value = listening
+                            status.value = if (listening) "Listening…" else "Not listening"
+                        }
+                    ).also { controllerHolder[0] = it }
                 }
                 fun startVoice() {
                     val granted = ContextCompat.checkSelfPermission(
