@@ -525,7 +525,13 @@ class MainActivity : ComponentActivity() {
                                     )
                                     OrionHudReadout(
                                         "AI LINK",
-                                        if (hasSavedAiKey.value && allowCloudForRequest.value) "CONNECTED" else if (isConfiguredBackendUrl(apiBaseUrl.value)) "BACKEND" else "OFFLINE",
+                                        when {
+                                            hasSavedAiKey.value && allowCloudForRequest.value -> "API ON"
+                                            hasSavedAiKey.value -> "API READY"
+                                            apiConnectionStatus.value.startsWith("Connected") -> "BACKEND UP"
+                                            isConfiguredBackendUrl(apiBaseUrl.value) -> "BACKEND"
+                                            else -> "OFFLINE"
+                                        },
                                         Color(0xFF8CEBFF),
                                         Modifier.weight(1f)
                                     )
