@@ -841,13 +841,13 @@ class MainActivity : ComponentActivity() {
                                         deviceStatus.value = if (deviceController.openDisplaySettings()) "Opened display settings" else "Could not open display settings"
                                     }, enabled = deviceController.canOpenDisplaySettings()) { Text("Open Display settings") }
                                     Button(onClick = {
-                                        deviceStatus.value = if (deviceController.openAppSettings()) "Opened ORION AI app settings" else "Could not open JARVIS app settings"
+                                        deviceStatus.value = if (deviceController.openAppSettings()) "Opened ORION AI app settings" else "Could not open ORION AI app settings"
                                     }, enabled = deviceController.canOpenAppSettings()) { Text("Open ORION AI app settings") }
                                     Button(onClick = {
                                         deviceStatus.value = if (deviceController.openSoundSettings()) "Opened sound settings" else "Could not open sound settings"
                                     }, enabled = deviceController.canOpenSoundSettings()) { Text("Open sound settings") }
                                     Button(onClick = {
-                                        deviceStatus.value = if (deviceController.openNotificationSettings()) "Opened JARVIS notification settings" else "Could not open notification settings"
+                                        deviceStatus.value = if (deviceController.openNotificationSettings()) "Opened ORION AI notification settings" else "Could not open notification settings"
                                     }, enabled = deviceController.canOpenNotificationSettings()) { Text("Open notification settings") }
                                 }
                                 GlassPanel {
