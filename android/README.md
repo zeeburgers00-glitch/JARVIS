@@ -1,4 +1,4 @@
-# Android client
+# ORION AI — Android client
 
 The Android client is a Kotlin + Jetpack Compose application targeting Android SDK 35 (minimum SDK 26), built with JDK 17 and Gradle.
 
@@ -8,7 +8,16 @@ The Android client is a Kotlin + Jetpack Compose application targeting Android S
 - Room database foundation for a local device profile.
 - On-demand Android speech recognition and TextToSpeech adapters, with runtime microphone permission handling.
 - Android Photo Picker and on-device Latin-script OCR using ML Kit.
-- Device capability summary and explicit shortcuts to Android-owned settings screens. JARVIS does not silently toggle protected system settings.
+- Device capability summary and explicit shortcuts to Android-owned settings screens. ORION AI does not silently toggle protected system settings.
+
+
+## ORION AI branding and crimson energy orb
+
+The installed app display name is **ORION AI**. Its original launcher mark and vector brand lockup use a crimson energy sphere with orbit trails and sparks. The home-screen assistant orb is a native Jetpack Compose Canvas animation: the rings counter-rotate, energy particles orbit, and the sphere pulses faster while listening or thinking. This is an original visual treatment inspired by the red energy mood of Free Fire Orion's Crimson Crush; it does not include Free Fire character artwork, game assets, or game code.
+
+- Brand logo: `../docs/assets/orion-ai-logo.svg`
+- Branded CI APK artifacts: `ORION-AI-debug.apk` and `ORION-AI-release.apk`
+- The release variant may be unsigned unless the documented release signing environment variables are configured.
 
 ## Liquid Glass UI
 
@@ -33,6 +42,6 @@ The default API URL is a deliberately non-routable placeholder. To set a backend
 
 The in-app settings screen can override the endpoint. Use HTTPS for non-loopback endpoints. HTTP is limited in app configuration and Android Network Security Configuration to exact app-local `localhost` and `127.0.0.1` endpoints in release builds; debug builds additionally allow a literal private-LAN address (paired with the backend's `JARVIS_ALLOW_INSECURE_LAN=true` opt-in) for phone-on-same-Wi-Fi use — see `../docs/MOBILE_SETUP.md`. The Android emulator must use HTTPS to reach a backend running on the host computer. A ready-made installable APK is published by the `build-apk` workflow to the rolling mobile GitHub Release, so no local build is needed just to try the app.
 
-The debug APK and unsigned release APK are generated under `app/build/outputs/apk/`. CI uploads both variants as the `jarvis-android-apks` artifact for 14 days. Release signing is configured through the `JARVIS_RELEASE_STORE_FILE`, `JARVIS_RELEASE_STORE_PASSWORD`, `JARVIS_RELEASE_KEY_ALIAS`, and `JARVIS_RELEASE_KEY_PASSWORD` environment variables; without all four, the release APK remains unsigned. Never commit signing files or passwords.
+The debug APK and unsigned release APK are generated under `app/build/outputs/apk/`. CI uploads both variants as the `orion-ai-android-apks` artifact for 14 days. Release signing is configured through the `JARVIS_RELEASE_STORE_FILE`, `JARVIS_RELEASE_STORE_PASSWORD`, `JARVIS_RELEASE_KEY_ALIAS`, and `JARVIS_RELEASE_KEY_PASSWORD` environment variables; without all four, the release APK remains unsigned. Never commit signing files or passwords.
 
 Physical-device validation is still required for voice, OCR, Keystore persistence, backend token transport, device registration, screen layouts, and low-memory performance. See `../docs/PHASE_10_RELEASE.md`.
