@@ -28,6 +28,10 @@ class SkillCreate(BaseModel):
     required_permissions: list[SkillPermission] = Field(default_factory=list, max_length=6)
     input_schema: dict[str, object] = Field(default_factory=dict)
     runtime_tool_id: RuntimeTool | None = None
+    # Imported Agent Skills are stored as inert instructions; registration never executes them.
+    instructions: str | None = Field(default=None, max_length=50000)
+    source_url: str | None = Field(default=None, max_length=2048, pattern=r"^https://")
+    source_license: str | None = Field(default=None, max_length=80)
 
 
 class SkillRecord(SkillCreate):
