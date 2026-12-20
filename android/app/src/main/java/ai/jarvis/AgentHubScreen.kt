@@ -1,6 +1,8 @@
 package ai.jarvis
 
 import ai.jarvis.data.remote.AgentInferenceRequest
+import ai.jarvis.data.remote.AgentRunCreateRequest
+import ai.jarvis.data.remote.AgentRunStepRequest
 import ai.jarvis.data.remote.AgentRecordResponse
 import ai.jarvis.data.remote.AgentTemplateResponse
 import ai.jarvis.data.remote.JarvisApi
@@ -53,6 +55,12 @@ fun AgentHubScreen(api: JarvisApi, onBack: () -> Unit) {
     val status = remember { mutableStateOf("Connecting to ORION agent services…") }
     val busy = remember { mutableStateOf(false) }
     val allowCloud = remember { mutableStateOf(false) }
+    val pipelineAgentOneId = remember { mutableStateOf("") }
+    val pipelineAgentTwoId = remember { mutableStateOf("") }
+    val pipelineToolOne = remember { mutableStateOf("text.trim") }
+    val pipelineToolTwo = remember { mutableStateOf("text.uppercase") }
+    val pipelineOutput = remember { mutableStateOf("") }
+    val pipelineTools = listOf("text.trim", "text.uppercase", "text.lowercase", "text.slugify")
     val scope = rememberCoroutineScope()
 
     suspend fun reload() {
@@ -66,6 +74,13 @@ fun AgentHubScreen(api: JarvisApi, onBack: () -> Unit) {
         if (selectedAgentId.value !in activeIds) {
             selectedAgentId.value = activeIds.firstOrNull().orEmpty()
         }
+        if (pipelineAgentOneId.value !in activeIds) {
+            pipelineAgentOneId.value = activeIds.firstOrNull().orEmpty()
+        }
+        if (pipelineAgentTwoId.value !in activeIds) {
+            pipelineAgentTwoId.value = activeIds.getOrNull(1)?.takeIf { it != pipelineAgentOneId.value }
+                ?: activeIds.firstOrNull().orEmpty()
+        }
         status.value = "Backend connected · ${loadedTemplates.size} specialist templates · ${loadedAgents.size} saved agents"
     }
 
@@ -75,6 +90,18 @@ fun AgentHubScreen(api: JarvisApi, onBack: () -> Unit) {
         } catch (exception: Exception) {
             status.value = "Agent Hub could not connect: ${exception.message?.take(150) ?: "check backend URL and token in Settings"}"
         }
+    }
+
+    val activeAgents = agents.filter { it.status == "active" }
+    fun nextPipelineAgent(currentId: String, excludedId: String): String {
+        val choices = activeAgents.filter { it.id != excludedId }
+        if (choices.isEmpty()) return currentId
+        val currentIndex = choices.indexOfFirst { it.id == currentId }
+        return choices[(currentIndex + 1).mod(choices.size)].id
+    }
+    fun nextPipelineTool(current: String): String {
+        val index = pipelineTools.indexOf(current).coerceAtLeast(-1)
+        return pipelineTools[(index + 1).mod(pipelineTools.size)]
     }
 
     Column(
@@ -284,6 +311,112 @@ fun AgentHubScreen(api: JarvisApi, onBack: () -> Unit) {
                 )
             }
         }
+
+        Text("VERIFIED MULTI-AGENT PIPELINE", color = Color(0xFFFF8297), fontWeight = FontWeight.Bold)
+        Text(
+            "Pass verified text from one specialist to another. Both steps are checked by the backend before the next step can continue.",
+            color = Color(0xFFBAC3D4),
+            fontSize = 11.sp
+        )
+        val firstPipelineAgent = activeAgents.firstOrNull { it.id == pipelineAgentOneId.value }
+        val secondPipelineAgent = activeAgents.firstOrNull { it.id == pipelineAgentTwoId.value }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(
+                enabled = activeAgents.size >= 2 && !busy.value,
+                onClick = {
+                    pipelineAgentOneId.value = nextPipelineAgent(pipelineAgentOneId.value, pipelineAgentTwoId.value)
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("STEP 1 · ${firstPipelineAgent?.name ?: "Select agent"}", color = Color(0xFFFFA4B4))
+            }
+            TextButton(
+                enabled = activeAgents.size >= 2 && !busy.value,
+                onClick = {
+                    pipelineAgentTwoId.value = nextPipelineAgent(pipelineAgentTwoId.value, pipelineAgentOneId.value)
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("STEP 2 · ${secondPipelineAgent?.name ?: "Select agent"}", color = Color(0xFFFFA4B4))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(
+                enabled = !busy.value,
+                onClick = { pipelineToolOne.value = nextPipelineTool(pipelineToolOne.value) },
+                modifier = Modifier.weight(1f)
+            ) { Text("Tool 1: ${pipelineToolOne.value.removePrefix("text.")}", color = Color.White) }
+            TextButton(
+                enabled = !busy.value,
+                onClick = { pipelineToolTwo.value = nextPipelineTool(pipelineToolTwo.value) },
+                modifier = Modifier.weight(1f)
+            ) { Text("Tool 2: ${pipelineToolTwo.value.removePrefix("text.")}", color = Color.White) }
+        }
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !busy.value && activeAgents.size >= 2 &&
+                firstPipelineAgent != null && secondPipelineAgent != null &&
+                firstPipelineAgent.id != secondPipelineAgent.id && taskInput.value.isNotBlank(),
+            onClick = {
+                val first = firstPipelineAgent ?: return@Button
+                val second = secondPipelineAgent ?: return@Button
+                scope.launch {
+                    busy.value = true
+                    pipelineOutput.value = ""
+                    try {
+                        val result = api.runAgentPipeline(
+                            AgentRunCreateRequest(
+                                steps = listOf(
+                                    AgentRunStepRequest(
+                                        agent_id = first.id,
+                                        tool_id = pipelineToolOne.value,
+                                        input_text = taskInput.value.trim()
+                                    ),
+                                    AgentRunStepRequest(
+                                        agent_id = second.id,
+                                        tool_id = pipelineToolTwo.value
+                                    )
+                                )
+                            )
+                        )
+                        val finalResult = result.steps.lastOrNull()?.task?.result?.get("text")?.toString()
+                        val verification = result.steps.joinToString("\n") { step ->
+                            "Step ${step.position}: ${step.task.status} · verified=${step.task.verified}"
+                        }
+                        pipelineOutput.value = buildString {
+                            append("Run status: ${result.status}\n")
+                            append(verification)
+                            if (!result.error.isNullOrBlank()) append("\nStopped: ${result.error}")
+                            if (!finalResult.isNullOrBlank()) append("\n\nFinal output:\n${finalResult}")
+                        }
+                        status.value = "Multi-agent run ${result.status} · ${result.steps.size} verified steps"
+                    } catch (exception: Exception) {
+                        pipelineOutput.value = "Pipeline failed: ${exception.message?.take(220) ?: "check backend connection"}"
+                    } finally {
+                        busy.value = false
+                    }
+                }
+            }
+        ) { Text("RUN 2-AGENT PIPELINE") }
+        if (pipelineOutput.value.isNotBlank()) {
+            Surface(
+                color = Color(0xFF171B2C),
+                shape = RoundedCornerShape(16.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x66FF7186))
+            ) {
+                Text(
+                    pipelineOutput.value,
+                    modifier = Modifier.padding(14.dp),
+                    color = Color(0xFFF0F3FA),
+                    fontSize = 12.sp
+                )
+            }
+        }
+        Text(
+            "Pipeline uses only text.trim, uppercase, lowercase, and slugify. These operations return text so each verified result can safely feed the next step.",
+            color = Color(0xFF8794AA),
+            fontSize = 10.sp
+        )
         Spacer(Modifier.height(12.dp))
         Text(
             "Safety boundary: specialists perform text inference only. The current gateway does not give them unrestricted device, shell, filesystem, browser, account, or background-control access.",
