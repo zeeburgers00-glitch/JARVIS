@@ -152,7 +152,41 @@ data class AgentInferenceResponse(
     val content: String
 )
 
+data class AgentRunStepRequest(
+    val agent_id: String,
+    val tool_id: String,
+    val input_text: String? = null
+)
+data class AgentRunCreateRequest(val steps: List<AgentRunStepRequest>)
+data class AgentRunTaskResponse(
+    val task_id: String,
+    val agent_id: String,
+    val tool_id: String,
+    val status: String,
+    val created_at: String = "",
+    val updated_at: String = "",
+    val result: Map<String, Any>? = null,
+    val error: String? = null,
+    val verified: Boolean = false
+)
+data class AgentRunStepResponse(
+    val position: Int,
+    val agent_id: String,
+    val task: AgentRunTaskResponse
+)
+data class AgentRunResponse(
+    val run_id: String,
+    val status: String,
+    val steps: List<AgentRunStepResponse>,
+    val error: String? = null
+)
+
 interface JarvisApi {
+    @POST("agent-runs")
+    suspend fun runAgentPipeline(
+        @Body request: AgentRunCreateRequest
+    ): AgentRunResponse
+
     @GET("agents/templates")
     suspend fun agentTemplates(): List<AgentTemplateResponse>
 
