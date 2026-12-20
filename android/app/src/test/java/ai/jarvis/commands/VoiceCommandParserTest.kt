@@ -61,6 +61,19 @@ class VoiceCommandParserTest {
         )
     }
 
+
+    @Test
+    fun parsesInAppNavigationShortcuts() {
+        assertEquals(
+            VoiceCommand.OpenApp("agent hub"),
+            VoiceCommandParser.parse("Open Agent Hub")
+        )
+        assertEquals(
+            VoiceCommand.OpenApp("3d editor"),
+            VoiceCommandParser.parse("Open 3D Editor")
+        )
+    }
+
     @Test
     fun unknownPhraseFallsBackToAi() {
         assertEquals(VoiceCommand.None, VoiceCommandParser.parse("Explain quantum computing"))
