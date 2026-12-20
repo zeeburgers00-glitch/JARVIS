@@ -260,6 +260,51 @@ class MainActivity : ComponentActivity() {
                 val accessibilityBridge = remember(context) { AccessibilityControlBridge(context) }
                 val accessibilityEnabled = remember(context) { mutableStateOf(accessibilityBridge.isEnabled()) }
                 val deviceCapabilities = remember(context) { mutableStateOf(DeviceCapabilitiesProvider(context).read()) }
+                val pendingTorch = remember { mutableStateOf<Boolean?>(null) }
+                val pendingContactName = remember { mutableStateOf<String?>(null) }
+                val torchPermissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    val requestedState = pendingTorch.value
+                    pendingTorch.value = null
+                    if (granted && requestedState != null) {
+                        val result = PhoneCommands.setTorch(context, requestedState)
+                        lastReply.value = result
+                        addLog("Local action: $result")
+                        controllerHolder[0]?.speak(result, recentEmotionLabel.value, languageTag.value)
+                    } else if (!granted) {
+                        val result = "CAMERA permission denied; torch was not changed."
+                        lastReply.value = result
+                        controllerHolder[0]?.speak(result, "neutral", languageTag.value)
+                    }
+                }
+                val contactsPermissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    val name = pendingContactName.value
+                    pendingContactName.value = null
+                    val result = if (granted && !name.isNullOrBlank()) {
+                        val contact = PhoneCommands.findContact(context, name)
+                        if (contact == null) {
+                            "Contact $name nahi mila."
+                        } else {
+                            try {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(contact.second)}"))
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                                "Dialer khol diya hai: ${contact.first}. Call karne se pehle number check kar lo."
+                            } catch (exception: Exception) {
+                                "Dialer nahi khul saka: ${exception.message?.take(80) ?: "unknown error"}"
+                            }
+                        }
+                    } else {
+                        "Contacts permission denied; contact access nahi kiya."
+                    }
+                    lastReply.value = result
+                    addLog("Local action: $result")
+                    controllerHolder[0]?.speak(result, recentEmotionLabel.value, languageTag.value)
+                }
                 val controller = remember(context) {
                     VoiceController(
                         context = context,
@@ -279,14 +324,18 @@ class MainActivity : ComponentActivity() {
                                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                                             PhoneCommands.setTorch(context, true)
                                         } else {
-                                            "Torch permission chahiye. Device Console khol kar CAMERA permission allow karo, phir dobara bolo."
+                                            pendingTorch.value = true
+                                            torchPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                            "Torch on karne ke liye Android CAMERA permission maangi hai."
                                         }
                                     }
                                     VoiceCommand.TorchOff -> {
                                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                                             PhoneCommands.setTorch(context, false)
                                         } else {
-                                            "Torch permission abhi enabled nahi. Device Console mein CAMERA permission allow karo."
+                                            pendingTorch.value = false
+                                            torchPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                            "Torch off karne ke liye CAMERA permission maangi hai."
                                         }
                                     }
                                     is VoiceCommand.Volume -> PhoneCommands.adjustVolume(context, command.mode)
@@ -300,7 +349,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                     is VoiceCommand.CallContact -> {
                                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-                                            "Contacts permission Android Settings mein allow karo, phir contact ko dobara call karne ko bolo."
+                                            pendingContactName.value = command.name
+                                            contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                                            "Contact dhoondhne ke liye Contacts permission maangi hai."
                                         } else {
                                             val contact = PhoneCommands.findContact(context, command.name)
                                             if (contact == null) {
