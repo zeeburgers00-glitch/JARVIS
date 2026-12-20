@@ -577,10 +577,11 @@ class MainActivity : ComponentActivity() {
                                     }
                                     Switch(
                                         checked = allowCloudForRequest.value,
+                                        enabled = hasSavedAiKey.value,
                                         onCheckedChange = {
-                                             allowCloudForRequest.value = it
-                                             providerApiConsentStore.setEnabled(it)
-                                         }
+                                            allowCloudForRequest.value = it
+                                            providerApiConsentStore.setEnabled(it)
+                                        }
                                     )
                                 }
                                 if (!hasSavedAiKey.value && !isConfiguredBackendUrl(apiBaseUrl.value)) {
@@ -729,10 +730,11 @@ class MainActivity : ComponentActivity() {
                                         }
                                         Switch(
                                             checked = allowCloudForRequest.value,
+                                            enabled = hasSavedAiKey.value,
                                             onCheckedChange = {
-                                             allowCloudForRequest.value = it
-                                             providerApiConsentStore.setEnabled(it)
-                                         }
+                                                allowCloudForRequest.value = it
+                                                providerApiConsentStore.setEnabled(it)
+                                            }
                                         )
                                     }
                                     OutlinedTextField(
