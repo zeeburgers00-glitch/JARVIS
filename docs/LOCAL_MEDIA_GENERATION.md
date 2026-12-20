@@ -8,7 +8,7 @@ JARVIS includes an optional bridge to [ComfyUI](https://github.com/Comfy-Org/Com
 - FastAPI accepts only a media type and prompt; clients cannot submit arbitrary workflow JSON.
 - The backend loads owner-configured workflow files and replaces only the exact `__JARVIS_PROMPT__` placeholder.
 - The bridge calls a ComfyUI server bound to loopback only (`127.0.0.1`, `localhost`, or `::1`).
-- The app can poll a generation ID and display output filenames. Files are saved by ComfyUI in its configured output folder.
+- The app can poll a generation ID and display output filenames; the generated media remains in ComfyUI's configured output folder. Files are saved by ComfyUI in its configured output folder.
 
 ## Setup
 
