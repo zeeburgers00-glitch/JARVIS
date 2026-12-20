@@ -48,7 +48,11 @@ def _tool_call_response(tool_name="text_word_count", arguments=None):
                     "type": "function",
                     "function": {
                         "name": tool_name,
-                        "arguments": json.dumps(arguments or {"input_text": "JARVIS builds agents"}),
+                        "arguments": json.dumps(
+                            {"input_text": "JARVIS builds agents"}
+                            if arguments is None
+                            else arguments
+                        ),
                     },
                 }],
             }
@@ -122,6 +126,8 @@ def test_agent_run_executes_only_allowlisted_tool_and_verifies_result(tmp_path, 
     assert runtime.get(body["tool_executions"][0]["task_id"]).status == "succeeded"
     assert requests[0]["tool_choice"] == "auto"
     assert requests[1]["tool_choice"] == "none"
+    assert requests[1]["messages"][-1]["role"] == "tool"
+    assert requests[1]["messages"][-1]["content"] == '{"word_count": 3}'
     assert any(
         item["function"]["name"] == "text_word_count"
         for item in requests[0]["tools"]
@@ -262,4 +268,56 @@ def test_agent_run_local_only_never_selects_cloud(tmp_path, monkeypatch):
 
     assert response.status_code == 503
     assert "blocked" in response.json()["detail"].lower()
+    assert runtime.list() == []
+
+
+
+def test_agent_run_rejects_tool_batch_larger_than_remaining_budget(tmp_path, monkeypatch):
+    client, agents, runtime = _client(
+        tmp_path,
+        monkeypatch,
+        Settings(local_model_enabled=True, local_model_id="tiny-local"),
+    )
+    agent_id = _active_agent(agents)
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            first = _tool_call_response()["choices"][0]["message"]["tool_calls"][0]
+            second = {
+                **first,
+                "id": "call_2",
+                "function": {
+                    "name": "text_character_count",
+                    "arguments": json.dumps({"input_text": "second"}),
+                },
+            }
+            return {"choices": [{"message": {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [first, second],
+            }}]}
+
+    class FakeClient:
+        def __init__(self, timeout):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, *args, **kwargs):
+            return FakeResponse()
+
+    monkeypatch.setattr(agents_api.httpx, "AsyncClient", FakeClient)
+    response = client.post(
+        f"/api/v1/agents/{agent_id}/run",
+        json={"input_text": "Use at most one tool.", "max_tool_calls": 1},
+    )
+
+    assert response.status_code == 502
     assert runtime.list() == []
