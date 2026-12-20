@@ -69,14 +69,14 @@ object DirectAiClient {
             "gemini",
             "Google Gemini",
             "https://generativelanguage.googleapis.com/v1beta/openai",
-            "gemini-2.5-flash",
+            "gemini-3.8-flash",
             "https://aistudio.google.com/app/apikey"
         ),
         AiProviderPreset(
             "openai",
             "OpenAI",
             "https://api.openai.com/v1",
-            "gpt-4.1-mini",
+            "gpt-6.2-sol",
             "https://platform.openai.com/api-keys"
         ),
         AiProviderPreset(
@@ -89,8 +89,8 @@ object DirectAiClient {
         AiProviderPreset(
             "deepseek",
             "DeepSeek",
-            "https://api.deepseek.com/v1",
-            "deepseek-chat",
+            "https://api.deepseek.com",
+            "deepseek-flash",
             "https://platform.deepseek.com/api_keys"
         )
     )
@@ -124,6 +124,10 @@ object DirectAiClient {
                         put("include_reasoning", false)
                         put("temperature", 0.4)
                         put("max_completion_tokens", 1200)
+                    }
+                    preset.id == "openai" -> {
+                        put("reasoning_effort", "medium")
+                        put("max_completion_tokens", 1600)
                     }
                     else -> {
                         put("temperature", 0.4)
