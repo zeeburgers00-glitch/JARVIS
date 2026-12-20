@@ -48,9 +48,6 @@ class DirectAiClientMessageTest {
 
         assertEquals(messages, prepareProviderMessages(messages, groqGptOss))
     }
-}
-
-
     @Test
     fun exposesFiveDistinctProviderProfilesWithKeyPortals() {
         val presets = DirectAiClient.presets
@@ -65,3 +62,4 @@ class DirectAiClientMessageTest {
     fun doesNotShipInventedOpenAiModelIdentifier() {
         assertEquals("gpt-4.1-mini", DirectAiClient.presetById("openai").model)
     }
+}
