@@ -71,6 +71,14 @@ Run tests with `pytest -q` from the `backend/` directory.
 
 The installed Android application is named **ORION AI** and uses an original crimson-orb launcher icon and animated home-screen energy sphere. The moving orb is built with Jetpack Compose and accelerates while listening or thinking. The home screen also includes an original crimson sci-fi sentinel/warrior silhouette inspired by futuristic battle-royale aesthetics; it does not include or redistribute Free Fire character artwork. The Android package ID remains `ai.jarvis` to preserve install/update compatibility.
 
+## ORION sci-fi command deck and provider connections
+
+The Android 0.4.5 command deck uses an original crimson/cyan HUD, animated guardian core, live voice/API/agent readouts, and touch-friendly navigation panels for Chat, Agent Hub, Memory, 3D Workshop, Settings, Activity Log, and Learning Lab.
+
+The direct Android AI client includes selectable OpenAI-compatible profiles for Groq, Google Gemini, OpenAI, OpenRouter, and DeepSeek. Each provider has its own endpoint/model profile and key-console link. API keys are stored separately per provider using Android Keystore AES-GCM encryption; switching providers no longer overwrites or accidentally reuses another provider's key. Existing single-provider keys are migrated to the provider that was selected when they were saved. The app never ships with embedded user API keys: the owner must create/paste their own provider credential once. Cloud access remains opt-in and the provider switch is disabled until the selected provider has a saved key.
+
+The current default profile IDs are configuration defaults, not a guarantee of provider uptime, free quota, or continued model availability. Users can update provider/model configuration in future releases as vendors change their APIs. Direct client requests require internet access and the provider's own account/quota. Physical-device acceptance is still required for microphone, speech, provider connectivity, and screen layout.
+
 ## Android Agent Hub
 
 The Android **Agent Hub** connects to the real backend agent APIs:

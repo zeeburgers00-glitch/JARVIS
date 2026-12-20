@@ -13,7 +13,8 @@ data class AiProviderPreset(
     val id: String,
     val displayName: String,
     val baseUrl: String,
-    val model: String
+    val model: String,
+    val keyPortalUrl: String
 )
 
 /**
@@ -50,9 +51,10 @@ internal fun prepareProviderMessages(
 /**
  * Calls an OpenAI-compatible provider directly from the phone using the
  * user's own API key (stored encrypted in AiApiKeyStore, never in code).
- * This is the personal-use "API lagi hui" mode: paste a free Groq/Gemini
- * key once in Settings and voice/chat replies work without a PC server.
- * For a Play Store release, move keys behind the backend server instead.
+ * This is the personal-use direct API mode: choose a supported provider,
+ * save its own key in Android Keystore, and use voice/chat without a PC server.
+ * Provider accounts, quotas, and pricing are controlled by each vendor; this
+ * app does not embed keys or imply that a provider account is pre-authenticated.
  */
 object DirectAiClient {
     val presets: List<AiProviderPreset> = listOf(
@@ -60,19 +62,36 @@ object DirectAiClient {
             "groq",
             "Groq Cloud",
             "https://api.groq.com/openai/v1",
-            "openai/gpt-oss-120b"
+            "openai/gpt-oss-120b",
+            "https://console.groq.com/keys"
         ),
         AiProviderPreset(
             "gemini",
             "Google Gemini",
             "https://generativelanguage.googleapis.com/v1beta/openai",
-            "gemini-3.8-flash"
+            "gemini-3.8-flash",
+            "https://aistudio.google.com/app/apikey"
         ),
         AiProviderPreset(
             "openai",
             "OpenAI",
             "https://api.openai.com/v1",
-            "gpt-6-luna"
+            "gpt-6.2-sol",
+            "https://platform.openai.com/api-keys"
+        ),
+        AiProviderPreset(
+            "openrouter",
+            "OpenRouter",
+            "https://openrouter.ai/api/v1",
+            "openai/gpt-oss-120b",
+            "https://openrouter.ai/keys"
+        ),
+        AiProviderPreset(
+            "deepseek",
+            "DeepSeek",
+            "https://api.deepseek.com",
+            "deepseek-flash",
+            "https://platform.deepseek.com/api_keys"
         )
     )
 
@@ -100,19 +119,19 @@ object DirectAiClient {
             .put("messages", jsonMessages)
             .apply {
                 when {
-                    preset.id == "openai" -> {
-                        put("reasoning_effort", "none")
-                        put("max_completion_tokens", 1200)
-                    }
-                    preset.model.startsWith("openai/gpt-oss") -> {
+                    preset.model.startsWith("openai/gpt-oss") && preset.id == "groq" -> {
                         put("reasoning_effort", "medium")
                         put("include_reasoning", false)
                         put("temperature", 0.4)
-                        put("max_completion_tokens", 700)
+                        put("max_completion_tokens", 1200)
+                    }
+                    preset.id == "openai" -> {
+                        put("reasoning_effort", "medium")
+                        put("max_completion_tokens", 1600)
                     }
                     else -> {
                         put("temperature", 0.4)
-                        put("max_tokens", 700)
+                        put("max_tokens", 1200)
                     }
                 }
             }

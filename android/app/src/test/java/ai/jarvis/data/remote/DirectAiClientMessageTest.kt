@@ -9,7 +9,8 @@ class DirectAiClientMessageTest {
         id = "groq",
         displayName = "Groq Cloud",
         baseUrl = "https://api.groq.com/openai/v1",
-        model = "openai/gpt-oss-120b"
+        model = "openai/gpt-oss-120b",
+        keyPortalUrl = "https://console.groq.com/keys"
     )
 
     @Test
@@ -46,5 +47,19 @@ class DirectAiClientMessageTest {
         val messages = listOf(AiChatMessage("user", "Hello."))
 
         assertEquals(messages, prepareProviderMessages(messages, groqGptOss))
+    }
+    @Test
+    fun exposesFiveDistinctProviderProfilesWithKeyPortals() {
+        val presets = DirectAiClient.presets
+
+        assertEquals(setOf("groq", "gemini", "openai", "openrouter", "deepseek"), presets.map { it.id }.toSet())
+        assertTrue(presets.all { it.baseUrl.startsWith("https://") })
+        assertTrue(presets.all { it.keyPortalUrl.startsWith("https://") })
+        assertEquals(5, presets.map { it.id }.distinct().size)
+    }
+
+    @Test
+    fun usesCurrentOpenAiModelProfile() {
+        assertEquals("gpt-6.2-sol", DirectAiClient.presetById("openai").model)
     }
 }

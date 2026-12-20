@@ -160,7 +160,7 @@ class MainActivity : ComponentActivity() {
                 val apiConnectionStatus = remember { mutableStateOf("Backend connection not tested") }
                 val aiKeyInput = remember { mutableStateOf("") }
                 val selectedProviderId = remember { mutableStateOf(aiKeyStore.readProvider()) }
-                val hasSavedAiKey = remember { mutableStateOf(aiKeyStore.readKey() != null) }
+                val hasSavedAiKey = remember { mutableStateOf(aiKeyStore.readKey(selectedProviderId.value) != null) }
                 val aiKeyStatus = remember {
                     mutableStateOf(
                         if (hasSavedAiKey.value) "API key is saved" else "No provider API key saved. Add one in Settings or configure the backend."
@@ -205,10 +205,12 @@ class MainActivity : ComponentActivity() {
                 // One brain for voice + chat: direct provider key first (personal
                 // API mode), otherwise the configured backend server.
                 suspend fun fetchReply(history: List<AiChatMessage>): String {
-                    val key = aiKeyStore.readKey()
-                    if (shouldUseDirectProvider(!key.isNullOrBlank(), allowCloudForRequest.value)) {
-                        val providerKey = key ?: throw IllegalStateException("No provider API key is saved")
-                        val preset = DirectAiClient.presetById(aiKeyStore.readProvider())
+                    val preset = DirectAiClient.presetById(selectedProviderId.value)
+                    val key = aiKeyStore.readKey(selectedProviderId.value)
+                    if (allowCloudForRequest.value) {
+                        val providerKey = key ?: throw IllegalStateException(
+                            "No API key saved for ${preset.displayName}. Open Settings, save its key, then try again."
+                        )
                         val messages = listOf(AiChatMessage("system", JARVIS_SYSTEM_PROMPT)) + history.takeLast(16)
                         return withContext(Dispatchers.IO) { DirectAiClient.chat(providerKey, preset, messages) }
                     }
@@ -491,9 +493,11 @@ class MainActivity : ComponentActivity() {
                         Screen.Home -> {
                             Column(
                                 modifier = Modifier.fillMaxSize()
-                                    .background(Brush.linearGradient(listOf(Color(0xFF180711), Color(0xFF2A0B18), Color(0xFF09070D))))
+                                    .background(Brush.linearGradient(listOf(Color(0xFF160712), Color(0xFF1B1025), Color(0xFF050A14))))
+                                    .border(1.dp, Color(0x33FF3D62), RoundedCornerShape(26.dp))
                                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                                    .padding(horizontal = 20.dp, vertical = 24.dp),
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 18.dp, vertical = 18.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Row(
@@ -501,11 +505,39 @@ class MainActivity : ComponentActivity() {
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("ORION AI", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Bold)
-                                    TextButton(onClick = { checkForUpdate() }) { Text("Update check") }
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("ORION // COMMAND DECK", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Black)
+                                        Text("AUTONOMOUS ASSISTANT SYSTEM", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8CEBFF))
+                                    }
+                                    TextButton(onClick = { checkForUpdate() }) { Text("SYNC / UPDATE") }
                                 }
-                                Text("CRIMSON SENTINEL · AI CORE ONLINE", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF7186))
+                                Text("CRIMSON SENTINEL  //  SYSTEM MONITOR", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF7186), fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(10.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OrionHudReadout(
+                                        "VOICE",
+                                        when { isListeningUi.value -> "LISTENING"; isThinking.value -> "PROCESSING"; else -> "STANDBY" },
+                                        Color(0xFFFF4568),
+                                        Modifier.weight(1f)
+                                    )
+                                    OrionHudReadout(
+                                        "AI LINK",
+                                        when {
+                                            hasSavedAiKey.value && allowCloudForRequest.value -> "API ON"
+                                            hasSavedAiKey.value -> "API READY"
+                                            apiConnectionStatus.value.startsWith("Connected") -> "BACKEND UP"
+                                            isConfiguredBackendUrl(apiBaseUrl.value) -> "BACKEND"
+                                            else -> "OFFLINE"
+                                        },
+                                        Color(0xFF8CEBFF),
+                                        Modifier.weight(1f)
+                                    )
+                                    OrionHudReadout("AGENT CORE", "25 PROFILES", Color(0xFFB99AFF), Modifier.weight(1f))
+                                }
+                                Spacer(Modifier.height(12.dp))
                                 OrionGuardianCore(
                                     active = isListeningUi.value,
                                     thinking = isThinking.value,
@@ -551,10 +583,11 @@ class MainActivity : ComponentActivity() {
                                     }
                                     Switch(
                                         checked = allowCloudForRequest.value,
+                                        enabled = hasSavedAiKey.value,
                                         onCheckedChange = {
-                                             allowCloudForRequest.value = it
-                                             providerApiConsentStore.setEnabled(it)
-                                         }
+                                            allowCloudForRequest.value = it
+                                            providerApiConsentStore.setEnabled(it)
+                                        }
                                     )
                                 }
                                 if (!hasSavedAiKey.value && !isConfiguredBackendUrl(apiBaseUrl.value)) {
@@ -590,7 +623,7 @@ class MainActivity : ComponentActivity() {
                                         Text("ORION AI: ${lastReply.value}", modifier = Modifier.padding(12.dp), maxLines = 7, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
-                                Spacer(Modifier.weight(1f))
+                                Spacer(Modifier.height(14.dp))
                                 Surface(
                                     onClick = {
                                         when {
@@ -634,25 +667,24 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Button(onClick = { screen.value = Screen.Chat }, modifier = Modifier.weight(1f)) { Text("Chat") }
-                                    Button(onClick = { screen.value = Screen.More }, modifier = Modifier.weight(1f)) { Text("Settings") }
-                                    Button(onClick = { screen.value = Screen.Log }, modifier = Modifier.weight(1f)) { Text("Log") }
-                                    Button(onClick = { screen.value = Screen.Learning }, modifier = Modifier.weight(1f)) { Text("Learn") }
+                                    OrionHudAction("CHAT CORE", "Talk to ORION", "01 / CHAT", Color(0xFF8CEBFF), Modifier.weight(1f)) { screen.value = Screen.Chat }
+                                    OrionHudAction("AGENT HUB", "Deploy role agents", "02 / AGENTS", Color(0xFFFF4568), Modifier.weight(1f)) { screen.value = Screen.Agents }
                                 }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Button(onClick = { screen.value = Screen.Memory }, modifier = Modifier.weight(1f)) {
-                                        Text("Memory")
-                                    }
-                                    Button(onClick = { screen.value = Screen.Editor }, modifier = Modifier.weight(1f)) {
-                                        Text("3D Editor")
-                                    }
-                                    Button(onClick = { screen.value = Screen.Agents }, modifier = Modifier.weight(1f)) {
-                                        Text("Agents")
-                                    }
+                                    OrionHudAction("MEMORY BANK", "Private knowledge", "03 / MEMORY", Color(0xFFB99AFF), Modifier.weight(1f)) { screen.value = Screen.Memory }
+                                    OrionHudAction("3D WORKSHOP", "Create 3D assets", "04 / VISUAL", Color(0xFFFFB86B), Modifier.weight(1f)) { screen.value = Screen.Editor }
                                 }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    OrionHudAction("SYSTEM CONFIG", "Providers & controls", "05 / SETTINGS", Color(0xFF8CEBFF), Modifier.weight(1f)) { screen.value = Screen.More }
+                                    OrionHudAction("ACTIVITY LOG", "Recent operations", "06 / HISTORY", Color(0xFF9FE3B2), Modifier.weight(1f)) { screen.value = Screen.Log }
+                                }
+                                OrionHudAction("LEARNING LAB", "Improve the assistant", "07 / TRAINING", Color(0xFFB99AFF), Modifier.fillMaxWidth()) { screen.value = Screen.Learning }
                                 if (updateInfoState.value?.updateAvailable == true) {
                                     Spacer(Modifier.height(10.dp))
                                     Button(onClick = { openUpdateDownload() }) { Text("Download update (${updateInfoState.value?.versionLabel})") }
@@ -704,10 +736,11 @@ class MainActivity : ComponentActivity() {
                                         }
                                         Switch(
                                             checked = allowCloudForRequest.value,
+                                            enabled = hasSavedAiKey.value,
                                             onCheckedChange = {
-                                             allowCloudForRequest.value = it
-                                             providerApiConsentStore.setEnabled(it)
-                                         }
+                                                allowCloudForRequest.value = it
+                                                providerApiConsentStore.setEnabled(it)
+                                            }
                                         )
                                     }
                                     OutlinedTextField(
@@ -799,17 +832,24 @@ class MainActivity : ComponentActivity() {
                                             context.startActivity(
                                                 Intent(
                                                     Intent.ACTION_VIEW,
-                                                    Uri.parse("https://console.groq.com/keys")
+                                                    Uri.parse(DirectAiClient.presetById(selectedProviderId.value).keyPortalUrl)
                                                 )
                                             )
                                         }
-                                    ) { Text("Get a Groq API key") }
+                                    ) { Text("Get ${DirectAiClient.presetById(selectedProviderId.value).displayName} API key") }
                                     DirectAiClient.presets.forEach { preset ->
                                         val selected = selectedProviderId.value == preset.id
                                         Button(
                                             onClick = {
                                                 selectedProviderId.value = preset.id
                                                 aiKeyStore.saveProvider(preset.id)
+                                                hasSavedAiKey.value = aiKeyStore.readKey(preset.id) != null
+                                                aiKeyStatus.value = if (hasSavedAiKey.value) {
+                                                    "Encrypted API key ready for ${preset.displayName}"
+                                                } else {
+                                                    "No API key saved for ${preset.displayName} yet"
+                                                }
+                                                providerConnectionStatus.value = "Provider connection has not been tested"
                                             },
                                             enabled = !selected
                                         ) {
@@ -828,7 +868,7 @@ class MainActivity : ComponentActivity() {
                                         enabled = aiKeyInput.value.isNotBlank(),
                                         onClick = {
                                             try {
-                                                aiKeyStore.saveKey(aiKeyInput.value.trim())
+                                                aiKeyStore.saveKey(aiKeyInput.value.trim(), selectedProviderId.value)
                                                 aiKeyInput.value = ""
                                                 hasSavedAiKey.value = true
                                                 aiKeyStatus.value = "API key saved (${DirectAiClient.presetById(selectedProviderId.value).displayName}). Test the connection below."
@@ -842,7 +882,7 @@ class MainActivity : ComponentActivity() {
                                     Button(
                                         enabled = hasSavedAiKey.value,
                                         onClick = {
-                                            aiKeyStore.clearKey()
+                                            aiKeyStore.clearKey(selectedProviderId.value)
                                             hasSavedAiKey.value = false
                                             aiKeyStatus.value = "API key removed"
                                             providerConnectionStatus.value = "No provider API key saved"
@@ -864,6 +904,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                         Switch(
                                             checked = allowCloudForRequest.value,
+                                            enabled = hasSavedAiKey.value,
                                             onCheckedChange = { enabled ->
                                                 allowCloudForRequest.value = enabled
                                                 providerApiConsentStore.setEnabled(enabled)
@@ -876,8 +917,8 @@ class MainActivity : ComponentActivity() {
                                             providerConnectionStatus.value = "Testing provider connection…"
                                             coroutineScope.launch {
                                                 try {
-                                                    val key = aiKeyStore.readKey()
-                                                        ?: throw IllegalStateException("No provider API key is saved")
+                                                    val key = aiKeyStore.readKey(selectedProviderId.value)
+                                                        ?: throw IllegalStateException("No API key is saved for ${DirectAiClient.presetById(selectedProviderId.value).displayName}")
                                                     val preset = DirectAiClient.presetById(selectedProviderId.value)
                                                     val response = withContext(Dispatchers.IO) {
                                                         DirectAiClient.chat(
@@ -1198,6 +1239,61 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+
+@Composable
+private fun OrionHudReadout(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        color = Color(0x99101828),
+        shape = RoundedCornerShape(12.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.55f))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = accent, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(value, style = MaterialTheme.typography.labelMedium, color = Color(0xFFF4F7FF), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun OrionHudAction(
+    title: String,
+    subtitle: String,
+    index: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(88.dp),
+        color = Color(0xCC101827),
+        shape = RoundedCornerShape(15.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.62f)),
+        shadowElevation = 5.dp
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(index, style = MaterialTheme.typography.labelSmall, color = accent, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.size(6.dp).background(accent, CircleShape))
+            }
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = Color(0xFFA8B6CC), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
 
 @Composable
 private fun OrionGuardianCore(
