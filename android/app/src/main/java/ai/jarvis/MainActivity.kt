@@ -887,7 +887,7 @@ class MainActivity : ComponentActivity() {
                                             coroutineScope.launch {
                                                 try {
                                                     val key = aiKeyStore.readKey(selectedProviderId.value)
-                                                        ?: throw IllegalStateException("No API key is saved for ${presetByIdForStatus(selectedProviderId.value)}")
+                                                        ?: throw IllegalStateException("No API key is saved for ${DirectAiClient.presetById(selectedProviderId.value).displayName}")
                                                     val preset = DirectAiClient.presetById(selectedProviderId.value)
                                                     val response = withContext(Dispatchers.IO) {
                                                         DirectAiClient.chat(
