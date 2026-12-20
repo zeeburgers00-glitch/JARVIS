@@ -14,10 +14,10 @@ from app.schemas.agent import (
     AgentCreate,
     AgentExecutionRequest,
     AgentExecutionResponse,
-    AgentToolExecution,
     AgentInferenceRequest,
     AgentInferenceResponse,
     AgentRecord,
+    AgentToolExecution,
 )
 from app.schemas.task import TaskCreate
 
@@ -331,8 +331,10 @@ async def run_agent(agent_id: str, payload: AgentExecutionRequest) -> AgentExecu
                             )
                     raise ValueError("Agent reached its bounded model-turn limit.")
                 except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
-                    # The exposed handlers are pure transformations; retrying an already
-                    # authorized provider cannot repeat an external side effect.
+                    # Do not replay tool calls after any execution, even though these
+                    # handlers are pure transformations and have no external side effects.
+                    if executions:
+                        break
                     continue
     except httpx.HTTPError:
         pass
