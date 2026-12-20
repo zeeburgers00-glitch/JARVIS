@@ -11,6 +11,7 @@ import android.provider.AlarmClock
 import android.provider.ContactsContract
 import ai.jarvis.device.DeviceActionController
 import ai.jarvis.device.DeviceCapabilitiesProvider
+import android.provider.Settings
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -188,6 +189,57 @@ object PhoneCommands {
         val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:$number"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
+    }
+
+    // Accessibility-backed controls are OFF until the user enables
+    // JARVIS Accessibility in system Settings; sensitive tap targets
+    // (pay/buy/send/delete/...) are always refused here.
+    private val sensitiveTapWords = listOf(
+        "pay", "payment", "buy", "khareed", "send", "bhejo", "delete",
+        "mitao", "install", "password", "otp", "bank", "transfer"
+    )
+
+    fun openAccessibilitySettings(context: Context): String {
+        return try {
+            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "Accessibility settings khol raha hoon. Wahan JARVIS Accessibility ON karo."
+        } catch (exception: Exception) {
+            "Accessibility settings nahi khul saki: ${exception.message?.take(60) ?: "unknown error"}"
+        }
+    }
+
+    private fun accessibilityOffMessage(): String =
+        "Accessibility ON nahi hai. Bolo: Accessibility ON karo — phir wahan JARVIS Accessibility ON karna hoga."
+
+    fun tapText(context: Context, query: String): String {
+        val q = query.trim()
+        if (q.isBlank()) return "Tap ke liye button ka naam bolo."
+        val lowered = q.lowercase(Locale.ROOT)
+        if (sensitiveTapWords.any { lowered.contains(it) }) {
+            return "Ye sensitive button lagta hai ($q). Safety ke liye tum khud screen par tap karo."
+        }
+        return accessibilityOffMessage()
+    }
+
+    fun typeText(context: Context, text: String): String {
+        return accessibilityOffMessage()
+    }
+
+    fun scrollPhone(context: Context, down: Boolean): String {
+        return accessibilityOffMessage()
+    }
+
+    fun pressBack(context: Context): String {
+        return accessibilityOffMessage()
+    }
+
+    fun pressHome(context: Context): String {
+        return accessibilityOffMessage()
+    }
+
+    fun readScreen(context: Context): String {
+        return accessibilityOffMessage()
     }
 
     fun currentTimeText(): String {
