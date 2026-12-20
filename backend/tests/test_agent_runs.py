@@ -78,7 +78,9 @@ def test_run_stops_when_previous_step_has_no_text_output(tmp_path, monkeypatch):
         {"agent_id": second, "tool_id": "text.uppercase"},
     ]})
 
-    assert response.status_code == 422
+    assert response.status_code == 201
+    assert response.json()["status"] == "failed"
+    assert "step 2" in response.json()["error"].lower()
     assert len(runtime.list()) == 1
 
 
