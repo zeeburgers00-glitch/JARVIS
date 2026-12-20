@@ -24,6 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
@@ -37,6 +41,7 @@ fun Orion3DEditorScreen(onBack: () -> Unit) {
     val rotationX = remember { mutableFloatStateOf(22f) }
     val rotationY = remember { mutableFloatStateOf(32f) }
     val scale = remember { mutableFloatStateOf(1f) }
+    val context = LocalContext.current
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -113,7 +118,12 @@ fun Orion3DEditorScreen(onBack: () -> Unit) {
                 rotationY.floatValue = 32f
                 scale.floatValue = 1f
             }) { Text("Reset scene") }
-            Text("3D preview", color = Color(0xFF8CEBFF))
+            TextButton(onClick = {
+                val scene = """{"primitive":"cube","rotation_x":${rotationX.floatValue},"rotation_y":${rotationY.floatValue},"scale":${scale.floatValue}}"""
+                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(ClipData.newPlainText("ORION 3D scene", scene))
+                Toast.makeText(context, "Scene settings copied as JSON", Toast.LENGTH_SHORT).show()
+            }) { Text("Export scene JSON") }
         }
         Spacer(Modifier.height(4.dp))
     }
