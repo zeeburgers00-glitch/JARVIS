@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import Response
 
 from app.core.config import get_settings
 from app.core.media_generation import (
@@ -6,6 +7,7 @@ from app.core.media_generation import (
     get_generation_status,
     submit_generation,
 )
+from app.core.media_output import MediaOutputError, fetch_media_output
 from app.schemas.media import (
     MediaGenerationAccepted,
     MediaGenerationRequest,
@@ -31,3 +33,28 @@ async def media_generation_status(prompt_id: str) -> MediaGenerationStatus:
         return await get_generation_status(get_settings(), prompt_id)
     except MediaGenerationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.get("/output", response_class=Response)
+async def media_output(
+    filename: str = Query(min_length=1, max_length=255),
+    subfolder: str = Query(default="", max_length=512),
+    output_type: str = Query(default="output", alias="type"),
+) -> Response:
+    try:
+        content, content_type = await fetch_media_output(
+            get_settings(), filename, subfolder, output_type
+        )
+    except MediaOutputError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except MediaGenerationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return Response(
+        content=content,
+        media_type=content_type,
+        headers={
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": "inline",
+        },
+    )
