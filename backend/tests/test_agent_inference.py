@@ -4,7 +4,6 @@ from fastapi.testclient import TestClient
 from app.api import agents as agents_api
 from app.core.agent_factory import AgentFactory
 from app.core.config import Settings
-from app.core.model_router import ModelRouter
 from app.schemas.agent import AgentCreate
 
 
