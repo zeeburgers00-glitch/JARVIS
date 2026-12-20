@@ -2,6 +2,8 @@ import json
 
 import pytest
 
+from pydantic import ValidationError
+
 from app.core.agent_factory import AgentFactory
 from app.schemas.agent import AgentCreate
 from app.schemas.agent_plan import AgentPlanCreate
@@ -88,5 +90,5 @@ async def test_planner_rejects_unknown_agent_from_model(tmp_path, monkeypatch):
 
 
 def test_plan_request_schema_limits_task_size():
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         AgentPlanCreate(task="x" * 12001)
