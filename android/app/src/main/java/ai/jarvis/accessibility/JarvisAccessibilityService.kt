@@ -39,42 +39,6 @@ class JarvisAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    /** Tap the first visible node whose text/description contains [query]. */
-    fun tapByText(query: String): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val needle = query.lowercase(Locale.ROOT)
-        val target = findFirst(root) { node -> node.isVisibleToUser && matches(node, needle) }
-            ?: return false
-        var node: AccessibilityNodeInfo? = target
-        while (node != null) {
-            if (node.isClickable) {
-                return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            }
-            node = node.parent
-        }
-        return false
-    }
-
-    /**
-     * Replace the text of the first visible editable field. Editables
-     * are identified by ACTION_SET_TEXT in the node's action list
-     * (AccessibilityNodeInfo has no editable getter).
-     */
-    fun typeText(text: String): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val editable = findFirst(root) { node ->
-            node.isVisibleToUser &&
-                node.actionList.any { action -> action.id == AccessibilityNodeInfo.ACTION_SET_TEXT }
-        } ?: return false
-        val args = Bundle().apply {
-            putCharSequence(
-                AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                text
-            )
-        }
-        return editable.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-    }
-
     fun pressBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
 
     fun pressHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
