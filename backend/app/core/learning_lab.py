@@ -47,6 +47,11 @@ COURSES = (
     CourseResource(id="capcut-resources", title="CapCut Resources", provider="CapCut", category="video_editing", url="https://www.capcut.com/resource", description="Video editing tutorials and resources.", pricing="free"),
     CourseResource(id="finra-investors", title="FINRA Investor Education", provider="FINRA", category="trading_education", url="https://www.finra.org/investors", description="Markets, risk and investing education; education only.", pricing="free", official=True),
 
+    CourseResource(id="fiverr-learn", title="Fiverr Learn", provider="Fiverr", category="freelancing", url="https://learn.fiverr.com/", description="Freelancing and professional skill courses.", pricing="unknown", official=True),
+    CourseResource(id="make-academy", title="Make Academy", provider="Make", category="ai_automation", url="https://academy.make.com/", description="No-code workflow automation learning.", pricing="free", official=True),
+    CourseResource(id="canva-design-school", title="Canva Design School", provider="Canva", category="design", url="https://www.canva.com/designschool/", description="Graphic design, thumbnails and visual communication.", pricing="free", official=True),
+    CourseResource(id="investor-gov", title="Investor.gov", provider="US SEC", category="trading_education", url="https://www.investor.gov/", description="Investor education and fraud awareness; education only.", pricing="free", official=True),
+
     CourseResource(id="saad-rashid-youtube-automation", title="Saad Rashid — YouTube Automation", provider="Saad Rashid", category="youtube", url="https://www.youtube.com/watch?v=gOd_QxYkOn4", description="Third-party YouTube automation tutorial; evaluate claims and verify current platform policies.", pricing="free"),
     CourseResource(id="fabio-morena-faceless-youtube", title="Fabio Morena — Faceless YouTube", provider="Fabio Morena", category="youtube", url="https://www.youtube.com/watch?v=Bbjv9-00tv0", description="Third-party faceless-channel tutorial; not an official YouTube course.", pricing="free"),
     CourseResource(id="think-media", title="Think Media", provider="Think Media", category="youtube", url="https://www.youtube.com/@ThinkMediaTV", description="Creator strategy, video production and channel growth tutorials.", pricing="free"),
