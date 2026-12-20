@@ -83,6 +83,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import ai.jarvis.data.local.ActionLogStore
 import ai.jarvis.data.local.AiApiKeyStore
+import ai.jarvis.data.local.ProviderApiConsentStore
 import ai.jarvis.data.local.ApiEndpointStore
 import ai.jarvis.data.local.ApiTokenStore
 import ai.jarvis.data.local.DeviceIdentityStore
@@ -133,6 +134,7 @@ class MainActivity : ComponentActivity() {
                 val screen = remember { mutableStateOf(Screen.Home) }
                 val apiTokenStore = remember(context) { ApiTokenStore(context) }
                 val aiKeyStore = remember(context) { AiApiKeyStore(context) }
+                val providerApiConsentStore = remember(context) { ProviderApiConsentStore(context) }
                 val actionLogStore = remember(context) { ActionLogStore(context) }
                 val apiEndpointStore = remember(context) { ApiEndpointStore(context) }
                 val deviceIdentityStore = remember(context) { DeviceIdentityStore(context) }
@@ -170,7 +172,10 @@ class MainActivity : ComponentActivity() {
                 val chatInput = remember { mutableStateOf("") }
                 val chatStatus = remember { mutableStateOf("Type a message to chat with ORION AI. Cloud access is off by default.") }
                 val chatMessages = remember { mutableStateListOf<AiChatMessage>() }
-                val allowCloudForRequest = remember { mutableStateOf(false) }
+                // Cloud access stays OFF until the user explicitly enables it; remember consent across restarts.
+                val allowCloudForRequest = remember(providerApiConsentStore) {
+                    mutableStateOf(providerApiConsentStore.isEnabled())
+                }
                 val isSendingChat = remember { mutableStateOf(false) }
                 val apiClient = remember(apiBaseUrl.value, apiTokenStore) {
                     JarvisApi.create(apiBaseUrl.value, apiTokenStore)
@@ -546,7 +551,10 @@ class MainActivity : ComponentActivity() {
                                     }
                                     Switch(
                                         checked = allowCloudForRequest.value,
-                                        onCheckedChange = { allowCloudForRequest.value = it }
+                                        onCheckedChange = {
+                                             allowCloudForRequest.value = it
+                                             providerApiConsentStore.setEnabled(it)
+                                         }
                                     )
                                 }
                                 if (!hasSavedAiKey.value && !isConfiguredBackendUrl(apiBaseUrl.value)) {
@@ -696,7 +704,10 @@ class MainActivity : ComponentActivity() {
                                         }
                                         Switch(
                                             checked = allowCloudForRequest.value,
-                                            onCheckedChange = { allowCloudForRequest.value = it }
+                                            onCheckedChange = {
+                                             allowCloudForRequest.value = it
+                                             providerApiConsentStore.setEnabled(it)
+                                         }
                                         )
                                     }
                                     OutlinedTextField(
@@ -858,8 +869,11 @@ class MainActivity : ComponentActivity() {
                                                         )
                                                     }
                                                     providerConnectionStatus.value =
-                                                        if (response.isNotBlank()) "Connected · ${preset.displayName} · ${preset.model}"
-                                                        else "Connection failed: provider returned an empty response"
+                                                        if (response.isNotBlank()) {
+                                                            "Connected · ${preset.displayName} · ${preset.model}. Turn on Use provider API for voice and chat to route ORION requests here."
+                                                        } else {
+                                                            "Connection failed: provider returned an empty response"
+                                                        }
                                                 } catch (exception: Exception) {
                                                     providerConnectionStatus.value =
                                                         "Connection failed: ${exception.message?.take(180) ?: "check the key and network"}"
