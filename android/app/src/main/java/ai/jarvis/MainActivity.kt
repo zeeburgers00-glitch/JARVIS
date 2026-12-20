@@ -41,6 +41,7 @@ import androidx.compose.material3.Button as MaterialButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -156,6 +157,14 @@ class MainActivity : ComponentActivity() {
                     JarvisApi.create(apiBaseUrl.value, apiTokenStore)
                 }
                 val coroutineScope = rememberCoroutineScope()
+                val assistantVoiceGender = remember { mutableStateOf("female") }
+                val assistantVoiceId = remember { mutableStateOf("default") }
+                val availableVoiceIds = remember { mutableStateListOf<String>() }
+                val assistantEmotionStyle = remember { mutableStateOf("natural") }
+                val assistantResponseWarmth = remember { mutableStateOf(70f) }
+                val assistantNaturalEmotion = remember { mutableStateOf(true) }
+                val assistantSettingsStatus = remember { mutableStateOf("Assistant style settings nahi load huin") }
+                val isSavingAssistantSettings = remember { mutableStateOf(false) }
                 val partialTranscript = remember { mutableStateOf("") }
                 val finalTranscript = remember { mutableStateOf("") }
                 val status = remember { mutableStateOf("Voice is off") }
@@ -233,8 +242,33 @@ class MainActivity : ComponentActivity() {
                         onReady = { listening ->
                             isListeningUi.value = listening
                             status.value = if (listening) "Listening…" else "Not listening"
+                        },
+                        onTtsReady = { voices ->
+                            availableVoiceIds.clear()
+                            availableVoiceIds.addAll(voices)
                         }
                     ).also { controllerHolder[0] = it }
+                }
+                LaunchedEffect(screen.value, apiClient) {
+                    if (screen.value == Screen.More) {
+                        assistantSettingsStatus.value = "Assistant settings load ho rahi hain…"
+                        try {
+                            val saved = withContext(Dispatchers.IO) { apiClient.getAssistantPersona() }
+                            assistantVoiceGender.value = saved.voice_gender
+                            assistantVoiceId.value = saved.voice_id
+                            assistantEmotionStyle.value = saved.emotion_style
+                            assistantResponseWarmth.value = saved.response_warmth.toFloat()
+                            assistantNaturalEmotion.value = saved.use_natural_emotion
+                            val voiceApplied = if (saved.voice_id != "default") controller.setVoiceId(saved.voice_id) else controller.setVoiceGender(saved.voice_gender)
+                            assistantSettingsStatus.value = if (voiceApplied) {
+                                "Assistant settings backend se load ho gayi hain"
+                            } else {
+                                "Settings load ho gayi; installed TTS engine mein ${saved.voice_gender} voice nahi mili, system default use hoga"
+                            }
+                        } catch (exception: Exception) {
+                            assistantSettingsStatus.value = "Settings load nahi huin: ${exception.message?.take(120) ?: "backend check karo"}"
+                        }
+                    }
                 }
                 fun startVoice() {
                     val granted = ContextCompat.checkSelfPermission(
@@ -592,6 +626,104 @@ class MainActivity : ComponentActivity() {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { screen.value = Screen.Home }) { Text("< Wapas Home") }
                                     Text("Settings & More", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
+                                }
+                                GlassPanel {
+                                    Text("JARVIS voice & personality", style = MaterialTheme.typography.titleMedium)
+                                    Text("Voice gender installed Android speech engine ki available voices se select hota hai. Emotion style AI ke jawab ka tone badalta hai.")
+                                    Text("Installed device voices")
+                                    Button(
+                                        onClick = { assistantVoiceId.value = "default" },
+                                        enabled = assistantVoiceId.value != "default",
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("System default / use gender preference") }
+                                    if (availableVoiceIds.isEmpty()) {
+                                        Text("TTS voices load ho rahi hain ya installed engine ne voice list expose nahi ki. Default voice available rahegi.")
+                                    } else {
+                                        availableVoiceIds.take(12).forEach { voiceId ->
+                                            Button(
+                                                onClick = { assistantVoiceId.value = voiceId },
+                                                enabled = assistantVoiceId.value != voiceId,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text(voiceId) }
+                                        }
+                                    }
+                                    Button(
+                                        onClick = {
+                                            if (assistantVoiceId.value != "default") controller.setVoiceId(assistantVoiceId.value)
+                                            else controller.setVoiceGender(assistantVoiceGender.value)
+                                            controller.previewVoice()
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Preview selected voice") }
+                                    Text("Voice gender preference")
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf("male", "female", "neutral").forEach { gender ->
+                                            Button(
+                                                onClick = {
+                                                    assistantVoiceGender.value = gender
+                                                    assistantVoiceId.value = "default"
+                                                    controller.setVoiceGender(gender)
+                                                },
+                                                enabled = assistantVoiceGender.value != gender,
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text(gender.replaceFirstChar { it.uppercase() }) }
+                                        }
+                                    }
+                                    Text("Emotional style")
+                                    listOf("natural", "friendly", "empathetic", "calm", "confident", "playful", "professional").forEach { style ->
+                                        Button(
+                                            onClick = { assistantEmotionStyle.value = style },
+                                            enabled = assistantEmotionStyle.value != style,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(style.replaceFirstChar { it.uppercase() }) }
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Natural emotional expression", modifier = Modifier.weight(1f))
+                                        Switch(
+                                            checked = assistantNaturalEmotion.value,
+                                            onCheckedChange = { assistantNaturalEmotion.value = it }
+                                        )
+                                    }
+                                    Text("Response warmth: ${assistantResponseWarmth.value.toInt()}/100")
+                                    Slider(
+                                        value = assistantResponseWarmth.value,
+                                        onValueChange = { assistantResponseWarmth.value = it },
+                                        valueRange = 0f..100f
+                                    )
+                                    Button(
+                                        enabled = !isSavingAssistantSettings.value,
+                                        onClick = {
+                                            isSavingAssistantSettings.value = true
+                                            assistantSettingsStatus.value = "Settings save ho rahi hain…"
+                                            coroutineScope.launch {
+                                                try {
+                                                    val saved = withContext(Dispatchers.IO) {
+                                                        apiClient.updateAssistantPersona(
+                                                            ai.jarvis.data.remote.AssistantPersonaRequest(
+                                                                voice_gender = assistantVoiceGender.value,
+                                                                voice_id = assistantVoiceId.value,
+                                                                emotion_style = assistantEmotionStyle.value,
+                                                                response_warmth = assistantResponseWarmth.value.toInt(),
+                                                                use_natural_emotion = assistantNaturalEmotion.value
+                                                            )
+                                                        )
+                                                    }
+                                                    val voiceApplied = if (saved.voice_id != "default") controller.setVoiceId(saved.voice_id) else controller.setVoiceGender(saved.voice_gender)
+                                                    assistantSettingsStatus.value = if (voiceApplied) {
+                                                        "Assistant voice aur personality settings save ho gayi hain"
+                                                    } else {
+                                                        "Settings save ho gayi; is TTS engine mein selected gender ki voice nahi mili, system default use hoga"
+                                                    }
+                                                    addLog("Assistant voice/personality settings save ki")
+                                                } catch (exception: Exception) {
+                                                    assistantSettingsStatus.value = "Save fail: ${exception.message?.take(140) ?: "backend check karo"}"
+                                                } finally {
+                                                    isSavingAssistantSettings.value = false
+                                                }
+                                            }
+                                        }
+                                    ) { Text(if (isSavingAssistantSettings.value) "Saving…" else "Save assistant settings") }
+                                    Text(assistantSettingsStatus.value, style = MaterialTheme.typography.bodySmall)
                                 }
                                 GlassPanel {
                                     Text("AI API — jawab ke liye (free Groq key)", style = MaterialTheme.typography.titleMedium)

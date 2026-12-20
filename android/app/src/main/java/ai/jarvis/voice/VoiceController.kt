@@ -20,12 +20,14 @@ class VoiceController(
     private val onFinalResult: (String) -> Unit,
     private val onError: (Int) -> Unit,
     private val onReady: (Boolean) -> Unit = {},
+    private val onTtsReady: (List<String>) -> Unit = {},
 ) : RecognitionListener {
 
     private val appContext = context.applicationContext
     private var recognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private var preferredVoiceGender = "neutral"
 
     init {
         if (SpeechRecognizer.isRecognitionAvailable(appContext)) {
@@ -35,7 +37,11 @@ class VoiceController(
         }
         textToSpeech = TextToSpeech(appContext) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) textToSpeech?.language = Locale.getDefault()
+            if (ttsReady) {
+                textToSpeech?.language = Locale.getDefault()
+                applyPreferredVoice()
+                onTtsReady(availableVoiceIds())
+            }
         }
     }
 
@@ -62,6 +68,52 @@ class VoiceController(
 
     fun cancelListening() {
         recognizer?.cancel()
+    }
+
+    /** Select a matching installed Android TTS voice when the engine exposes gender in its voice name. */
+    fun setVoiceGender(gender: String): Boolean {
+        preferredVoiceGender = gender.lowercase(Locale.ROOT)
+        return if (ttsReady) applyPreferredVoice() else true
+    }
+
+    fun availableVoiceIds(): List<String> = textToSpeech?.voices
+        ?.filter { it.locale.language == Locale.getDefault().language }
+        ?.map { it.name }
+        ?.distinct()
+        ?.sorted()
+        .orEmpty()
+
+    fun setVoiceId(voiceId: String): Boolean {
+        if (voiceId == "default") {
+            preferredVoiceGender = "neutral"
+            textToSpeech?.language = Locale.getDefault()
+            return true
+        }
+        val voice = textToSpeech?.voices?.firstOrNull { it.name == voiceId } ?: return false
+        textToSpeech?.voice = voice
+        return true
+    }
+
+    fun previewVoice() {
+        speak("Hello. I am JARVIS. Voice system is ready.")
+    }
+
+    private fun applyPreferredVoice(): Boolean {
+        val engine = textToSpeech ?: return false
+        if (preferredVoiceGender == "neutral") {
+            engine.language = Locale.getDefault()
+            return true
+        }
+        val match = engine.voices?.firstOrNull { voice ->
+            val name = voice.name.lowercase(Locale.ROOT)
+            voice.locale.language == Locale.getDefault().language && when (preferredVoiceGender) {
+                "female" -> name.contains("female") || name.contains("fem")
+                "male" -> name.contains("male") && !name.contains("female")
+                else -> false
+            }
+        } ?: return false
+        engine.voice = match
+        return true
     }
 
     fun speak(text: String) {

@@ -120,6 +120,14 @@ data class AiChatResponse(
     val model_id: String,
     val content: String
 )
+data class AssistantPersonaRequest(
+    val voice_gender: String = "female",
+    val voice_id: String = "default",
+    val emotion_style: String = "natural",
+    val response_warmth: Int = 70,
+    val use_natural_emotion: Boolean = true
+)
+typealias AssistantPersonaResponse = AssistantPersonaRequest
 
 interface JarvisApi {
     @POST("memory")
@@ -182,6 +190,14 @@ interface JarvisApi {
     suspend fun aiChat(
         @Body request: AiChatRequest
     ): AiChatResponse
+
+    @GET("settings/assistant/persona")
+    suspend fun getAssistantPersona(): AssistantPersonaResponse
+
+    @PUT("settings/assistant/persona")
+    suspend fun updateAssistantPersona(
+        @Body request: AssistantPersonaRequest
+    ): AssistantPersonaResponse
 
     companion object {
         /**
