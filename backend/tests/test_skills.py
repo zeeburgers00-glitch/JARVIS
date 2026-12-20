@@ -230,3 +230,169 @@ def test_task_runtime_verifies_builtin_text_transformations(tmp_path, monkeypatc
         assert result.status == "succeeded"
         assert result.verified is True
         assert result.result == expected
+
+
+def test_imported_skill_instructions_are_stored_as_inert_attributed_content(
+    client: TestClient,
+) -> None:
+    skill_id = f"imported-skill-{uuid4().hex}"
+    response = client.post(
+        "/api/v1/skills",
+        json={
+            "skill_id": skill_id,
+            "name": "Imported Research Workflow",
+            "description": "A reusable research workflow imported from an external catalog.",
+            "category": "research",
+            "instructions": "1. Identify the question. 2. Compare reputable sources.",
+            "source_url": "https://github.com/aicodedecode/awesome-muse-skills/blob/main/skills/example/SKILL.md",
+            "source_license": "MIT",
+        },
+    )
+    assert response.status_code == 201, response.text
+    record = response.json()
+    assert record["enabled"] is False
+    assert record["runtime_tool_id"] is None
+    assert record["instructions"].startswith("1. Identify")
+    assert record["source_license"] == "MIT"
+
+    assert client.post(f"/api/v1/skills/{skill_id}/enable").status_code == 200
+    run = client.post(
+        f"/api/v1/skills/{skill_id}/run",
+        json={"agent_id": "not-used", "input_text": "Run imported instructions"},
+    )
+    assert run.status_code == 409
+    assert "no approved built-in runtime handler" in run.json()["detail"]
+
+
+def test_imported_skill_rejects_non_https_source(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/skills",
+        json={
+            "skill_id": f"unsafe-source-{uuid4().hex}",
+            "name": "Unsafe Source",
+            "description": "Must reject a non-HTTPS attribution URL.",
+            "source_url": "javascript:alert(1)",
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_import_skill_batch_registers_inert_attributed_skills(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/skills/import",
+        json={
+            "skills": [
+                {
+                    "skill_id": "imported-research-one",
+                    "name": "Research Planner",
+                    "description": "Creates a research plan.",
+                    "category": "research",
+                    "instructions": "Compare multiple reliable sources.",
+                    "source_url": "https://example.org/skills/research",
+                    "source_license": "MIT",
+                },
+                {
+                    "skill_id": "imported-writing-two",
+                    "name": "Writing Helper",
+                    "description": "Suggests a writing workflow.",
+                    "category": "productivity",
+                    "instructions": "Draft, revise, and proofread.",
+                    "source_url": "https://example.org/skills/writing",
+                    "source_license": "Apache-2.0",
+                },
+            ]
+        },
+    )
+    assert response.status_code == 201, response.text
+    records = response.json()
+    assert len(records) == 2
+    assert all(record["enabled"] is False for record in records)
+    assert all(record["runtime_tool_id"] is None for record in records)
+    assert {record["source_license"] for record in records} == {"MIT", "Apache-2.0"}
+
+
+def test_import_skill_batch_rejects_duplicate_ids_without_partial_import(
+    client: TestClient,
+) -> None:
+    payload = {
+        "skills": [
+            {
+                "skill_id": "duplicate-batch-item",
+                "name": "First Skill",
+                "description": "First duplicate.",
+            },
+            {
+                "skill_id": "duplicate-batch-item",
+                "name": "Second Skill",
+                "description": "Second duplicate.",
+            },
+        ]
+    }
+    response = client.post("/api/v1/skills/import", json=payload)
+    assert response.status_code == 422
+    assert client.get("/api/v1/skills/duplicate-batch-item").status_code == 404
+
+
+def test_import_skill_batch_rejects_existing_ids_without_partial_import(
+    client: TestClient,
+) -> None:
+    _register_skill(client, "already-registered")
+    response = client.post(
+        "/api/v1/skills/import",
+        json={
+            "skills": [
+                {
+                    "skill_id": "fresh-skill",
+                    "name": "Fresh Skill",
+                    "description": "Would otherwise be imported.",
+                },
+                {
+                    "skill_id": "already-registered",
+                    "name": "Existing Skill",
+                    "description": "Conflicts with existing registry entry.",
+                },
+            ]
+        },
+    )
+    assert response.status_code == 409
+    assert client.get("/api/v1/skills/fresh-skill").status_code == 404
+
+
+def test_import_skill_batch_is_bounded(client: TestClient) -> None:
+    too_many = [
+        {
+            "skill_id": f"batch-skill-{index}",
+            "name": f"Batch Skill {index}",
+            "description": "Bounded import test.",
+        }
+        for index in range(21)
+    ]
+    response = client.post("/api/v1/skills/import", json={"skills": too_many})
+    assert response.status_code == 422
+
+
+def test_skill_batch_import_rolls_back_on_cross_process_duplicate(tmp_path):
+    from app.core.skill_registry import DuplicateSkillError, SkillRegistry
+    from app.schemas.skill import SkillCreate
+
+    database = str(tmp_path / "shared-skills.sqlite3")
+    first_writer = SkillRegistry(database)
+    second_writer = SkillRegistry(database)
+    fresh = SkillCreate(
+        skill_id="atomic-fresh",
+        name="Fresh Skill",
+        description="Must roll back if a later insert conflicts.",
+    )
+    existing = SkillCreate(
+        skill_id="atomic-existing",
+        name="Existing Skill",
+        description="Inserted by another registry instance.",
+    )
+    second_writer.register(existing)
+
+    with pytest.raises(DuplicateSkillError):
+        first_writer.register_many([fresh, existing])
+
+    reloaded = SkillRegistry(database)
+    assert reloaded.get("atomic-fresh") is None
+    assert reloaded.get("atomic-existing") is not None
