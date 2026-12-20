@@ -1,52 +1,60 @@
-# ORION AI — PC Command Center
+# ORION AI — Windows PC Command Center
 
-A desktop-first React/Vite interface for the existing JARVIS FastAPI backend. The product identity remains **ORION AI**; backend route names and stored data are unchanged.
+A Windows desktop app for the existing JARVIS FastAPI backend. The product identity remains **ORION AI**; backend routes, agents, skills, providers, and stored data remain shared with the existing project.
 
-## Requirements
-- Node.js 18+
-- Python 3.11+ for the existing backend
+## Windows installer
 
-## Start locally (Windows PowerShell)
-Terminal 1:
+The GitHub Actions workflow builds a Windows x64 NSIS installer named `ORION-AI-Setup-<version>-x64.exe`. Download it from the **ORION-AI-Windows-Installer** artifact on the successful workflow run for this branch/PR. The installer is currently unsigned, so Windows SmartScreen may show an unknown-publisher warning. No code-signing certificate or paid service is included.
+
+Install for the current Windows user; the setup wizard offers an install-folder choice and creates Start Menu/Desktop shortcuts. The app opens as a native desktop window and loads the bundled local UI. It does not require a browser or internet connection for the UI itself.
+
+## Backend requirement
+
+The installer packages the PC interface only. The existing Python JARVIS backend must be running separately on the PC (default: `http://127.0.0.1:8000/api/v1`). It is not silently installed, started, or modified by the desktop installer.
+
+From the repository root, open PowerShell:
+
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-uvicorn app.main:app --reload
 ```
 
-Terminal 2:
+Set the Electron app origin in `backend/.env` (create it from `.env.example` if needed):
+
+```dotenv
+JARVIS_CORS_ORIGINS=["app://orion"]
+```
+
+Then start the backend:
+
+```powershell
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open ORION AI from the Start Menu or Desktop shortcut. In System Settings, enter the existing API bearer token if authentication is enabled. The token remains in app memory for the current session; the backend URL is saved in the app's local storage.
+
+## Build the installer locally
+
+Requirements: Windows x64, Node.js 20+, npm, Python 3.11+ for the backend.
+
 ```powershell
 cd desktop
 npm install
-npm run dev
+npm run desktop:package
 ```
 
-Open http://127.0.0.1:5173. The default backend URL is http://127.0.0.1:8000/api/v1.
+The installer is written to `desktop/release/`.
 
-If the backend uses a bearer token, enter it in System Settings. The token is held only in the current browser session memory; it is not stored in source files or local storage. The backend URL is saved in this browser's local storage.
+For UI development in a desktop window, run `npm run desktop:dev`. For browser-only development, use `npm run dev` and open `http://127.0.0.1:5173`.
 
-## Current integration
-- Health check: `GET /health`
-- Agent list and activate/pause: `GET /agents`, `POST /agents/{id}/start|stop`
-- Skills list and enable/disable: `GET /skills`, `POST /skills/{id}/enable|disable`
-- Recent task list: `GET /tasks`
-- Provider/model list: `GET /ai/models`
-- Neural chat: `POST /ai/chat` with explicit local-only default; cloud use requires selecting "Allow cloud".
+## Security and limitations
 
-Memory is intentionally not fetched yet: the existing API requires a separate 32–128 character `X-JARVIS-Memory-Key`. This UI does not invent or bypass that secret. Skills without an approved runtime handler remain non-executable.
-
-## Browser CORS
-For local Vite development, set this in `backend/.env` if browser requests are blocked:
-```dotenv
-JARVIS_CORS_ORIGINS=["http://127.0.0.1:5173","http://localhost:5173"]
-```
-Restart the backend after changing environment settings.
-
-## Build
-```powershell
-npm run build
-```
-
-This is a local desktop web UI foundation, not yet a packaged Windows installer. No deployment is performed. Android source, workflows, and existing PRs are untouched.
+- Electron runs with context isolation, sandboxing, and Node integration disabled.
+- External navigation is blocked inside the app window.
+- The app communicates with the backend only through its configured API URL.
+- The desktop app does not bundle API keys, bypass backend authentication, or auto-enable cloud providers.
+- Configure the backend CORS origin as shown above; the API explicitly allows the separate memory-key header for the private Memory Vault.
+- Windows installer is unsigned until the owner supplies a code-signing certificate.
+- This build targets Windows x64. It does not include macOS/Linux installers.
