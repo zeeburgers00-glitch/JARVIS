@@ -131,7 +131,6 @@ async def invoke_agent(agent_id: str, payload: AgentInferenceRequest) -> AgentIn
         "You have no browser, filesystem, shell, account, or device-control tools. "
         "Do not claim to have performed actions outside this response."
     )
-    last_error = "No eligible model provider completed the request."
     try:
         async with httpx.AsyncClient(timeout=settings.model_request_timeout_seconds) as client:
             for choice in candidates:
@@ -161,10 +160,11 @@ async def invoke_agent(agent_id: str, payload: AgentInferenceRequest) -> AgentIn
                         model_id=choice.model_id,
                         content=content,
                     )
-                except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
-                    last_error = str(exc)[:200]
-    except httpx.HTTPError as exc:
-        last_error = str(exc)[:200]
+                except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+                    # Fall through only to candidates already permitted by the router.
+                    continue
+    except httpx.HTTPError:
+        pass
 
     raise HTTPException(
         status_code=502,
