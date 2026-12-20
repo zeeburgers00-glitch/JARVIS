@@ -82,3 +82,21 @@ jobs:
           path: release-output/*.apk
           if-no-files-found: error
           retention-days: 14
+
+  desktop-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: desktop/package.json
+      - name: Install desktop dependencies
+        run: npm install
+      - name: Build ORION PC interface
+        run: npm run build
