@@ -41,7 +41,7 @@ fun JarvisMemoryScreen(api: JarvisApi, keyStore: MemoryKeyStore, onBack: () -> U
     val title = remember { mutableStateOf("") }
     val body = remember { mutableStateOf("") }
     val query = remember { mutableStateOf("") }
-    val status = remember { mutableStateOf("Memory private hai. Saved items load karne ke liye Refresh dabao.") }
+    val status = remember { mutableStateOf("Memory is private. Tap Refresh to load saved items.") }
     val busy = remember { mutableStateOf(false) }
 
     fun loadMemories(search: String? = null) {
@@ -73,7 +73,7 @@ fun JarvisMemoryScreen(api: JarvisApi, keyStore: MemoryKeyStore, onBack: () -> U
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row {
-            TextButton(onClick = onBack) { Text("< Wapas Home") }
+            TextButton(onClick = onBack) { Text("< Home") }
             Text("Private Memory", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
         }
         Text(
