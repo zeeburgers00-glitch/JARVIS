@@ -1,33 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AURION mark: an intelligent A core protected by a shield and connected nodes. -->
+<!-- Original crimson energy-orb mark for ORION AI; inspired by the red energy aesthetic, not game artwork. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#8B5CF6"
-        android:strokeWidth="1.6"
-        android:pathData="M18,54 C18,34 34,18 54,18 C74,18 90,34 90,54 C90,74 74,90 54,90" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#38BDF8"
-        android:strokeWidth="1.6"
-        android:pathData="M90,54 C90,74 74,90 54,90 C34,90 18,74 18,54 C18,34 34,18 54,18" />
-    <path
-        android:fillColor="#10243B"
-        android:strokeColor="#38DDF5"
-        android:strokeWidth="2.4"
-        android:pathData="M54,25 L76,33 L76,52 C76,68 66,80 54,86 C42,80 32,68 32,52 L32,33 Z" />
-    <path
-        android:fillColor="#F2FCFF"
-        android:pathData="M54,37 L39,69 L47,69 L54,53 L61,69 L69,69 Z" />
-    <path
-        android:fillColor="#38DDF5"
-        android:pathData="M48,59 L60,59 L60,65 L48,65 Z" />
-    <path android:fillColor="#B7F4FF" android:pathData="M54,13 A4,4 0 1,0 54.001,13 Z" />
-    <path android:fillColor="#B7F4FF" android:pathData="M94,54 A4,4 0 1,0 94.001,54 Z" />
-    <path android:fillColor="#B7F4FF" android:pathData="M14,54 A4,4 0 1,0 14.001,54 Z" />
-    <path android:fillColor="#A78BFA" android:pathData="M54,95 A3,3 0 1,0 54.001,95 Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#7B1028" android:strokeWidth="2.2"
+        android:pathData="M12,54 C12,28 31,9 54,9 C77,9 96,28 96,54 C96,80 77,99 54,99 C31,99 12,80 12,54 Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FF244F" android:strokeWidth="3.2"
+        android:pathData="M10,54 C25,38 42,31 60,33 C79,35 93,44 99,56" />
+    <path android:fillColor="#00000000" android:strokeColor="#FF9EAD" android:strokeWidth="1.8"
+        android:pathData="M13,63 C28,79 49,86 69,78 C84,72 94,62 97,50" />
+    <path android:fillColor="#360713" android:strokeColor="#FF536F" android:strokeWidth="2.4"
+        android:pathData="M54,24 C70,24 83,37 83,53 C83,69 70,83 54,83 C38,83 25,69 25,53 C25,37 38,24 54,24 Z" />
+    <path android:fillColor="#FF294F"
+        android:pathData="M54,30 C67,30 77,41 77,54 C77,67 67,77 54,77 C41,77 31,67 31,54 C31,41 41,30 54,30 Z" />
+    <path android:fillColor="#C20E32"
+        android:pathData="M54,36 C64,36 72,44 72,54 C72,64 64,72 54,72 C44,72 36,64 36,54 C36,44 44,36 54,36 Z" />
+    <path android:fillColor="#FFF0F2"
+        android:pathData="M43,43 C48,35 59,34 65,40 C58,39 52,43 48,50 C45,55 43,59 39,60 C38,53 39,48 43,43 Z" />
+    <path android:fillColor="#FFB6C1" android:pathData="M20,25 A3,3 0 1,0 20.001,25 Z" />
+    <path android:fillColor="#FF536F" android:pathData="M88,28 A3,3 0 1,0 88.001,28 Z" />
+    <path android:fillColor="#FFDDE2" android:pathData="M91,78 A3,3 0 1,0 91.001,78 Z" />
+    <path android:fillColor="#FF244F" android:pathData="M17,77 A2.5,2.5 0 1,0 17.001,77 Z" />
 </vector>
