@@ -1,5 +1,8 @@
 # JARVIS
 
+<p align="center"><img src="docs/assets/jarvis-logo.svg" alt="JARVIS — Your Personal AI Assistant" width="720" /></p>
+
+
 Private-first, hybrid AI assistant for Android with a modular multi-agent backend.
 
 ## Learning Lab and online business ecosystem
