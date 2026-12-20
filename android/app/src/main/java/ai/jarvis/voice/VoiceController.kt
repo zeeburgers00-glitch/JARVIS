@@ -7,7 +7,6 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
-import android.speech.tts.Voice
 import java.util.Locale
 
 /** Android speech adapter using the recognition and TTS engines installed on the device. */
@@ -17,12 +16,13 @@ class VoiceController(
     private val onFinalResult: (String) -> Unit,
     private val onError: (Int) -> Unit,
     private val onReady: (Boolean) -> Unit = {},
+    initialLanguageTag: String = "en-US",
 ) : RecognitionListener {
     private val appContext = context.applicationContext
     private var recognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
-    private var activeLanguageTag = "en-US"
+    private var activeLanguageTag = initialLanguageTag
 
     init {
         if (SpeechRecognizer.isRecognitionAvailable(appContext)) {
