@@ -369,3 +369,30 @@ def test_import_skill_batch_is_bounded(client: TestClient) -> None:
     ]
     response = client.post("/api/v1/skills/import", json={"skills": too_many})
     assert response.status_code == 422
+
+
+def test_skill_batch_import_rolls_back_on_cross_process_duplicate(tmp_path):
+    from app.core.skill_registry import DuplicateSkillError, SkillRegistry
+    from app.schemas.skill import SkillCreate
+
+    database = str(tmp_path / "shared-skills.sqlite3")
+    first_writer = SkillRegistry(database)
+    second_writer = SkillRegistry(database)
+    fresh = SkillCreate(
+        skill_id="atomic-fresh",
+        name="Fresh Skill",
+        description="Must roll back if a later insert conflicts.",
+    )
+    existing = SkillCreate(
+        skill_id="atomic-existing",
+        name="Existing Skill",
+        description="Inserted by another registry instance.",
+    )
+    second_writer.register(existing)
+
+    with pytest.raises(DuplicateSkillError):
+        first_writer.register_many([fresh, existing])
+
+    reloaded = SkillRegistry(database)
+    assert reloaded.get("atomic-fresh") is None
+    assert reloaded.get("atomic-existing") is not None
