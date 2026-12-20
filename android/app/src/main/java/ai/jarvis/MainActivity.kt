@@ -643,7 +643,11 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     Button(
-                                        onClick = { controller.previewVoice() },
+                                        onClick = {
+                                            if (assistantVoiceId.value != "default") controller.setVoiceId(assistantVoiceId.value)
+                                            else controller.setVoiceGender(assistantVoiceGender.value)
+                                            controller.previewVoice()
+                                        },
                                         modifier = Modifier.fillMaxWidth()
                                     ) { Text("Preview selected voice") }
                                     Text("Voice gender preference")
@@ -653,6 +657,7 @@ class MainActivity : ComponentActivity() {
                                                 onClick = {
                                                     assistantVoiceGender.value = gender
                                                     assistantVoiceId.value = "default"
+                                                    controller.setVoiceGender(gender)
                                                 },
                                                 enabled = assistantVoiceGender.value != gender,
                                                 modifier = Modifier.weight(1f)
