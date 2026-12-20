@@ -396,76 +396,76 @@ class MainActivity : ComponentActivity() {
                         Screen.Home -> {
                             Column(
                                 modifier = Modifier.fillMaxSize()
-                                    .background(Brush.linearGradient(listOf(Color(0xFF07101F), Color(0xFF111A31), Color(0xFF090D1A))))
+                                    .background(Brush.radialGradient(
+                                        colors = listOf(Color(0xFF142D49), Color(0xFF080F20), Color(0xFF030711))
+                                    ))
                                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                                    .padding(horizontal = 20.dp, vertical = 24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("JARVIS", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Bold)
-                                    TextButton(onClick = { checkForUpdate() }) { Text("Update check") }
+                                    Column {
+                                        Text("J.A.R.V.I.S", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Black)
+                                        Text("PERSONAL INTELLIGENCE SYSTEM", style = MaterialTheme.typography.labelSmall, color = JarvisPalette.cyan)
+                                    }
+                                    TextButton(onClick = { checkForUpdate() }) { Text("SYSTEM UPDATE") }
                                 }
-                                Text("PERSONAL AI · TAP TO TALK", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8CEBFF))
-                                Spacer(Modifier.height(18.dp))
-                                JarvisOrb(
-                                    active = isListeningUi.value,
-                                    thinking = isThinking.value,
-                                    pulse = pulseOn.value,
-                                    modifier = Modifier.size(190.dp)
-                                )
-                                Spacer(Modifier.height(14.dp))
-                                Text(
-                                    when {
-                                        isThinking.value -> "Thinking…"
-                                        isListeningUi.value -> "Listening… speak now"
-                                        else -> "Ready — tap ON and speak"
-                                    },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color(0xFFF5FAFF)
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    if (hasSavedAiKey.value) {
-                                        "API key saved (${DirectAiClient.presetById(selectedProviderId.value).displayName})"
-                                    } else {
-                                        "No API key saved — add one in Settings or use your configured backend."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(26.dp),
+                                    color = Color(0x55102038),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x8875DFFF)),
+                                    shadowElevation = 18.dp
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 16.dp, horizontal = 12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text("NEURAL CORE", style = MaterialTheme.typography.labelMedium, color = Color(0xFF8CEBFF), fontWeight = FontWeight.Bold)
+                                        JarvisOrb(
+                                            active = isListeningUi.value,
+                                            thinking = isThinking.value,
+                                            pulse = pulseOn.value,
+                                            modifier = Modifier.size(224.dp)
+                                        )
+                                        Text(
+                                            when {
+                                                isThinking.value -> "PROCESSING REQUEST"
+                                                isListeningUi.value -> "VOICE CHANNEL ACTIVE"
+                                                else -> "SYSTEM ONLINE · STANDBY"
+                                            },
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = Color(0xFFEAFBFF),
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            if (hasSavedAiKey.value) "AI LINK · ${DirectAiClient.presetById(selectedProviderId.value).displayName}"
+                                            else "AI LINK · CONFIGURE PROVIDER IN SETTINGS",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFF9CB9D0)
+                                        )
+                                    }
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    HudMetric("VOICE", if (isListeningUi.value) "LISTENING" else "IDLE", Modifier.weight(1f))
+                                    HudMetric("BRAIN", if (isThinking.value) "ACTIVE" else "READY", Modifier.weight(1f))
+                                    HudMetric("MODE", if (allowCloudForRequest.value) "HYBRID" else "LOCAL", Modifier.weight(1f))
+                                }
                                 if (error.value.isNotBlank()) {
-                                    Spacer(Modifier.height(6.dp))
                                     Text(error.value, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                 }
-                                Spacer(Modifier.height(12.dp))
                                 if (partialTranscript.value.isNotBlank()) {
-                                    Text("…${partialTranscript.value}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF8CEBFF))
+                                    HudMessage("INCOMING AUDIO", partialTranscript.value)
                                 } else if (finalTranscript.value.isNotBlank()) {
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = Color(0x55417B9D),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x337ED7F4))
-                                    ) {
-                                        Text("You: ${finalTranscript.value}", modifier = Modifier.padding(12.dp), maxLines = 4, overflow = TextOverflow.Ellipsis)
-                                    }
+                                    HudMessage("YOU", finalTranscript.value)
                                 }
-                                if (lastReply.value.isNotBlank()) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = Color(0x443E4B70),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x337ED7F4))
-                                    ) {
-                                        Text("JARVIS: ${lastReply.value}", modifier = Modifier.padding(12.dp), maxLines = 7, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                                Spacer(Modifier.weight(1f))
+                                if (lastReply.value.isNotBlank()) HudMessage("JARVIS", lastReply.value)
                                 Surface(
                                     onClick = {
                                         when {
@@ -477,55 +477,34 @@ class MainActivity : ComponentActivity() {
                                             else -> startVoice()
                                         }
                                     },
-                                    modifier = Modifier.size(132.dp),
-                                    shape = CircleShape,
-                                    color = Color(0xCC17243A),
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        2.dp,
-                                        if (isListeningUi.value || isThinking.value) Color(0xFF8CEBFF) else Color(0x667ED7F4)
-                                    ),
-                                    shadowElevation = JarvisDimensions.panelElevation
+                                    modifier = Modifier.fillMaxWidth().height(66.dp),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = if (isListeningUi.value || isThinking.value) Color(0xFF164A65) else Color(0xFF123047),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, JarvisPalette.cyan),
+                                    shadowElevation = 12.dp
                                 ) {
-                                    Column(
-                                        modifier = Modifier.fillMaxSize(),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-                                        Text(
-                                            if (isListeningUi.value || isThinking.value) "STOP" else "ON",
-                                            fontSize = 30.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFF2FAFF)
-                                        )
-                                        Text(
-                                            if (isListeningUi.value) "Stop listening" else if (isThinking.value) "Stop" else "Talk",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color(0xFFC4D0E3)
-                                        )
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Text(if (isListeningUi.value || isThinking.value) "DISENGAGE" else "ACTIVATE JARVIS", color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(if (isListeningUi.value) "Tap to stop listening" else "Tap to speak · English / Urdu", color = Color(0xFFB8D7E8), style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
-                                Spacer(Modifier.height(18.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Button(onClick = { screen.value = Screen.Chat }, modifier = Modifier.weight(1f)) { Text("Chat") }
-                                    Button(onClick = { screen.value = Screen.More }, modifier = Modifier.weight(1f)) { Text("Settings") }
-                                    Button(onClick = { screen.value = Screen.Log }, modifier = Modifier.weight(1f)) { Text("Log") }
-                                    Button(onClick = { screen.value = Screen.Learning }, modifier = Modifier.weight(1f)) { Text("Learn") }
+                                Text("COMMAND DECK", color = JarvisPalette.cyan, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { screen.value = Screen.Chat }, modifier = Modifier.weight(1f)) { Text("AI CHAT") }
+                                    Button(onClick = { screen.value = Screen.More }, modifier = Modifier.weight(1f)) { Text("DEVICE / SETUP") }
                                 }
-                                Button(onClick = { screen.value = Screen.Memory }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("Private Memory")
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { screen.value = Screen.Media }, modifier = Modifier.weight(1f)) { Text("MEDIA LAB") }
+                                    Button(onClick = { screen.value = Screen.Learning }, modifier = Modifier.weight(1f)) { Text("LEARNING") }
                                 }
-                                Button(onClick = { screen.value = Screen.Media }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("Image & Video Studio")
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { screen.value = Screen.Memory }, modifier = Modifier.weight(1f)) { Text("MEMORY") }
+                                    Button(onClick = { screen.value = Screen.Log }, modifier = Modifier.weight(1f)) { Text("ACTIVITY LOG") }
                                 }
                                 if (updateInfoState.value?.updateAvailable == true) {
-                                    Spacer(Modifier.height(10.dp))
-                                    Button(onClick = { openUpdateDownload() }) { Text("Download new APK (${updateInfoState.value?.versionLabel})") }
+                                    Button(onClick = { openUpdateDownload() }, modifier = Modifier.fillMaxWidth()) { Text("INSTALL UPDATE · ${updateInfoState.value?.versionLabel}") }
                                 }
                                 if (updateStatus.value.isNotBlank()) {
-                                    Spacer(Modifier.height(8.dp))
                                     Text(updateStatus.value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
