@@ -58,7 +58,7 @@ jobs:
           gradle-version: "8.9"
       - name: Build debug and release APKs
         working-directory: android
-        run: gradle assembleDebug assembleRelease
+        run: gradle testDebugUnitTest assembleDebug assembleRelease
       - name: Upload Android APK artifacts
         uses: actions/upload-artifact@v4
         with:
