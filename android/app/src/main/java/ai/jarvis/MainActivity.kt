@@ -631,6 +631,11 @@ class MainActivity : ComponentActivity() {
                                     Text("JARVIS voice & personality", style = MaterialTheme.typography.titleMedium)
                                     Text("Voice gender installed Android speech engine ki available voices se select hota hai. Emotion style AI ke jawab ka tone badalta hai.")
                                     Text("Installed device voices")
+                                    Button(
+                                        onClick = { assistantVoiceId.value = "default" },
+                                        enabled = assistantVoiceId.value != "default",
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("System default / use gender preference") }
                                     if (availableVoiceIds.isEmpty()) {
                                         Text("TTS voices load ho rahi hain ya installed engine ne voice list expose nahi ki. Default voice available rahegi.")
                                     } else {
