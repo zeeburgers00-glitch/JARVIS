@@ -16,6 +16,11 @@ sealed interface VoiceCommand {
     data object TellTime : VoiceCommand
     data object TellDate : VoiceCommand
     data object TellBattery : VoiceCommand
+    data object NavigateBack : VoiceCommand
+    data object NavigateHome : VoiceCommand
+    data object NavigateRecents : VoiceCommand
+    data object ShowNotifications : VoiceCommand
+    data object ShowQuickSettings : VoiceCommand
     data object StopAll : VoiceCommand
     data object None : VoiceCommand
 }
@@ -49,7 +54,24 @@ object VoiceCommandParser {
             return VoiceCommand.StopAll
         }
 
-        // 2) Torch / flashlight.
+        // 2) Explicit system navigation via the opt-in Accessibility service.
+        if (text.contains("quick settings") || text.contains("quick panel")) {
+            return VoiceCommand.ShowQuickSettings
+        }
+        if (text.contains("notification shade") || text.contains("notifications") || text.contains("notification panel")) {
+            return VoiceCommand.ShowNotifications
+        }
+        if (text.contains("recent apps") || text.contains("open recents") || text.contains("recent dikhao")) {
+            return VoiceCommand.NavigateRecents
+        }
+        if (text == "back" || text.contains("go back") || text.contains("peeche jao") || text.contains("wapis jao")) {
+            return VoiceCommand.NavigateBack
+        }
+        if (text.contains("home screen") || text == "go home" || text == "home" || text.contains("ghar jao")) {
+            return VoiceCommand.NavigateHome
+        }
+
+        // 3) Torch / flashlight.
         if (text.contains("torch") || text.contains("flashlight") || text.contains("tarch")) {
             return when {
                 text.contains("band") || text.contains("off") || text.contains("bujhao") ->

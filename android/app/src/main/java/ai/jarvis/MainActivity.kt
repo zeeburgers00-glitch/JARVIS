@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import ai.jarvis.ui.HolographicCoreView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,23 +83,58 @@ import ai.jarvis.data.remote.AiChatRequest
 import ai.jarvis.data.remote.DeviceRegistrationRequest
 import ai.jarvis.data.remote.DirectAiClient
 import ai.jarvis.data.remote.JarvisApi
+import ai.jarvis.data.remote.MediaGenerationRequest
 import ai.jarvis.data.remote.UpdateChecker
 import ai.jarvis.data.remote.UpdateInfo
 import ai.jarvis.device.DeviceActionController
+import ai.jarvis.device.DeviceControlActivity
+import ai.jarvis.device.AccessibilityControlBridge
 import ai.jarvis.device.DeviceCapabilitiesProvider
+import ai.jarvis.commands.PhoneCommands
+import ai.jarvis.commands.VoiceCommand
+import ai.jarvis.commands.VoiceCommandParser
 import ai.jarvis.voice.VoiceController
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val JARVIS_SYSTEM_PROMPT =
-    "You are JARVIS, a friendly voice assistant living on the user's own Android phone. " +
-        "Reply in the same language the user used (Urdu, Roman Urdu, Punjabi-accented Urdu, or English). " +
-        "Keep replies short, warm and easy to speak aloud: one to three sentences. " +
-        "If the user asks you to control the phone, tell them simply what you understood."
+    "You are JARVIS, a capable, warm bilingual assistant. Reply in the language and script the user uses: English in English, Urdu script in Urdu script, and Roman Urdu in Roman Urdu. " +
+        "If the user mixes Urdu and English, respond naturally in the same mix. Never force English when the user speaks Urdu. " +
+        "Keep voice replies concise, clear, respectful, emotionally aware, and easy to speak aloud. Match the user's emotional tone gently without pretending to feel emotions. " +
+        "Do not claim actions you have not performed."
 
-private enum class Screen { Home, Chat, More, Log, Learning, Memory }
+private fun detectVoiceEmotion(text: String): String {
+    val words = text.lowercase()
+    return when {
+        listOf("excited", "awesome", "zabardast", "kamaal", "yay").any(words::contains) -> "excited"
+        listOf("happy", "khush", "great", "shukriya", "thanks", "mehrbani").any(words::contains) -> "happy"
+        listOf("worried", "pareshan", "tension", "afraid", "mushkil").any(words::contains) -> "concerned"
+        listOf("sad", "dukh", "upset", "lonely", "udaas").any(words::contains) -> "sad"
+        listOf("angry", "gussa", "frustrated", "naraz").any(words::contains) -> "angry"
+        listOf("tired", "thak", "neend", "sleepy").any(words::contains) -> "tired"
+        listOf("calm", "relax", "sukoon", "theek").any(words::contains) -> "calm"
+        listOf("urgent", "jaldi", "focus", "serious").any(words::contains) -> "focused"
+        else -> "neutral"
+    }
+}
+
+private fun emotionToneInstruction(label: String): String = when (label) {
+    "happy", "grateful" -> "Recent emotional context: the user sounded positive or appreciative. Be warm and encouraging."
+    "excited" -> "Recent emotional context: the user sounded excited. Match positive energy without exaggerating."
+    "concerned" -> "Recent emotional context: the user sounded worried. Be patient, reassuring, and practical."
+    "sad" -> "Recent emotional context: the user sounded sad. Be gentle and empathetic; avoid jokes or pressure."
+    "angry" -> "Recent emotional context: the user sounded frustrated. Stay calm, respectful, and focus on solving the problem."
+    "tired" -> "Recent emotional context: the user sounded tired. Keep answers concise and easy to follow."
+    "calm" -> "Recent emotional context: the user sounded calm. Keep a gentle, measured tone."
+    "focused" -> "Recent emotional context: the user sounded focused or urgent. Be direct and prioritize actionable steps."
+    else -> "Use a natural, neutral, respectful tone."
+}
+
+private enum class Screen { Home, Chat, More, Log, Learning, Memory, Media }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -142,13 +179,13 @@ class MainActivity : ComponentActivity() {
                 val hasSavedAiKey = remember { mutableStateOf(aiKeyStore.readKey() != null) }
                 val aiKeyStatus = remember {
                     mutableStateOf(
-                        if (hasSavedAiKey.value) "API key lagi hui hai" else "API key nahi lagi — neeche key paste karke Save karo"
+                        if (hasSavedAiKey.value) "API key is saved" else "No API key saved — paste a key below and save it"
                     )
                 }
                 val updateStatus = remember { mutableStateOf("") }
                 val updateInfoState = remember { mutableStateOf<UpdateInfo?>(null) }
                 val chatInput = remember { mutableStateOf("") }
-                val chatStatus = remember { mutableStateOf("Yahan likh kar JARVIS se baat karo. Cloud use default band hai.") }
+                val chatStatus = remember { mutableStateOf("Type a message to chat with JARVIS. Cloud use is off by default.") }
                 val chatMessages = remember { mutableStateListOf<AiChatMessage>() }
                 val allowCloudForRequest = remember { mutableStateOf(false) }
                 val isSendingChat = remember { mutableStateOf(false) }
@@ -161,14 +198,30 @@ class MainActivity : ComponentActivity() {
                 val status = remember { mutableStateOf("Voice is off") }
                 val error = remember { mutableStateOf("") }
                 val showMicrophoneRationale = remember { mutableStateOf(false) }
-                val languageTag = remember { mutableStateOf("en-US") }
-                val languageName = remember { mutableStateOf("English (US)") }
+                val languageTag = remember(context) { mutableStateOf(context.getSharedPreferences("jarvis_voice", 0).getString("language_tag", "en-US") ?: "en-US") }
                 val deviceStatus = remember { mutableStateOf("Device controls are ready") }
                 val selectedImageUri = remember { mutableStateOf<Uri?>(null) }
                 val visionText = remember { mutableStateOf("") }
                 val visionStatus = remember { mutableStateOf("Choose an image for on-device text recognition.") }
+                val mediaPrompt = remember { mutableStateOf("") }
+                val mediaType = remember { mutableStateOf("image") }
+                val mediaStatus = remember { mutableStateOf("Connect local ComfyUI to enable free image and video generation.") }
+                val mediaPromptId = remember { mutableStateOf("") }
+                val mediaOutputs = remember { mutableStateOf("") }
                 val isListeningUi = remember { mutableStateOf(false) }
                 val isThinking = remember { mutableStateOf(false) }
+                val recentEmotionLabel = remember { mutableStateOf("neutral") }
+                val recentEmotionTurns = remember { mutableStateOf(0) }
+                fun rememberEmotion(text: String) {
+                    val detected = detectVoiceEmotion(text)
+                    if (detected == "neutral") {
+                        recentEmotionTurns.value = (recentEmotionTurns.value - 1).coerceAtLeast(0)
+                        if (recentEmotionTurns.value == 0) recentEmotionLabel.value = "neutral"
+                    } else {
+                        recentEmotionLabel.value = detected
+                        recentEmotionTurns.value = 4
+                    }
+                }
                 val lastReply = remember { mutableStateOf("") }
                 val pulseOn = remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
@@ -183,15 +236,19 @@ class MainActivity : ComponentActivity() {
                     val key = aiKeyStore.readKey()
                     if (!key.isNullOrBlank()) {
                         val preset = DirectAiClient.presetById(aiKeyStore.readProvider())
-                        val messages = listOf(AiChatMessage("system", JARVIS_SYSTEM_PROMPT)) + history.takeLast(16)
+                        val systemPrompt = "$JARVIS_SYSTEM_PROMPT ${emotionToneInstruction(recentEmotionLabel.value)}"
+                        val messages = listOf(AiChatMessage("system", systemPrompt)) + history.takeLast(16)
                         return withContext(Dispatchers.IO) { DirectAiClient.chat(key, preset, messages) }
                     }
                     val privacyMode = if (allowCloudForRequest.value) "allow_cloud" else "local_only"
-                    val request = AiChatRequest(privacy_mode = privacyMode, messages = history.takeLast(20))
+                    val systemPrompt = "$JARVIS_SYSTEM_PROMPT ${emotionToneInstruction(recentEmotionLabel.value)}"
+                    val messages = listOf(AiChatMessage("system", systemPrompt)) + history.takeLast(19)
+                    val request = AiChatRequest(privacy_mode = privacyMode, messages = messages)
                     val response = withContext(Dispatchers.IO) { apiClient.aiChat(request) }
                     return response.content
                 }
                 val controllerHolder = remember { arrayOfNulls<VoiceController>(1) }
+                val activeVoiceJob = remember { arrayOfNulls<Job>(1) }
                 val textRecognizer = remember(context) {
                     TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                 }
@@ -203,37 +260,181 @@ class MainActivity : ComponentActivity() {
                     visionStatus.value = if (uri == null) "No image selected" else "Image selected on device"
                 }
                 val deviceController = remember(context) { DeviceActionController(context) }
+                val accessibilityBridge = remember(context) { AccessibilityControlBridge(context) }
+                val accessibilityEnabled = remember(context) { mutableStateOf(accessibilityBridge.isEnabled()) }
                 val deviceCapabilities = remember(context) { mutableStateOf(DeviceCapabilitiesProvider(context).read()) }
+                val pendingTorch = remember { mutableStateOf<Boolean?>(null) }
+                val pendingContactName = remember { mutableStateOf<String?>(null) }
+                val torchPermissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    val requestedState = pendingTorch.value
+                    pendingTorch.value = null
+                    if (granted && requestedState != null) {
+                        val result = PhoneCommands.setTorch(context, requestedState)
+                        lastReply.value = result
+                        addLog("Local action: $result")
+                        controllerHolder[0]?.speak(result, recentEmotionLabel.value, languageTag.value)
+                    } else if (!granted) {
+                        val result = "CAMERA permission denied; torch was not changed."
+                        lastReply.value = result
+                        controllerHolder[0]?.speak(result, "neutral", languageTag.value)
+                    }
+                }
+                val contactsPermissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    val name = pendingContactName.value
+                    pendingContactName.value = null
+                    val result = if (granted && !name.isNullOrBlank()) {
+                        val contact = PhoneCommands.findContact(context, name)
+                        if (contact == null) {
+                            "Contact $name nahi mila."
+                        } else {
+                            try {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(contact.second)}"))
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                                "Dialer khol diya hai: ${contact.first}. Call karne se pehle number check kar lo."
+                            } catch (exception: Exception) {
+                                "Dialer nahi khul saka: ${exception.message?.take(80) ?: "unknown error"}"
+                            }
+                        }
+                    } else {
+                        "Contacts permission denied; contact access nahi kiya."
+                    }
+                    lastReply.value = result
+                    addLog("Local action: $result")
+                    controllerHolder[0]?.speak(result, recentEmotionLabel.value, languageTag.value)
+                }
                 val controller = remember(context) {
                     VoiceController(
                         context = context,
                         onPartialResult = { partialTranscript.value = it },
                         onFinalResult = { text ->
                             finalTranscript.value = text
+                            rememberEmotion(text)
                             status.value = "Transcript received"
-                            addLog("Suna: $text")
-                            coroutineScope.launch {
+                            addLog("Heard: $text")
+                            activeVoiceJob[0] = coroutineScope.launch {
                                 isThinking.value = true
-                                val reply = try {
+                                val command = VoiceCommandParser.parse(text)
+                                val localReply: String? = when (command) {
+                                    is VoiceCommand.OpenApp -> PhoneCommands.openApp(context, command.query)
+                                    is VoiceCommand.SetAlarm -> PhoneCommands.setAlarm(context, command.hour, command.minute)
+                                    VoiceCommand.TorchOn -> {
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                                            PhoneCommands.setTorch(context, true)
+                                        } else {
+                                            pendingTorch.value = true
+                                            torchPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                            "Torch on karne ke liye Android CAMERA permission maangi hai."
+                                        }
+                                    }
+                                    VoiceCommand.TorchOff -> {
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                                            PhoneCommands.setTorch(context, false)
+                                        } else {
+                                            pendingTorch.value = false
+                                            torchPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                            "Torch off karne ke liye CAMERA permission maangi hai."
+                                        }
+                                    }
+                                    is VoiceCommand.Volume -> PhoneCommands.adjustVolume(context, command.mode)
+                                    VoiceCommand.TellTime -> PhoneCommands.currentTimeText()
+                                    VoiceCommand.TellDate -> PhoneCommands.currentDateText()
+                                    VoiceCommand.TellBattery -> PhoneCommands.batteryText(context)
+                                    VoiceCommand.NavigateBack -> {
+                                        if (accessibilityBridge.sendNavigationCommand("back")) "Back action bhej diya."
+                                        else {
+                                            accessibilityBridge.openAccessibilitySettings()
+                                            "Android Accessibility settings khol di hain. JARVIS Device Navigation enable karo, phir dobara bolo."
+                                        }
+                                    }
+                                    VoiceCommand.NavigateHome -> {
+                                        if (accessibilityBridge.sendNavigationCommand("home")) "Home screen khol di."
+                                        else {
+                                            accessibilityBridge.openAccessibilitySettings()
+                                            "Android Accessibility settings khol di hain. JARVIS Device Navigation enable karo, phir dobara bolo."
+                                        }
+                                    }
+                                    VoiceCommand.NavigateRecents -> {
+                                        if (accessibilityBridge.sendNavigationCommand("recents")) "Recent apps khol diye."
+                                        else {
+                                            accessibilityBridge.openAccessibilitySettings()
+                                            "Android Accessibility settings khol di hain. JARVIS Device Navigation enable karo, phir dobara bolo."
+                                        }
+                                    }
+                                    VoiceCommand.ShowNotifications -> {
+                                        if (accessibilityBridge.sendNavigationCommand("notifications")) "Notifications panel khol diya."
+                                        else {
+                                            accessibilityBridge.openAccessibilitySettings()
+                                            "Android Accessibility settings khol di hain. JARVIS Device Navigation enable karo, phir dobara bolo."
+                                        }
+                                    }
+                                    VoiceCommand.ShowQuickSettings -> {
+                                        if (accessibilityBridge.sendNavigationCommand("quick_settings")) "Quick Settings khol di."
+                                        else {
+                                            accessibilityBridge.openAccessibilitySettings()
+                                            "Android Accessibility settings khol di hain. JARVIS Device Navigation enable karo, phir dobara bolo."
+                                        }
+                                    }
+                                    VoiceCommand.StopAll -> {
+                                        controllerHolder[0]?.stopSpeaking()
+                                        controllerHolder[0]?.cancelListening()
+                                        "Theek hai, main ruk gaya."
+                                    }
+                                    is VoiceCommand.CallContact -> {
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                                            pendingContactName.value = command.name
+                                            contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                                            "Contact dhoondhne ke liye Contacts permission maangi hai."
+                                        } else {
+                                            val contact = PhoneCommands.findContact(context, command.name)
+                                            if (contact == null) {
+                                                "Contact ${command.name} nahi mila."
+                                            } else {
+                                                try {
+                                                    context.startActivity(
+                                                        Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(contact.second)}"))
+                                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    )
+                                                    "Dialer khol diya hai: ${contact.first}. Call karne se pehle number check kar lo."
+                                                } catch (exception: Exception) {
+                                                    "Dialer nahi khul saka: ${exception.message?.take(80) ?: "unknown error"}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    VoiceCommand.None -> null
+                                }
+                                val reply = localReply ?: try {
                                     fetchReply(listOf(AiChatMessage("user", text)))
+                                } catch (cancelled: CancellationException) {
+                                    isThinking.value = false
+                                    activeVoiceJob[0] = null
+                                    return@launch
                                 } catch (exception: Exception) {
-                                    "Maine sun liya, lekin jawab nahi mila. Pehle Settings me API key lagao ya backend server check karo."
+                                    "I heard you, but could not get a reply. Add an API key in Settings or check the backend server."
                                 }
                                 isThinking.value = false
+                                activeVoiceJob[0] = null
                                 lastReply.value = reply
-                                addLog("JARVIS: ${reply.take(160)}")
-                                controllerHolder[0]?.speak(reply.take(900))
+                                addLog(if (localReply != null) "Local action: ${reply.take(160)}" else "JARVIS: ${reply.take(160)}")
+                                controllerHolder[0]?.speak(reply.take(900), recentEmotionLabel.value, languageTag.value)
                             }
                         },
                         onError = { code ->
-                            error.value = "Sunne me masla (code $code) — dobara try karo"
+                            error.value = "Speech recognition error (code $code). Please try again."
                             isListeningUi.value = false
-                            addLog("Sunne me error: $code")
+                            addLog("Speech recognition error: $code")
                         },
                         onReady = { listening ->
                             isListeningUi.value = listening
                             status.value = if (listening) "Listening…" else "Not listening"
-                        }
+                        },
+                        initialLanguageTag = languageTag.value
                     ).also { controllerHolder[0] = it }
                 }
                 fun startVoice() {
@@ -243,13 +444,13 @@ class MainActivity : ComponentActivity() {
                     if (granted) {
                         error.value = ""
                         controller.startListening(languageTag.value)
-                        addLog("Sunna shuru kiya")
+                        addLog("Started listening")
                     } else {
                         showMicrophoneRationale.value = true
                     }
                 }
                 fun checkForUpdate() {
-                    updateStatus.value = "Update check ho raha hai…"
+                    updateStatus.value = "Checking for updates…"
                     coroutineScope.launch {
                         try {
                             val info = withContext(Dispatchers.IO) { UpdateChecker(context).check() }
@@ -281,12 +482,15 @@ class MainActivity : ComponentActivity() {
                         UpdateChecker(context).markSeen(info.assetId)
                         addLog("Nayi APK download kholi: ${info.versionLabel}")
                     } catch (exception: Exception) {
-                        updateStatus.value = "Browser nahi khula: ${exception.message?.take(100) ?: "unknown error"}"
+                        updateStatus.value = "Could not open browser: ${exception.message?.take(100) ?: "unknown error"}"
                     }
                 }
                 DisposableEffect(controller, lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_STOP) {
+                            activeVoiceJob[0]?.cancel()
+                            activeVoiceJob[0] = null
+                            isThinking.value = false
                             controller.cancelListening()
                             controller.stopSpeaking()
                             isListeningUi.value = false
@@ -296,6 +500,8 @@ class MainActivity : ComponentActivity() {
                     lifecycleOwner.lifecycle.addObserver(observer)
                     onDispose {
                         lifecycleOwner.lifecycle.removeObserver(observer)
+                        activeVoiceJob[0]?.cancel()
+                        activeVoiceJob[0] = null
                         controller.shutdown()
                     }
                 }
@@ -308,7 +514,7 @@ class MainActivity : ComponentActivity() {
                     if (granted) {
                         error.value = ""
                         controller.startListening(languageTag.value)
-                        addLog("Mic permission mili, sunna shuru")
+                        addLog("Microphone permission granted; listening started")
                     } else {
                         status.value = "Microphone permission denied"
                     }
@@ -347,134 +553,196 @@ class MainActivity : ComponentActivity() {
                         Screen.Home -> {
                             Column(
                                 modifier = Modifier.fillMaxSize()
-                                    .background(Brush.linearGradient(listOf(Color(0xFF07101F), Color(0xFF111A31), Color(0xFF090D1A))))
+                                    .background(Brush.radialGradient(
+                                        colors = listOf(Color(0xFF142D49), Color(0xFF080F20), Color(0xFF030711))
+                                    ))
                                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                                    .padding(horizontal = 20.dp, vertical = 24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("JARVIS", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Bold)
-                                    TextButton(onClick = { checkForUpdate() }) { Text("Update check") }
+                                    Column {
+                                        Text("J.A.R.V.I.S", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Black)
+                                        Text("PERSONAL INTELLIGENCE SYSTEM", style = MaterialTheme.typography.labelSmall, color = JarvisPalette.cyan)
+                                    }
+                                    TextButton(onClick = { checkForUpdate() }) { Text("SYSTEM UPDATE") }
                                 }
-                                Text("PERSONAL AI · ON DABAO AUR BOLO", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8CEBFF))
-                                Spacer(Modifier.height(18.dp))
-                                JarvisOrb(
-                                    active = isListeningUi.value,
-                                    thinking = isThinking.value,
-                                    pulse = pulseOn.value,
-                                    modifier = Modifier.size(190.dp)
-                                )
-                                Spacer(Modifier.height(14.dp))
-                                Text(
-                                    when {
-                                        isThinking.value -> "Soch raha hoon…"
-                                        isListeningUi.value -> "Sun raha hoon… bolo"
-                                        else -> "Ready hoon — ON dabao aur bolo"
-                                    },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color(0xFFF5FAFF)
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    if (hasSavedAiKey.value) {
-                                        "API lagi hui hai (${DirectAiClient.presetById(selectedProviderId.value).displayName})"
-                                    } else {
-                                        "API key nahi lagi — Settings me free key lagao, warna jawab server se aayega"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(26.dp),
+                                    color = Color(0x55102038),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x8875DFFF)),
+                                    shadowElevation = 18.dp
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 16.dp, horizontal = 12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text("NEURAL CORE", style = MaterialTheme.typography.labelMedium, color = Color(0xFF8CEBFF), fontWeight = FontWeight.Bold)
+                                        JarvisOrb(
+                                            active = isListeningUi.value,
+                                            thinking = isThinking.value,
+                                            pulse = pulseOn.value,
+                                            modifier = Modifier.size(224.dp)
+                                        )
+                                        Text(
+                                            when {
+                                                isThinking.value -> "PROCESSING REQUEST"
+                                                isListeningUi.value -> "VOICE CHANNEL ACTIVE"
+                                                else -> "SYSTEM ONLINE · STANDBY"
+                                            },
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = Color(0xFFEAFBFF),
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            if (hasSavedAiKey.value) "AI LINK · ${DirectAiClient.presetById(selectedProviderId.value).displayName}"
+                                            else "AI LINK · CONFIGURE PROVIDER IN SETTINGS",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFF9CB9D0)
+                                        )
+                                    }
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    HudMetric("VOICE", if (isListeningUi.value) "LISTENING" else "IDLE", Modifier.weight(1f))
+                                    HudMetric("BRAIN", if (isThinking.value) "ACTIVE" else "READY", Modifier.weight(1f))
+                                    HudMetric("MODE", if (allowCloudForRequest.value) "HYBRID" else "LOCAL", Modifier.weight(1f))
+                                }
                                 if (error.value.isNotBlank()) {
-                                    Spacer(Modifier.height(6.dp))
                                     Text(error.value, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                 }
-                                Spacer(Modifier.height(12.dp))
                                 if (partialTranscript.value.isNotBlank()) {
-                                    Text("…${partialTranscript.value}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF8CEBFF))
+                                    HudMessage("INCOMING AUDIO", partialTranscript.value)
                                 } else if (finalTranscript.value.isNotBlank()) {
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = Color(0x55417B9D),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x337ED7F4))
-                                    ) {
-                                        Text("Aap: ${finalTranscript.value}", modifier = Modifier.padding(12.dp), maxLines = 4, overflow = TextOverflow.Ellipsis)
-                                    }
+                                    HudMessage("YOU", finalTranscript.value)
                                 }
-                                if (lastReply.value.isNotBlank()) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = Color(0x443E4B70),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x337ED7F4))
-                                    ) {
-                                        Text("JARVIS: ${lastReply.value}", modifier = Modifier.padding(12.dp), maxLines = 7, overflow = TextOverflow.Ellipsis)
-                                    }
-                                }
-                                Spacer(Modifier.weight(1f))
+                                if (lastReply.value.isNotBlank()) HudMessage("JARVIS", lastReply.value)
                                 Surface(
                                     onClick = {
                                         when {
-                                            isThinking.value -> controller.stopSpeaking()
+                                            isThinking.value -> {
+                                                activeVoiceJob[0]?.cancel()
+                                                activeVoiceJob[0] = null
+                                                controller.stopSpeaking()
+                                                isThinking.value = false
+                                                addLog("Stopped current JARVIS response")
+                                            }
                                             isListeningUi.value -> {
                                                 controller.stopListening()
-                                                addLog("Sunna band kiya")
+                                                addLog("Stopped listening")
                                             }
                                             else -> startVoice()
                                         }
                                     },
-                                    modifier = Modifier.size(132.dp),
-                                    shape = CircleShape,
-                                    color = Color(0xCC17243A),
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        2.dp,
-                                        if (isListeningUi.value || isThinking.value) Color(0xFF8CEBFF) else Color(0x667ED7F4)
-                                    ),
-                                    shadowElevation = JarvisDimensions.panelElevation
+                                    modifier = Modifier.fillMaxWidth().height(66.dp),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = if (isListeningUi.value || isThinking.value) Color(0xFF164A65) else Color(0xFF123047),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, JarvisPalette.cyan),
+                                    shadowElevation = 12.dp
                                 ) {
-                                    Column(
-                                        modifier = Modifier.fillMaxSize(),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-                                        Text(
-                                            if (isListeningUi.value || isThinking.value) "STOP" else "ON",
-                                            fontSize = 30.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFF2FAFF)
-                                        )
-                                        Text(
-                                            if (isListeningUi.value) "band karo" else if (isThinking.value) "rok do" else "baat karo",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color(0xFFC4D0E3)
-                                        )
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Text(if (isListeningUi.value || isThinking.value) "DISENGAGE" else "ACTIVATE JARVIS", color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(if (isListeningUi.value) "Tap to stop listening" else "Tap to speak · English / Urdu", color = Color(0xFFB8D7E8), style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
-                                Spacer(Modifier.height(18.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Button(onClick = { screen.value = Screen.Chat }, modifier = Modifier.weight(1f)) { Text("Chat") }
-                                    Button(onClick = { screen.value = Screen.More }, modifier = Modifier.weight(1f)) { Text("Settings") }
-                                    Button(onClick = { screen.value = Screen.Log }, modifier = Modifier.weight(1f)) { Text("Log") }
-                                    Button(onClick = { screen.value = Screen.Learning }, modifier = Modifier.weight(1f)) { Text("Learn") }
+                                Text("COMMAND DECK", color = JarvisPalette.cyan, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { screen.value = Screen.Chat }, modifier = Modifier.weight(1f)) { Text("AI CHAT") }
+                                    Button(onClick = { screen.value = Screen.More }, modifier = Modifier.weight(1f)) { Text("DEVICE / SETUP") }
                                 }
-                                Button(onClick = { screen.value = Screen.Memory }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("Private Memory")
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { screen.value = Screen.Media }, modifier = Modifier.weight(1f)) { Text("MEDIA LAB") }
+                                    Button(onClick = { screen.value = Screen.Learning }, modifier = Modifier.weight(1f)) { Text("LEARNING") }
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { screen.value = Screen.Memory }, modifier = Modifier.weight(1f)) { Text("MEMORY") }
+                                    Button(onClick = { screen.value = Screen.Log }, modifier = Modifier.weight(1f)) { Text("ACTIVITY LOG") }
                                 }
                                 if (updateInfoState.value?.updateAvailable == true) {
-                                    Spacer(Modifier.height(10.dp))
-                                    Button(onClick = { openUpdateDownload() }) { Text("Nayi APK download karo (${updateInfoState.value?.versionLabel})") }
+                                    Button(onClick = { openUpdateDownload() }, modifier = Modifier.fillMaxWidth()) { Text("INSTALL UPDATE · ${updateInfoState.value?.versionLabel}") }
                                 }
                                 if (updateStatus.value.isNotBlank()) {
-                                    Spacer(Modifier.height(8.dp))
                                     Text(updateStatus.value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        Screen.Media -> {
+                            Column(
+                                modifier = Modifier.fillMaxSize()
+                                    .background(Brush.linearGradient(listOf(Color(0xFF07101F), Color(0xFF111A31), Color(0xFF090D1A))))
+                                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 18.dp, vertical = 20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Back to Home") }
+                                    Text("Image & Video Studio", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
+                                }
+                                GlassPanel {
+                                    Text("Free, local generation", style = MaterialTheme.typography.titleMedium)
+                                    Text("JARVIS sends your prompt to your own ComfyUI server. No paid generation API is required. You must install ComfyUI, a compatible model, and configure an API-format workflow on the backend PC.")
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = { mediaType.value = "image" }, enabled = mediaType.value != "image") { Text("Image") }
+                                        Button(onClick = { mediaType.value = "video" }, enabled = mediaType.value != "video") { Text("Video") }
+                                    }
+                                    OutlinedTextField(
+                                        value = mediaPrompt.value,
+                                        onValueChange = { mediaPrompt.value = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text(if (mediaType.value == "image") "Describe the image" else "Describe the video") },
+                                        placeholder = { Text("Write a detailed creative prompt…") },
+                                        minLines = 3,
+                                        maxLines = 6
+                                    )
+                                    Button(
+                                        enabled = mediaPrompt.value.isNotBlank(),
+                                        onClick = {
+                                            mediaStatus.value = "Submitting prompt to local ComfyUI…"
+                                            mediaOutputs.value = ""
+                                            coroutineScope.launch {
+                                                try {
+                                                    val result = withContext(Dispatchers.IO) {
+                                                        apiClient.generateMedia(MediaGenerationRequest(mediaType.value, mediaPrompt.value.trim()))
+                                                    }
+                                                    mediaPromptId.value = result.prompt_id
+                                                    mediaStatus.value = "Queued on local ComfyUI · ${result.prompt_id}"
+                                                    addLog("Local ${mediaType.value} generation queued")
+                                                } catch (exception: Exception) {
+                                                    mediaStatus.value = "Generation unavailable: ${exception.message?.take(180) ?: "check local ComfyUI setup"}"
+                                                }
+                                            }
+                                        }
+                                    ) { Text("Generate ${mediaType.value}") }
+                                    Button(
+                                        enabled = mediaPromptId.value.isNotBlank(),
+                                        onClick = {
+                                            mediaStatus.value = "Checking generation status…"
+                                            coroutineScope.launch {
+                                                try {
+                                                    val result = withContext(Dispatchers.IO) {
+                                                        apiClient.mediaGenerationStatus(mediaPromptId.value)
+                                                    }
+                                                    mediaStatus.value = "Generation status: ${result.status}"
+                                                    mediaOutputs.value = result.outputs.joinToString("\n") { it.filename }
+                                                        .ifBlank { "No output files reported yet." }
+                                                } catch (exception: Exception) {
+                                                    mediaStatus.value = "Status check failed: ${exception.message?.take(160) ?: "network error"}"
+                                                }
+                                            }
+                                        }
+                                    ) { Text("Check generation status") }
+                                    Text(mediaStatus.value)
+                                    if (mediaOutputs.value.isNotBlank()) {
+                                        Text("Output files:")
+                                        Text(mediaOutputs.value)
+                                    }
                                 }
                             }
                         }
@@ -496,7 +764,7 @@ class MainActivity : ComponentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(JarvisDimensions.panelVerticalSpacing)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Wapas Home") }
+                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Back to Home") }
                                     Text("Chat", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                 }
                                 GlassPanel {
@@ -539,19 +807,20 @@ class MainActivity : ComponentActivity() {
                                         onClick = {
                                             val prompt = chatInput.value.trim()
                                             if (prompt.isNotEmpty() && !isSendingChat.value) {
+                                                rememberEmotion(prompt)
                                                 chatMessages.add(AiChatMessage(role = "user", content = prompt))
                                                 chatInput.value = ""
                                                 isSendingChat.value = true
-                                                chatStatus.value = "JARVIS soch raha hai…"
+                                                chatStatus.value = "JARVIS is thinking…"
                                                 addLog("Chat bheja: ${prompt.take(80)}")
                                                 coroutineScope.launch {
                                                     try {
                                                         val reply = fetchReply(chatMessages.toList())
                                                         chatMessages.add(AiChatMessage(role = "assistant", content = reply))
-                                                        chatStatus.value = "Jawab aa gaya"
-                                                        addLog("Chat jawab: ${reply.take(120)}")
+                                                        chatStatus.value = "Reply received"
+                                                        addLog("Chat reply: ${reply.take(120)}")
                                                     } catch (exception: Exception) {
-                                                        chatStatus.value = "Jawab nahi mila: ${exception.message?.take(160) ?: "network check karo"}"
+                                                        chatStatus.value = "Could not get a reply: ${exception.message?.take(160) ?: "check your network"}"
                                                     } finally {
                                                         isSendingChat.value = false
                                                     }
@@ -590,13 +859,13 @@ class MainActivity : ComponentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Wapas Home") }
-                                    Text("Settings & More", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
+                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Back to Home") }
+                                    Text("Settings", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                 }
                                 GlassPanel {
-                                    Text("AI API — jawab ke liye (free Groq key)", style = MaterialTheme.typography.titleMedium)
+                                    Text("AI provider and API key", style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        "Apni free API key yahan lagao to JARVIS bina PC ke seedha jawab dega. Key sirf is phone me encrypted save hoti hai, code/GitHub me kabhi nahi. Groq free key: groq.com par account bana kar API Keys se lo.",
+                                        "Add a provider API key to let JARVIS reply directly without your PC. The key is encrypted on this phone and is never stored in GitHub.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -627,10 +896,10 @@ class MainActivity : ComponentActivity() {
                                                 aiKeyStore.saveKey(aiKeyInput.value.trim())
                                                 aiKeyInput.value = ""
                                                 hasSavedAiKey.value = true
-                                                aiKeyStatus.value = "API key save ho gayi (${DirectAiClient.presetById(selectedProviderId.value).displayName})"
+                                                aiKeyStatus.value = "API key saved (${DirectAiClient.presetById(selectedProviderId.value).displayName})"
                                                 addLog("API key save ki: ${selectedProviderId.value}")
                                             } catch (exception: Exception) {
-                                                aiKeyStatus.value = "Key save nahi hui: ${exception.message ?: "Unknown error"}"
+                                                aiKeyStatus.value = "Could not save key: ${exception.message ?: "Unknown error"}"
                                             }
                                         }
                                     ) { Text("Save API key") }
@@ -639,11 +908,11 @@ class MainActivity : ComponentActivity() {
                                         onClick = {
                                             aiKeyStore.clearKey()
                                             hasSavedAiKey.value = false
-                                            aiKeyStatus.value = "API key hata di gayi"
+                                            aiKeyStatus.value = "API key cleared"
                                             addLog("API key hata di")
                                         }
                                     ) { Text("Clear API key") }
-                                    Text(if (hasSavedAiKey.value) "Key status: lagi hui hai" else "Key status: nahi lagi")
+                                    Text(if (hasSavedAiKey.value) "Key status: saved" else "Key status: not saved")
                                     Text(aiKeyStatus.value)
                                 }
                                 GlassPanel {
@@ -756,7 +1025,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 deviceRegistrationStatus.value =
                                                     "Registered: ${response.device_label} · ${response.device_id}"
-                                                addLog("Device register hua")
+                                                addLog("Device registered")
                                             } catch (exception: Exception) {
                                                 deviceRegistrationStatus.value =
                                                     "Registration failed: ${exception.message ?: "Check backend URL and owner token"}"
@@ -811,6 +1080,12 @@ class MainActivity : ComponentActivity() {
                                 }
                                 GlassPanel {
                                     Text("Device controls", style = MaterialTheme.typography.titleMedium)
+                                    Button(onClick = {
+                                        context.startActivity(Intent(context, DeviceControlActivity::class.java))
+                                        addLog("Device console opened")
+                                    }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("OPEN FULL DEVICE CONSOLE")
+                                    }
                                     Text(deviceStatus.value)
                                     Button(onClick = {
                                         deviceCapabilities.value = DeviceCapabilitiesProvider(context).read()
@@ -842,21 +1117,63 @@ class MainActivity : ComponentActivity() {
                                     }, enabled = deviceController.canOpenNotificationSettings()) { Text("Open notification settings") }
                                 }
                                 GlassPanel {
-                                    Text("Recognition language: ${languageName.value}")
+                                    Text("Deep device navigation", style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        "Optional Android Accessibility access. Enable it manually in system settings; JARVIS only sends the navigation action you tap and does not read screen contents.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        if (accessibilityEnabled.value) "ACCESSIBILITY LINK · ENABLED" else "ACCESSIBILITY LINK · DISABLED",
+                                        color = if (accessibilityEnabled.value) JarvisPalette.cyan else JarvisPalette.warning,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = {
+                                            accessibilityBridge.openAccessibilitySettings()
+                                            deviceStatus.value = "Android Accessibility settings opened. Enable JARVIS Device Navigation there, then return and refresh."
+                                        }, modifier = Modifier.weight(1f)) { Text("Enable access") }
+                                        Button(onClick = {
+                                            accessibilityEnabled.value = accessibilityBridge.isEnabled()
+                                            deviceStatus.value = if (accessibilityEnabled.value) "Accessibility navigation is enabled" else "Accessibility navigation is still disabled"
+                                        }, modifier = Modifier.weight(1f)) { Text("Refresh") }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = {
+                                            deviceStatus.value = if (accessibilityBridge.sendNavigationCommand("back")) "Back action sent" else "Enable JARVIS Accessibility first"
+                                        }, enabled = accessibilityEnabled.value, modifier = Modifier.weight(1f)) { Text("BACK") }
+                                        Button(onClick = {
+                                            deviceStatus.value = if (accessibilityBridge.sendNavigationCommand("home")) "Home action sent" else "Enable JARVIS Accessibility first"
+                                        }, enabled = accessibilityEnabled.value, modifier = Modifier.weight(1f)) { Text("HOME") }
+                                        Button(onClick = {
+                                            deviceStatus.value = if (accessibilityBridge.sendNavigationCommand("recents")) "Recents action sent" else "Enable JARVIS Accessibility first"
+                                        }, enabled = accessibilityEnabled.value, modifier = Modifier.weight(1f)) { Text("RECENTS") }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = {
+                                            deviceStatus.value = if (accessibilityBridge.sendNavigationCommand("notifications")) "Notification shade opened" else "Enable JARVIS Accessibility first"
+                                        }, enabled = accessibilityEnabled.value, modifier = Modifier.weight(1f)) { Text("NOTIFICATIONS") }
+                                        Button(onClick = {
+                                            deviceStatus.value = if (accessibilityBridge.sendNavigationCommand("quick_settings")) "Quick Settings opened" else "Enable JARVIS Accessibility first"
+                                        }, enabled = accessibilityEnabled.value, modifier = Modifier.weight(1f)) { Text("QUICK SETTINGS") }
+                                    }
+                                }
+                                GlassPanel {
+                                    Text("Speech language · English and Urdu")
+                                    Text("Choose the recognition and speaking voice. Replies follow the language and script you use.")
                                     Button(onClick = {
                                         languageTag.value = "en-US"
-                                        languageName.value = "English (US)"
-                                        status.value = "Language set to English (US)"
-                                    }) {
-                                        Text("English (US)")
-                                    }
+                                        context.getSharedPreferences("jarvis_voice", 0).edit().putString("language_tag", "en-US").apply()
+                                        status.value = if (controller.setSpeechLanguage("en-US")) "English voice selected · ${controller.installedVoiceSummary("en-US")}" else "English TTS voice is not installed"
+                                    }) { Text("English (US)") }
                                     Button(onClick = {
                                         languageTag.value = "ur-PK"
-                                        languageName.value = "Urdu (Pakistan)"
-                                        status.value = "Language set to Urdu (Pakistan)"
-                                    }) {
-                                        Text("Urdu (Pakistan)")
-                                    }
+                                        context.getSharedPreferences("jarvis_voice", 0).edit().putString("language_tag", "ur-PK").apply()
+                                        status.value = if (controller.setSpeechLanguage("ur-PK")) "Urdu voice selected · ${controller.installedVoiceSummary("ur-PK")}" else "Urdu TTS voice is not installed. Install Urdu voice data in Android Text-to-Speech settings."
+                                    }) { Text("Urdu (Pakistan)") }
+                                    Text("Installed voice: ${controller.installedVoiceSummary(languageTag.value)}")
+                                    Text("Expressive speech is enabled. JARVIS gently adjusts pitch and pace for happy, excited, calm, concerned, sad, tired, and focused replies.")
+                                    Text("Short-term emotion context: ${recentEmotionLabel.value} · retained for up to four neutral turns.")
                                     Spacer(Modifier.height(12.dp))
                                     Text(status.value)
                                     if (partialTranscript.value.isNotBlank()) {
@@ -909,19 +1226,19 @@ class MainActivity : ComponentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Wapas Home") }
+                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Back to Home") }
                                     Text("Action Log", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                 }
                                 GlassPanel {
-                                    Text("JARVIS ne kya kiya — sab yahan likha hai (sirf is phone mein save hota hai)")
+                                    Text("JARVIS activity is listed here and stored only on this phone.")
                                     Button(onClick = {
                                         actionLogStore.clear()
                                         logEntries.clear()
-                                        addLog("Log saaf kiya gaya")
-                                    }) { Text("Log saaf karo") }
+                                        addLog("Log cleared")
+                                    }) { Text("Clear log") }
                                     Spacer(Modifier.height(8.dp))
                                     if (logEntries.isEmpty()) {
-                                        Text("Abhi koi log nahi — Home par ON dabao aur JARVIS se baat karo, sab yahan aayega.")
+                                        Text("No activity yet. Start JARVIS from Home to see activity here.")
                                     } else {
                                         logEntries.forEach { entry ->
                                             Text(entry, style = MaterialTheme.typography.bodySmall)
@@ -939,44 +1256,43 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun JarvisOrb(active: Boolean, thinking: Boolean, pulse: Boolean, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val center = center
-        val base = size.minDimension / 2f
-        val glow = if (thinking) Color(0xFFC4A7FF) else Color(0xFF38BDF8)
-        val coreAlpha = when {
-            thinking -> 0.95f
-            active -> 0.9f
-            else -> 0.55f
+private fun HudMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0x6613263B),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x6675DFFF))
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, color = Color(0xFF83DFFF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Text(value, color = Color(0xFFE8F8FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
         }
-        val ringScale = if (pulse && (active || thinking)) 1.08f else 1f
-        drawCircle(color = glow, radius = base * 0.99f * ringScale, center = center, alpha = 0.14f)
-        drawCircle(color = glow, radius = base * 0.86f * ringScale, center = center, alpha = 0.20f)
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Color(0xFF9BEAFF), Color(0xFF2E7FB8), Color(0xFF15324D)),
-                center = center,
-                radius = base * 0.72f
-            ),
-            radius = base * 0.72f,
-            center = center,
-            alpha = coreAlpha
-        )
-        drawCircle(
-            color = Color(0xFF8CEBFF),
-            radius = base * 0.72f,
-            center = center,
-            alpha = 0.9f,
-            style = Stroke(width = 3.dp.toPx())
-        )
-        drawCircle(
-            color = Color.White,
-            radius = base * 0.18f,
-            center = center.copy(x = center.x - base * 0.26f, y = center.y - base * 0.30f),
-            alpha = 0.8f
-        )
-        drawCircle(color = Color(0xFF8CEBFF), radius = base * 0.15f, center = center, alpha = 0.95f)
     }
+}
+
+@Composable
+private fun HudMessage(label: String, message: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0x6613263B),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x5575DFFF))
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, color = Color(0xFF83DFFF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Text(message, color = Color(0xFFE8F8FF), style = MaterialTheme.typography.bodyMedium, maxLines = 5, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun JarvisOrb(active: Boolean, thinking: Boolean, pulse: Boolean, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    AndroidView(
+        modifier = modifier,
+        factory = { HolographicCoreView(context).apply { setMode(active, thinking, pulse) } },
+        update = { it.setMode(active, thinking, pulse) }
+    )
 }
 
 @Composable

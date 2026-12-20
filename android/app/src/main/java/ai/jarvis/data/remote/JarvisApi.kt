@@ -121,6 +121,25 @@ data class AiChatResponse(
     val content: String
 )
 
+data class MediaGenerationRequest(val media_type: String, val prompt: String)
+data class MediaGenerationAccepted(
+    val provider: String,
+    val media_type: String,
+    val prompt_id: String,
+    val status: String
+)
+data class MediaOutputResponse(
+    val filename: String,
+    val subfolder: String = "",
+    val media_type: String = "output"
+)
+data class MediaGenerationStatusResponse(
+    val provider: String,
+    val prompt_id: String,
+    val status: String,
+    val outputs: List<MediaOutputResponse> = emptyList()
+)
+
 interface JarvisApi {
     @POST("memory")
     suspend fun createMemory(
@@ -182,6 +201,16 @@ interface JarvisApi {
     suspend fun aiChat(
         @Body request: AiChatRequest
     ): AiChatResponse
+
+    @POST("media/generate")
+    suspend fun generateMedia(
+        @Body request: MediaGenerationRequest
+    ): MediaGenerationAccepted
+
+    @GET("media/generations/{prompt_id}")
+    suspend fun mediaGenerationStatus(
+        @Path("prompt_id") promptId: String
+    ): MediaGenerationStatusResponse
 
     companion object {
         /**
