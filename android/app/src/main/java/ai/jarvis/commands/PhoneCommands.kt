@@ -77,6 +77,32 @@ object PhoneCommands {
         }
     }
 
+    fun searchWeb(context: Context, query: String): String {
+        return try {
+            val searchUri = Uri.parse("https://www.google.com/search?q=${Uri.encode(query)}")
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, searchUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            "Opened web search for: $query"
+        } catch (exception: Exception) {
+            "Could not open web search: ${exception.message?.take(100) ?: "unknown error"}"
+        }
+    }
+
+    fun navigateTo(context: Context, destination: String): String {
+        return try {
+            val mapsUri = Uri.parse(
+                "https://www.google.com/maps/search/?api=1&query=${Uri.encode(destination)}"
+            )
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, mapsUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            "Opened map results for: $destination"
+        } catch (exception: Exception) {
+            "Could not open map results: ${exception.message?.take(100) ?: "unknown error"}"
+        }
+    }
+
     @SuppressLint("MissingPermission")
     fun setTorch(context: Context, on: Boolean): String {
         return try {
