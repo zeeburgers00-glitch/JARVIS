@@ -100,6 +100,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.sin
+import java.util.Locale
 
 private const val JARVIS_SYSTEM_PROMPT =
     "You are ORION AI, the personal AI assistant powered by the JARVIS engine, living on the user's own Android phone. " +
@@ -107,7 +108,7 @@ private const val JARVIS_SYSTEM_PROMPT =
         "Keep replies short, warm and easy to speak aloud: one to three sentences. " +
         "If the user asks you to control the phone, tell them simply what you understood."
 
-private enum class Screen { Home, Chat, More, Log, Learning, Memory }
+private enum class Screen { Home, Chat, More, Log, Learning, Memory, Editor }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -332,7 +333,7 @@ class MainActivity : ComponentActivity() {
                         UpdateChecker(context).markSeen(info.assetId)
                         addLog("Opened APK download: ${info.versionLabel}")
                     } catch (exception: Exception) {
-                        updateStatus.value = "Browser nahi khula: ${exception.message?.take(100) ?: "unknown error"}"
+                        updateStatus.value = "Could not open browser: ${exception.message?.take(100) ?: "unknown error"}"
                     }
                 }
                 DisposableEffect(controller, lifecycleOwner) {
@@ -474,7 +475,7 @@ class MainActivity : ComponentActivity() {
                                             isThinking.value -> controller.stopSpeaking()
                                             isListeningUi.value -> {
                                                 controller.stopListening()
-                                                addLog("Sunna band kiya")
+                                                addLog("Stopped listening")
                                             }
                                             else -> startVoice()
                                         }
@@ -519,6 +520,9 @@ class MainActivity : ComponentActivity() {
                                 Button(onClick = { screen.value = Screen.Memory }, modifier = Modifier.fillMaxWidth()) {
                                     Text("Private Memory")
                                 }
+                                Button(onClick = { screen.value = Screen.Editor }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("3D Scene Editor")
+                                }
                                 if (updateInfoState.value?.updateAvailable == true) {
                                     Spacer(Modifier.height(10.dp))
                                     Button(onClick = { openUpdateDownload() }) { Text("Download update (${updateInfoState.value?.versionLabel})") }
@@ -536,6 +540,9 @@ class MainActivity : ComponentActivity() {
                             JarvisMemoryScreen(api = apiClient, keyStore = memoryKeyStore) {
                                 screen.value = Screen.Home
                             }
+                        }
+                        Screen.Editor -> {
+                            Orion3DEditorScreen { screen.value = Screen.Home }
                         }
                         Screen.Chat -> {
                             Column(
@@ -968,7 +975,7 @@ class MainActivity : ComponentActivity() {
                                     Button(onClick = {
                                         actionLogStore.clear()
                                         logEntries.clear()
-                                        addLog("Log saaf kiya gaya")
+                                        addLog("Cleared activity log")
                                     }) { Text("Clear log") }
                                     Spacer(Modifier.height(8.dp))
                                     if (logEntries.isEmpty()) {
