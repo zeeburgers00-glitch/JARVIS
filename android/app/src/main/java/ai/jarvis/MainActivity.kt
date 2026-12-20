@@ -500,7 +500,7 @@ class MainActivity : ComponentActivity() {
                         Screen.Home -> {
                             Column(
                                 modifier = Modifier.fillMaxSize()
-                                    .background(Brush.linearGradient(listOf(Color(0xFF160712), Color(0xFF1B1025), Color(0xFF050A14))))
+                                    .background(Brush.linearGradient(listOf(Color(0xFF080D1A), Color(0xFF111B30), Color(0xFF090B18))))
                                     .border(1.dp, Color(0x33FF3D62), RoundedCornerShape(26.dp))
                                     .windowInsetsPadding(WindowInsets.safeDrawing)
                                     .verticalScroll(rememberScrollState())
@@ -596,11 +596,6 @@ class MainActivity : ComponentActivity() {
                                             providerApiConsentStore.setEnabled(it)
                                         }
                                     )
-                                }
-                                if (!hasSavedAiKey.value && !isConfiguredBackendUrl(apiBaseUrl.value)) {
-                                    TextButton(onClick = { screen.value = Screen.More }) {
-                                        Text("Set up AI API connection")
-                                    }
                                 }
                                 if (error.value.isNotBlank()) {
                                     Spacer(Modifier.height(6.dp))
@@ -1277,9 +1272,11 @@ private fun OrionHudReadout(
 ) {
     Surface(
         modifier = modifier,
-        color = Color(0x99101828),
-        shape = RoundedCornerShape(12.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.55f))
+        color = Color(0xAA1A2A42),
+        shape = RoundedCornerShape(18.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.46f)),
+        shadowElevation = 8.dp,
+        tonalElevation = 0.dp
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
@@ -1302,11 +1299,12 @@ private fun OrionHudAction(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(88.dp),
-        color = Color(0xCC101827),
-        shape = RoundedCornerShape(15.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.62f)),
-        shadowElevation = 5.dp
+        modifier = modifier.height(92.dp),
+        color = Color(0x9918273D),
+        shape = RoundedCornerShape(22.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.48f)),
+        shadowElevation = 12.dp,
+        tonalElevation = 0.dp
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1716,15 +1714,29 @@ private fun Button(
 private fun GlassPanel(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-            .border(androidx.compose.foundation.BorderStroke(1.dp, JarvisPalette.glassBorder), RoundedCornerShape(JarvisDimensions.panelRadius)),
+            .border(
+                androidx.compose.foundation.BorderStroke(1.dp, JarvisPalette.glassBorder),
+                RoundedCornerShape(JarvisDimensions.panelRadius)
+            ),
         shape = RoundedCornerShape(JarvisDimensions.panelRadius),
         color = JarvisPalette.surface,
-        shadowElevation = 12.dp,
+        shadowElevation = JarvisDimensions.panelElevation,
         tonalElevation = 0.dp
     ) {
         Column(
-            modifier = Modifier.background(Brush.linearGradient(listOf(Color(0x553E5D80), Color(0x221D3150), Color(0x443D2D69)))).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .background(
+                    Brush.linearGradient(
+                        listOf(JarvisPalette.glassTop, JarvisPalette.glassMiddle, JarvisPalette.glassBottom)
+                    )
+                )
+                .border(
+                    1.dp,
+                    Brush.verticalGradient(listOf(JarvisPalette.glassHighlight.copy(alpha = 0.26f), Color.Transparent)),
+                    RoundedCornerShape(JarvisDimensions.panelRadius)
+                )
+                .padding(JarvisDimensions.panelPadding),
+            verticalArrangement = Arrangement.spacedBy(JarvisDimensions.panelVerticalSpacing)
         ) { content() }
     }
 }
