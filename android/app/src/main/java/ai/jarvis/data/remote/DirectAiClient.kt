@@ -17,6 +17,37 @@ data class AiProviderPreset(
 )
 
 /**
+ * Groq's GPT-OSS reasoning models should receive instructions in the first
+ * user message rather than a system role. Keep the normal message structure
+ * for other providers/models.
+ */
+internal fun prepareProviderMessages(
+    messages: List<AiChatMessage>,
+    preset: AiProviderPreset
+): List<AiChatMessage> {
+    if (preset.id != "groq" || !preset.model.startsWith("openai/gpt-oss")) {
+        return messages
+    }
+    val instructions = messages
+        .filter { it.role == "system" }
+        .joinToString("\\n\\n") { it.content.trim() }
+        .trim()
+    val conversation = messages.filterNot { it.role == "system" }.toMutableList()
+    if (instructions.isBlank()) return conversation
+
+    val firstUserIndex = conversation.indexOfFirst { it.role == "user" }
+    if (firstUserIndex < 0) {
+        conversation.add(0, AiChatMessage("user", instructions))
+        return conversation
+    }
+    val firstUser = conversation[firstUserIndex]
+    conversation[firstUserIndex] = firstUser.copy(
+        content = "Instructions for this conversation:\\n$instructions\\n\\nUser request:\\n${firstUser.content}"
+    )
+    return conversation
+}
+
+/**
  * Calls an OpenAI-compatible provider directly from the phone using the
  * user's own API key (stored encrypted in AiApiKeyStore, never in code).
  * This is the personal-use "API lagi hui" mode: paste a free Groq/Gemini
@@ -57,7 +88,7 @@ object DirectAiClient {
     fun chat(apiKey: String, preset: AiProviderPreset, messages: List<AiChatMessage>): String {
         require(apiKey.isNotBlank()) { "API key is empty" }
         val jsonMessages = JSONArray()
-        messages.forEach { message ->
+        prepareProviderMessages(messages, preset).forEach { message ->
             jsonMessages.put(
                 JSONObject()
                     .put("role", message.role)
