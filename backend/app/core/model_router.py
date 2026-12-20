@@ -33,6 +33,17 @@ class ModelRouter:
                 )
             )
 
+        if settings.experiential_gateway_enabled:
+            models.append(
+                ModelChoice(
+                    provider="experiential_gateway",
+                    model_id=settings.experiential_gateway_model_id,
+                    kind="cloud",
+                    base_url=settings.experiential_gateway_base_url.rstrip("/"),
+                    api_key=settings.experiential_gateway_api_key,
+                )
+            )
+
         cloud_providers = [
             ("groq", settings.groq_enabled, settings.groq_model_id,
              settings.groq_base_url, settings.groq_api_key),
@@ -62,7 +73,7 @@ class ModelRouter:
         privacy_mode: str,
         device_tier: str,
     ) -> tuple[list[ModelChoice], str]:
-        """Return eligible models in preference order without silently enabling cloud."""
+        """Return eligible models without silently enabling cloud processing."""
         del task_type, device_tier
         models = self.configured_models()
         local = [model for model in models if model.kind == "local"]
@@ -70,7 +81,7 @@ class ModelRouter:
 
         if local:
             if privacy_mode == "allow_cloud":
-                return local + cloud, "Local model first; cloud is an explicit fallback."
+                return local + cloud, "Local model first; explicitly permitted cloud gateways/providers are fallbacks."
             return local, "Local model selected to enforce local-only processing."
         if privacy_mode == "allow_cloud" and cloud:
             return cloud, "Cloud model selected because this request permits cloud processing."

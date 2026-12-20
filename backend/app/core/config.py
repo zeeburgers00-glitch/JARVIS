@@ -12,12 +12,7 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
     log_level: str = "INFO"
     api_auth_token: SecretStr | None = None
-    # Development opt-in: permit HTTP bearer-token access from private LAN
-    # addresses (phone on the same Wi-Fi as the backend PC). Default off so
-    # production keeps failing closed; never enable on untrusted networks.
     allow_insecure_lan: bool = False
-    # Browser origins for CORS, e.g. "http://localhost:3000,https://example.com"
-    # or a JSON list. Empty (default) disables CORS entirely.
     cors_origins: list[str] = Field(default_factory=list)
     rate_limit_requests: int = 120
     rate_limit_window_seconds: int = 60
@@ -41,19 +36,24 @@ class Settings(BaseSettings):
             return [item.strip() for item in text.split(",") if item.strip()]
         return value
 
-    # All inference providers are opt-in. Never place credentials in source control.
+    # Inference providers are opt-in. Never place credentials in source control.
     local_model_enabled: bool = False
     local_model_id: str = "local-model"
     local_model_base_url: str = "http://127.0.0.1:8080/v1"
     local_model_api_key: str | None = None
 
-    # Optional generic OpenAI-compatible cloud endpoint.
+    # Optional Experiential OpenAI-compatible gateway. It is treated as cloud
+    # unless a future explicit, verified local-only mode is implemented.
+    experiential_gateway_enabled: bool = False
+    experiential_gateway_base_url: str = "http://127.0.0.1:8765/v1"
+    experiential_gateway_model_id: str = "jarvis-default"
+    experiential_gateway_api_key: str | None = None
+
     cloud_model_enabled: bool = False
     cloud_model_id: str = "cloud-model"
     cloud_model_base_url: str | None = None
     cloud_model_api_key: str | None = None
 
-    # Dedicated providers; disabled until explicitly configured by the owner.
     groq_enabled: bool = False
     groq_model_id: str = "llama-3.3-70b-versatile"
     groq_base_url: str = "https://api.groq.com/openai/v1"
@@ -64,7 +64,6 @@ class Settings(BaseSettings):
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
     gemini_api_key: str | None = None
 
-    # WhatsApp Business Cloud API credentials; keep all secrets server-side.
     whatsapp_verify_token: SecretStr | None = None
     whatsapp_app_secret: SecretStr | None = None
     whatsapp_access_token: SecretStr | None = None
@@ -73,7 +72,6 @@ class Settings(BaseSettings):
 
     workflow_db_path: str = "data/workflows.sqlite3"
     registry_db_path: str = "data/registries.sqlite3"
-
     model_request_timeout_seconds: float = 90.0
 
     @field_validator(
