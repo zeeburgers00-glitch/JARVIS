@@ -68,12 +68,21 @@ object DirectAiClient {
             .put("model", preset.model)
             .put("messages", jsonMessages)
             .apply {
-                if (preset.id == "openai") {
-                    put("reasoning_effort", "none")
-                    put("max_completion_tokens", 700)
-                } else {
-                    put("temperature", 0.4)
-                    put("max_tokens", 700)
+                when {
+                    preset.id == "openai" -> {
+                        put("reasoning_effort", "none")
+                        put("max_completion_tokens", 700)
+                    }
+                    preset.model.startsWith("openai/gpt-oss") -> {
+                        put("reasoning_effort", "medium")
+                        put("include_reasoning", false)
+                        put("temperature", 0.4)
+                        put("max_completion_tokens", 700)
+                    }
+                    else -> {
+                        put("temperature", 0.4)
+                        put("max_tokens", 700)
+                    }
                 }
             }
             .toString()
