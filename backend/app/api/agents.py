@@ -242,7 +242,7 @@ async def run_agent(agent_id: str, payload: AgentExecutionRequest) -> AgentExecu
                         data = response.json()
                         message = data["choices"][0]["message"]
                         if not isinstance(message, dict):
-                            raise ValueError("Provider returned an invalid message.")
+                            raise TypeError("Provider returned an invalid message.")
                         calls = message.get("tool_calls") or []
                         if not calls:
                             final_content = message.get("content")
@@ -261,7 +261,7 @@ async def run_agent(agent_id: str, payload: AgentExecutionRequest) -> AgentExecu
                         messages.append(message)
                         for call in calls:
                             if not isinstance(call, dict):
-                                raise ValueError("Provider returned an invalid tool call.")
+                                raise TypeError("Provider returned an invalid tool call.")
                             call_id = call.get("id")
                             function = call.get("function")
                             if (
