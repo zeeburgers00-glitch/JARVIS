@@ -5,7 +5,7 @@ from pydantic import ValidationError
 
 from app.core.agent_factory import agent_factory
 from app.core.config import get_settings
-from app.core.model_router import ModelChoice, ModelRouter
+from app.core.model_router import ModelRouter
 from app.schemas.agent_plan import AgentPlanCreate, AgentPlanRecord
 
 
