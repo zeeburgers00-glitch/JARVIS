@@ -160,7 +160,7 @@ class MainActivity : ComponentActivity() {
                 val apiConnectionStatus = remember { mutableStateOf("Backend connection not tested") }
                 val aiKeyInput = remember { mutableStateOf("") }
                 val selectedProviderId = remember { mutableStateOf(aiKeyStore.readProvider()) }
-                val hasSavedAiKey = remember { mutableStateOf(aiKeyStore.readKey() != null) }
+                val hasSavedAiKey = remember { mutableStateOf(aiKeyStore.readKey(selectedProviderId.value) != null) }
                 val aiKeyStatus = remember {
                     mutableStateOf(
                         if (hasSavedAiKey.value) "API key is saved" else "No provider API key saved. Add one in Settings or configure the backend."
@@ -205,10 +205,12 @@ class MainActivity : ComponentActivity() {
                 // One brain for voice + chat: direct provider key first (personal
                 // API mode), otherwise the configured backend server.
                 suspend fun fetchReply(history: List<AiChatMessage>): String {
-                    val key = aiKeyStore.readKey()
-                    if (shouldUseDirectProvider(!key.isNullOrBlank(), allowCloudForRequest.value)) {
-                        val providerKey = key ?: throw IllegalStateException("No provider API key is saved")
-                        val preset = DirectAiClient.presetById(aiKeyStore.readProvider())
+                    val preset = DirectAiClient.presetById(selectedProviderId.value)
+                    val key = aiKeyStore.readKey(selectedProviderId.value)
+                    if (allowCloudForRequest.value) {
+                        val providerKey = key ?: throw IllegalStateException(
+                            "No API key saved for ${preset.displayName}. Open Settings, save its key, then try again."
+                        )
                         val messages = listOf(AiChatMessage("system", JARVIS_SYSTEM_PROMPT)) + history.takeLast(16)
                         return withContext(Dispatchers.IO) { DirectAiClient.chat(providerKey, preset, messages) }
                     }
@@ -799,17 +801,24 @@ class MainActivity : ComponentActivity() {
                                             context.startActivity(
                                                 Intent(
                                                     Intent.ACTION_VIEW,
-                                                    Uri.parse("https://console.groq.com/keys")
+                                                    Uri.parse(DirectAiClient.presetById(selectedProviderId.value).keyPortalUrl)
                                                 )
                                             )
                                         }
-                                    ) { Text("Get a Groq API key") }
+                                    ) { Text("Get ${DirectAiClient.presetById(selectedProviderId.value).displayName} API key") }
                                     DirectAiClient.presets.forEach { preset ->
                                         val selected = selectedProviderId.value == preset.id
                                         Button(
                                             onClick = {
                                                 selectedProviderId.value = preset.id
                                                 aiKeyStore.saveProvider(preset.id)
+                                                hasSavedAiKey.value = aiKeyStore.readKey(preset.id) != null
+                                                aiKeyStatus.value = if (hasSavedAiKey.value) {
+                                                    "Encrypted API key ready for ${preset.displayName}"
+                                                } else {
+                                                    "No API key saved for ${preset.displayName} yet"
+                                                }
+                                                providerConnectionStatus.value = "Provider connection has not been tested"
                                             },
                                             enabled = !selected
                                         ) {
@@ -828,7 +837,7 @@ class MainActivity : ComponentActivity() {
                                         enabled = aiKeyInput.value.isNotBlank(),
                                         onClick = {
                                             try {
-                                                aiKeyStore.saveKey(aiKeyInput.value.trim())
+                                                aiKeyStore.saveKey(aiKeyInput.value.trim(), selectedProviderId.value)
                                                 aiKeyInput.value = ""
                                                 hasSavedAiKey.value = true
                                                 aiKeyStatus.value = "API key saved (${DirectAiClient.presetById(selectedProviderId.value).displayName}). Test the connection below."
@@ -842,7 +851,7 @@ class MainActivity : ComponentActivity() {
                                     Button(
                                         enabled = hasSavedAiKey.value,
                                         onClick = {
-                                            aiKeyStore.clearKey()
+                                            aiKeyStore.clearKey(selectedProviderId.value)
                                             hasSavedAiKey.value = false
                                             aiKeyStatus.value = "API key removed"
                                             providerConnectionStatus.value = "No provider API key saved"
@@ -864,6 +873,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                         Switch(
                                             checked = allowCloudForRequest.value,
+                                            enabled = hasSavedAiKey.value,
                                             onCheckedChange = { enabled ->
                                                 allowCloudForRequest.value = enabled
                                                 providerApiConsentStore.setEnabled(enabled)
@@ -876,8 +886,8 @@ class MainActivity : ComponentActivity() {
                                             providerConnectionStatus.value = "Testing provider connection…"
                                             coroutineScope.launch {
                                                 try {
-                                                    val key = aiKeyStore.readKey()
-                                                        ?: throw IllegalStateException("No provider API key is saved")
+                                                    val key = aiKeyStore.readKey(selectedProviderId.value)
+                                                        ?: throw IllegalStateException("No API key is saved for ${presetByIdForStatus(selectedProviderId.value)}")
                                                     val preset = DirectAiClient.presetById(selectedProviderId.value)
                                                     val response = withContext(Dispatchers.IO) {
                                                         DirectAiClient.chat(
