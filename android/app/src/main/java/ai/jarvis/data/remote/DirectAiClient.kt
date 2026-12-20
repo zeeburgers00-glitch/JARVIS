@@ -51,9 +51,10 @@ internal fun prepareProviderMessages(
 /**
  * Calls an OpenAI-compatible provider directly from the phone using the
  * user's own API key (stored encrypted in AiApiKeyStore, never in code).
- * This is the personal-use "API lagi hui" mode: paste a free Groq/Gemini
- * key once in Settings and voice/chat replies work without a PC server.
- * For a Play Store release, move keys behind the backend server instead.
+ * This is the personal-use direct API mode: choose a supported provider,
+ * save its own key in Android Keystore, and use voice/chat without a PC server.
+ * Provider accounts, quotas, and pricing are controlled by each vendor; this
+ * app does not embed keys or imply that a provider account is pre-authenticated.
  */
 object DirectAiClient {
     val presets: List<AiProviderPreset> = listOf(
