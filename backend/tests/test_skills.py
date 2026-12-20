@@ -11,12 +11,20 @@ skills_api = import_module("app.api.skills")
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch, tmp_path) -> TestClient:
     """Build a test app with an isolated persistent registry."""
+    from app.core.agent_factory import AgentFactory
     from app.core.skill_registry import SkillRegistry
+    from app.core.task_runtime import TaskRuntime
 
+    agents = AgentFactory(str(tmp_path / "agents.sqlite3"))
     monkeypatch.setattr(
         skills_api, "skill_registry", SkillRegistry(str(tmp_path / "skills.sqlite3"))
     )
+    monkeypatch.setattr(
+        skills_api, "task_runtime", TaskRuntime(tmp_path / "tasks.sqlite3")
+    )
+    monkeypatch.setattr("app.core.task_runtime.agent_factory", agents)
     test_app = FastAPI()
+    test_app.state.agents = agents
     test_app.include_router(skills_api.router, prefix="/api/v1")
     return TestClient(test_app)
 
@@ -147,3 +155,78 @@ def test_permission_review_handles_no_permissions_and_missing_skill(client: Test
 
     missing = client.get("/api/v1/skills/not-registered/permissions")
     assert missing.status_code == 404
+
+
+
+def test_enabled_builtin_skill_queues_verified_task(client: TestClient) -> None:
+    from app.schemas.agent import AgentCreate
+
+    agent = client.app.state.agents.create(
+        AgentCreate(name="Text worker", system_prompt="Run approved text utilities.")
+    )
+    active = client.app.state.agents.set_status(agent.id, "active")
+    assert active is not None
+
+    skill_id = f"uppercase-{uuid4().hex}"
+    registered = client.post("/api/v1/skills", json={
+        "skill_id": skill_id,
+        "name": "Uppercase Text",
+        "description": "Converts supplied text to uppercase.",
+        "runtime_tool_id": "text.uppercase",
+    })
+    assert registered.status_code == 201
+    assert client.post(f"/api/v1/skills/{skill_id}/run", json={
+        "agent_id": active.id,
+        "input_text": "Jarvis",
+    }).status_code == 409
+
+    assert client.post(f"/api/v1/skills/{skill_id}/enable").status_code == 200
+    queued = client.post(f"/api/v1/skills/{skill_id}/run", json={
+        "agent_id": active.id,
+        "input_text": "Jarvis",
+    })
+    assert queued.status_code == 201
+    assert queued.json()["tool_id"] == "text.uppercase"
+    assert queued.json()["status"] == "queued"
+
+
+def test_skill_without_builtin_handler_cannot_execute(client: TestClient) -> None:
+    skill_id = f"declarative-only-{uuid4().hex}"
+    _register_skill(client, skill_id)
+    assert client.post(f"/api/v1/skills/{skill_id}/enable").status_code == 200
+    response = client.post(f"/api/v1/skills/{skill_id}/run", json={
+        "agent_id": "irrelevant",
+        "input_text": "hello",
+    })
+    assert response.status_code == 409
+
+
+def test_task_runtime_verifies_builtin_text_transformations(tmp_path, monkeypatch):
+    from app.core.agent_factory import AgentFactory
+    from app.core.task_runtime import TaskRuntime
+    from app.schemas.agent import AgentCreate
+    from app.schemas.task import TaskCreate
+
+    agents = AgentFactory(str(tmp_path / "agents.sqlite3"))
+    monkeypatch.setattr("app.core.task_runtime.agent_factory", agents)
+    agent = agents.create(AgentCreate(name="Utility agent", system_prompt="Text only."))
+    active = agents.set_status(agent.id, "active")
+    assert active is not None
+    runtime = TaskRuntime(tmp_path / "tasks.sqlite3")
+
+    cases = [
+        ("text.uppercase", "Jarvis", {"text": "JARVIS"}),
+        ("text.lowercase", "JARVIS", {"text": "jarvis"}),
+        ("text.trim", "  hello  ", {"text": "hello"}),
+        ("text.slugify", "Hello, JARVIS World!", {"text": "hello-jarvis-world"}),
+        ("text.line_count", "one\ntwo\nthree", {"line_count": 3}),
+    ]
+    for tool_id, input_text, expected in cases:
+        task = runtime.create(TaskCreate(
+            agent_id=active.id, tool_id=tool_id, input_text=input_text
+        ))
+        result = runtime.run(task.task_id)
+        assert result is not None
+        assert result.status == "succeeded"
+        assert result.verified is True
+        assert result.result == expected

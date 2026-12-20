@@ -1,4 +1,5 @@
 import os
+import re
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
@@ -19,23 +20,70 @@ def _character_count(value: str) -> dict[str, int]:
     return {"character_count": len(value)}
 
 
-def _verify_word_count(value: str, result: dict[str, int]) -> bool:
+def _uppercase(value: str) -> dict[str, str]:
+    return {"text": value.upper()}
+
+
+def _lowercase(value: str) -> dict[str, str]:
+    return {"text": value.lower()}
+
+
+def _trim(value: str) -> dict[str, str]:
+    return {"text": value.strip()}
+
+
+def _slugify(value: str) -> dict[str, str]:
+    normalized = value.casefold().strip()
+    normalized = re.sub(r"[^a-z0-9]+", "-", normalized)
+    return {"text": normalized.strip("-")}
+
+
+def _line_count(value: str) -> dict[str, int]:
+    return {"line_count": len(value.splitlines())}
+
+
+def _verify_word_count(value: str, result: dict[str, int | str]) -> bool:
     return result == {"word_count": len(value.split())}
 
 
-def _verify_character_count(value: str, result: dict[str, int]) -> bool:
+def _verify_character_count(value: str, result: dict[str, int | str]) -> bool:
     return result == {"character_count": len(value)}
+
+
+def _verify_uppercase(value: str, result: dict[str, int | str]) -> bool:
+    return result == {"text": value.upper()}
+
+
+def _verify_lowercase(value: str, result: dict[str, int | str]) -> bool:
+    return result == {"text": value.lower()}
+
+
+def _verify_trim(value: str, result: dict[str, int | str]) -> bool:
+    return result == {"text": value.strip()}
+
+
+def _verify_slugify(value: str, result: dict[str, int | str]) -> bool:
+    return result == _slugify(value)
+
+
+def _verify_line_count(value: str, result: dict[str, int | str]) -> bool:
+    return result == {"line_count": len(value.splitlines())}
 
 
 # Explicit allowlist: no shell, filesystem, network, dynamic imports, or generated code.
 TOOLS = {
     "text.word_count": (_word_count, _verify_word_count),
     "text.character_count": (_character_count, _verify_character_count),
+    "text.uppercase": (_uppercase, _verify_uppercase),
+    "text.lowercase": (_lowercase, _verify_lowercase),
+    "text.trim": (_trim, _verify_trim),
+    "text.slugify": (_slugify, _verify_slugify),
+    "text.line_count": (_line_count, _verify_line_count),
 }
 
 
 class TaskRuntime:
-    """Durable, manually-triggered task runner for narrowly allowlisted tools."""
+    """Durable, manually-triggered runner for explicitly allowlisted pure tools."""
 
     def __init__(self, storage_path: str | Path | None = None) -> None:
         configured = storage_path or get_settings().workflow_db_path
@@ -212,5 +260,4 @@ class TaskRuntime:
             return cancelled
 
 
-# Shared bounded runtime used by the API router.
 task_runtime = TaskRuntime()

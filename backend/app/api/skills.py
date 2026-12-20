@@ -5,7 +5,9 @@ from app.core.permission_review import (
     build_skill_permission_review,
 )
 from app.core.skill_registry import DuplicateSkillError, skill_registry
-from app.schemas.skill import SkillCreate, SkillRecord
+from app.core.task_runtime import task_runtime
+from app.schemas.skill import SkillCreate, SkillRecord, SkillRunRequest
+from app.schemas.task import TaskCreate, TaskRecord
 
 router = APIRouter(prefix="/skills", tags=["skills"])
 
@@ -29,6 +31,34 @@ def review_skill_permissions(skill_id: str) -> SkillPermissionReview:
     if skill is None:
         raise HTTPException(status_code=404, detail="Skill not found.")
     return build_skill_permission_review(skill)
+
+
+@router.post(
+    "/{skill_id}/run",
+    response_model=TaskRecord,
+    status_code=status.HTTP_201_CREATED,
+)
+def run_skill(skill_id: str, payload: SkillRunRequest) -> TaskRecord:
+    skill = skill_registry.get(skill_id)
+    if skill is None:
+        raise HTTPException(status_code=404, detail="Skill not found.")
+    if not skill.enabled:
+        raise HTTPException(status_code=409, detail="Enable the skill before running it.")
+    if skill.runtime_tool_id is None:
+        raise HTTPException(
+            status_code=409,
+            detail="This skill has no approved built-in runtime handler.",
+        )
+    try:
+        return task_runtime.create(
+            TaskCreate(
+                agent_id=payload.agent_id,
+                tool_id=skill.runtime_tool_id,
+                input_text=payload.input_text,
+            )
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/{skill_id}", response_model=SkillRecord)
