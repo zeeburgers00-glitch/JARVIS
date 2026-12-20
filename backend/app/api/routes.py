@@ -96,7 +96,7 @@ def device_capabilities() -> DeviceCapabilities:
 
 @router.get("/config", tags=["system"])
 def public_config() -> dict[str, object]:
-    return {"api_version": "v1", "features": {"diagnostics": True, "agent_execution": False}}
+    return {\n        "api_version": "v1",\n        "features": {\n            "diagnostics": True,\n            "agent_execution": True,\n            "bounded_tool_gateway": True,\n            "external_actions": False,\n            "device_control": False,\n        },\n    }
 
 
 @router.post("/diagnostics", tags=["diagnostics"])
