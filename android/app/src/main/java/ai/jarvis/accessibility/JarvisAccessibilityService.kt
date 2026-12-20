@@ -75,61 +75,9 @@ class JarvisAccessibilityService : AccessibilityService() {
         return editable.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
     }
 
-    /** Scroll the first scrollable visible container. */
-    fun scroll(down: Boolean): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val scrollable = findFirst(root) { node -> node.isScrollable } ?: return false
-        val action = if (down) {
-            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-        } else {
-            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-        }
-        return scrollable.performAction(action)
-    }
-
-    /** Vertical swipe through the center of the screen. */
-    fun swipe(down: Boolean): Boolean {
-        val metrics = resources.displayMetrics
-        val x = metrics.widthPixels / 2f
-        val fromY = metrics.heightPixels * if (down) 0.75f else 0.25f
-        val toY = metrics.heightPixels * if (down) 0.25f else 0.75f
-        val path = Path().apply {
-            moveTo(x, fromY)
-            lineTo(x, toY)
-        }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, 250L)
-        val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        return dispatchGesture(gesture, null, null)
-    }
-
     fun pressBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
 
     fun pressHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
-
-    /** Visible labels on the current window, joined for speaking back. */
-    fun readScreen(maxItems: Int = 40): String {
-        val root = rootInActiveWindow ?: return ""
-        val labels = mutableListOf<String>()
-        val stack = mutableListOf<AccessibilityNodeInfo>()
-        stack.add(root)
-        var visited = 0
-        while (stack.isNotEmpty() && visited < 400 && labels.size < maxItems) {
-            val node = stack.removeAt(stack.lastIndex)
-            visited++
-            val label = (
-                node.text?.toString()?.trim()
-                    ?: node.contentDescription?.toString()?.trim()
-                    ?: ""
-                ).takeIf { it.isNotBlank() }
-            if (label != null && label !in labels) {
-                labels.add(label)
-            }
-            for (index in node.childCount - 1 downTo 0) {
-                node.getChild(index)?.let { child -> stack.add(child) }
-            }
-        }
-        return labels.joinToString(" | ")
-    }
 
     private fun matches(node: AccessibilityNodeInfo, needleLowercase: String): Boolean {
         val text = node.text?.toString()?.lowercase(Locale.ROOT) ?: ""
