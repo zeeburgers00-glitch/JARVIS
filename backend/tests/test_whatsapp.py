@@ -67,7 +67,7 @@ def test_webhook_verification_and_signed_receive(monkeypatch):
 
 def test_webhook_rejects_invalid_signature(monkeypatch):
     settings = get_settings()
-    monkeypatch.setattr(settings, "whatsapp_app_secret", "app-secret")
+    monkeypatch.setattr(settings, "whatsapp_app_secret", SecretStr("app-secret"))
     monkeypatch.setattr("app.api.whatsapp.get_settings", lambda: settings)
     response = TestClient(app, client=("127.0.0.1", 12345)).post(
         "/api/v1/integrations/whatsapp/webhook",
