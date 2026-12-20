@@ -23,6 +23,9 @@ class VoiceController(
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private var activeLanguageTag = initialLanguageTag
+    // Android initializes TextToSpeech asynchronously. Keep the newest reply until
+    // the engine is ready instead of silently dropping the first assistant response.
+    private var pendingUtterance: Triple<String, String, String>? = null
 
     init {
         if (SpeechRecognizer.isRecognitionAvailable(appContext)) {
@@ -32,7 +35,14 @@ class VoiceController(
         }
         textToSpeech = TextToSpeech(appContext) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) setSpeechLanguage(activeLanguageTag)
+            if (ttsReady) {
+                setSpeechLanguage(activeLanguageTag)
+                val pending = pendingUtterance
+                pendingUtterance = null
+                if (pending != null) speak(pending.first, pending.second, pending.third)
+            } else {
+                pendingUtterance = null
+            }
         }
     }
 
@@ -52,7 +62,15 @@ class VoiceController(
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
-        speechRecognizer.startListening(intent)
+        try {
+            speechRecognizer.startListening(intent)
+        } catch (_: SecurityException) {
+            onReady(false)
+            onError(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)
+        } catch (_: IllegalStateException) {
+            onReady(false)
+            onError(SpeechRecognizer.ERROR_CLIENT)
+        }
     }
 
     /** Prefer an installed offline voice for the selected language where available. */
@@ -87,7 +105,12 @@ class VoiceController(
 
     /** A gentle prosody hint; it does not alter text or infer a clinical state. */
     fun speak(text: String, emotion: String = "neutral", languageTag: String = activeLanguageTag) {
-        if (!ttsReady || text.isBlank()) return
+        if (text.isBlank()) return
+        if (!ttsReady) {
+            pendingUtterance = Triple(text, emotion, languageTag)
+            return
+        }
+        pendingUtterance = null
         setSpeechLanguage(languageTag)
         val (pitch, rate) = when (emotion.lowercase()) {
             "excited" -> 1.10f to 1.04f
@@ -105,12 +128,16 @@ class VoiceController(
         textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis-utterance")
     }
 
-    fun stopSpeaking() { textToSpeech?.stop() }
+    fun stopSpeaking() {
+        pendingUtterance = null
+        textToSpeech?.stop()
+    }
 
     fun shutdown() {
         recognizer?.cancel()
         recognizer?.destroy()
         recognizer = null
+        pendingUtterance = null
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
