@@ -261,6 +261,15 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                // Check releases automatically when JARVIS opens, then refresh every six hours
+                // while the app is alive. The existing update card presents the install action.
+                LaunchedEffect(Unit) {
+                    checkForUpdate()
+                    while (true) {
+                        delay(6 * 60 * 60 * 1000L)
+                        checkForUpdate()
+                    }
+                }
                 fun openUpdateDownload() {
                     val info = updateInfoState.value ?: return
                     val url = info.downloadUrl ?: return
