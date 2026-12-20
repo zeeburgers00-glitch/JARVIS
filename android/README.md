@@ -52,3 +52,8 @@ Physical-device validation is still required for voice, OCR, Keystore persistenc
 The Android CI enforces a hard maximum of 500 MiB for each generated APK. The app is not padded with dummy files to reach that number. The built-in 3D Scene Editor is a lightweight native primitive editor with a live wireframe cube, X/Y rotation, scale controls, reset, and JSON scene export. It intentionally adds no large 3D engine or bundled model pack, keeping installation practical on mid-range devices.
 
 If larger AI models or high-detail 3D asset libraries are added later, they should be optional, user-selected downloads with clear storage estimates rather than forcing every user to install hundreds of megabytes.
+
+
+### Configure the API URL in GitHub Actions
+
+Set a repository Actions variable named `JARVIS_API_BASE_URL` to the reachable backend base URL, including the `/api/v1/` path and trailing slash (for example, `https://your-host.example/api/v1/`). CI and the rolling APK workflow pass this value into the Android build. If the variable is not set, the build deliberately uses a non-routable placeholder; the app will not pretend that the backend is connected. You can also enter the same URL in Settings → Backend connection on the device.
