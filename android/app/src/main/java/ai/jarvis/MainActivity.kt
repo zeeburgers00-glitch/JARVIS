@@ -254,7 +254,8 @@ class MainActivity : ComponentActivity() {
                         onReady = { listening ->
                             isListeningUi.value = listening
                             status.value = if (listening) "Listening…" else "Not listening"
-                        }
+                        },
+                        initialLanguageTag = languageTag.value
                     ).also { controllerHolder[0] = it }
                 }
                 fun startVoice() {
