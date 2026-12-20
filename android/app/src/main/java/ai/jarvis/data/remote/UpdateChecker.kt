@@ -7,6 +7,12 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
+internal fun preferredMobileApkAssetName(availableNames: List<String>): String? = when {
+    "ORION-AI.apk" in availableNames -> "ORION-AI.apk"
+    "JARVIS-mobile.apk" in availableNames -> "JARVIS-mobile.apk"
+    else -> null
+}
+
 data class UpdateInfo(
     val updateAvailable: Boolean,
     val assetId: Long,
@@ -42,16 +48,24 @@ class UpdateChecker(context: Context) {
             }
             val release = JSONObject(text)
             val assets = release.getJSONArray("assets")
+            val availableNames = (0 until assets.length()).map { index ->
+                assets.getJSONObject(index).optString("name")
+            }
+            val preferredAssetName = preferredMobileApkAssetName(availableNames)
             var assetId = 0L
             var assetName = ""
+            var assetUpdatedAt = ""
             var downloadUrl: String? = null
-            for (i in 0 until assets.length()) {
-                val asset = assets.getJSONObject(i)
-                if (asset.optString("name") == "JARVIS-mobile.apk") {
-                    assetId = asset.optLong("id", 0L)
-                    assetName = asset.optString("name")
-                    downloadUrl = asset.optString("browser_download_url").ifBlank { null }
-                    break
+            if (preferredAssetName != null) {
+                for (i in 0 until assets.length()) {
+                    val asset = assets.getJSONObject(i)
+                    if (asset.optString("name") == preferredAssetName) {
+                        assetId = asset.optLong("id", 0L)
+                        assetName = asset.optString("name")
+                        assetUpdatedAt = asset.optString("updated_at")
+                        downloadUrl = asset.optString("browser_download_url").ifBlank { null }
+                        break
+                    }
                 }
             }
             if (downloadUrl == null) {
@@ -60,11 +74,12 @@ class UpdateChecker(context: Context) {
                     assetId = 0L,
                     versionLabel = "",
                     downloadUrl = null,
-                    message = "No APK asset was found in the release"
+                    message = "No ORION AI APK asset was found in the mobile release"
                 )
             }
             val publishedAt = release.optString("published_at").take(10)
-            val versionLabel = extractVersion(assetName) ?: "mobile build ($publishedAt)"
+            val assetDate = assetUpdatedAt.take(10).ifBlank { publishedAt }
+            val versionLabel = extractVersion(assetName) ?: "mobile build ($assetDate)"
             val seenId = preferences.getLong(KEY_LAST_ASSET_ID, 0L)
             return when {
                 seenId == 0L -> {

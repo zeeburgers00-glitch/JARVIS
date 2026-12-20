@@ -8,7 +8,7 @@ hi chalte hain, backend ke baghair bhi).
 ## 1. APK install karo (2 minute)
 
 1. Is link par jao: https://github.com/zeeburgers00-glitch/JARVIS/releases/tag/mobile
-2. `JARVIS-mobile.apk` download karo.
+2. `ORION-AI.apk` download karo. (`JARVIS-mobile.apk` legacy filename bhi isi build ka alias hai.)
 3. APK kholo → Android puchega "Install unknown apps?" → apne browser /
    file manager ko permission do → **Install**.
    (Ye normal sideload warning hai; APK debug-signed personal build hai.)
@@ -117,8 +117,10 @@ Agar koi key na lagao to app pehle wale backend-server tareeqe par chalti hai
 
 ### Updates
 Home screen par **Update check** dabao — app GitHub par mojood `mobile`
-release ki latest APK check karega. Agar nayi APK publish ho chuki hai to
-download button aa jayega; wahan se browser khul kar APK download ho jayegi.
+release ki latest `ORION-AI.apk` check karega. Purane installed app versions
+ke liye release mein `JARVIS-mobile.apk` compatibility alias bhi publish hota
+hai. Agar nayi APK publish ho chuki hai to download button aa jayega; wahan se
+browser khul kar APK download ho jayegi.
 
 ### Action Log
 **Log** button dabao to pata chalta hai JARVIS ne kya suna, kya jawab diya,
