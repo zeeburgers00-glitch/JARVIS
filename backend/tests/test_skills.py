@@ -230,3 +230,48 @@ def test_task_runtime_verifies_builtin_text_transformations(tmp_path, monkeypatc
         assert result.status == "succeeded"
         assert result.verified is True
         assert result.result == expected
+
+
+def test_imported_skill_instructions_are_stored_as_inert_attributed_content(
+    client: TestClient,
+) -> None:
+    skill_id = f"imported-skill-{uuid4().hex}"
+    response = client.post(
+        "/api/v1/skills",
+        json={
+            "skill_id": skill_id,
+            "name": "Imported Research Workflow",
+            "description": "A reusable research workflow imported from an external catalog.",
+            "category": "research",
+            "instructions": "1. Identify the question. 2. Compare reputable sources.",
+            "source_url": "https://github.com/aicodedecode/awesome-muse-skills/blob/main/skills/example/SKILL.md",
+            "source_license": "MIT",
+        },
+    )
+    assert response.status_code == 201, response.text
+    record = response.json()
+    assert record["enabled"] is False
+    assert record["runtime_tool_id"] is None
+    assert record["instructions"].startswith("1. Identify")
+    assert record["source_license"] == "MIT"
+
+    assert client.post(f"/api/v1/skills/{skill_id}/enable").status_code == 200
+    run = client.post(
+        f"/api/v1/skills/{skill_id}/run",
+        json={"agent_id": "not-used", "input_text": "Run imported instructions"},
+    )
+    assert run.status_code == 409
+    assert "no approved built-in runtime handler" in run.json()["detail"]
+
+
+def test_imported_skill_rejects_non_https_source(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/skills",
+        json={
+            "skill_id": f"unsafe-source-{uuid4().hex}",
+            "name": "Unsafe Source",
+            "description": "Must reject a non-HTTPS attribution URL.",
+            "source_url": "javascript:alert(1)",
+        },
+    )
+    assert response.status_code == 422
