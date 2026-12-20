@@ -21,8 +21,8 @@
 - The `GET /api/v1/skills/{skill_id}/permissions` endpoint is read-only. It reports declared permissions and risk levels; it cannot grant permissions or approve actions.
 - Registry mutations append metadata-only audit events in the same SQLite transaction. Events identify the actor as `local_api_unverified`; they are not proof of authenticated identity and are not tamper-proof security logs. No public audit-read endpoint is exposed.
 - Every declared permission is marked as requiring explicit approval. File writes, microphone, and camera capabilities are classified as high risk.
-- Skill execution remains disabled. Do not add execution or permission-grant endpoints until authenticated owner identity, authorization, explicit per-action approval, revocation, and audit logging are implemented and tested.
-- Never implement skill execution, shell access, file writes, camera/microphone access, or device automation until a permission mediator and explicit per-action user approval are implemented.
+- General-purpose and side-effecting skill execution is not implemented. The only executable handlers are seven hard-coded pure-text transformations (word count, character count, uppercase, lowercase, trim, slugify, and line count); they have no network, filesystem, shell, or device access. A skill may reference one of these handlers, but `enabled=true` does not grant its declared permissions.
+- Do not add side-effecting skill execution, shell access, file writes, camera/microphone access, or device automation until authenticated owner identity, scoped authorization, a permission mediator, explicit per-action user approval, revocation, and auditable tests are implemented. Model-backed agent invocation is text-only and has no tool access.
 - Never automate password entry, banking approvals, payment confirmation, or other high-risk protected actions.
 
 ## Android safety
