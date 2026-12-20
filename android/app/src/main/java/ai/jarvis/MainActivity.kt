@@ -94,7 +94,9 @@ import ai.jarvis.commands.PhoneCommands
 import ai.jarvis.commands.VoiceCommand
 import ai.jarvis.commands.VoiceCommandParser
 import ai.jarvis.voice.VoiceController
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -246,6 +248,7 @@ class MainActivity : ComponentActivity() {
                     return response.content
                 }
                 val controllerHolder = remember { arrayOfNulls<VoiceController>(1) }
+                val activeVoiceJob = remember { arrayOfNulls<Job>(1) }
                 val textRecognizer = remember(context) {
                     TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                 }
@@ -314,7 +317,7 @@ class MainActivity : ComponentActivity() {
                             rememberEmotion(text)
                             status.value = "Transcript received"
                             addLog("Heard: $text")
-                            coroutineScope.launch {
+                            activeVoiceJob[0] = coroutineScope.launch {
                                 isThinking.value = true
                                 val command = VoiceCommandParser.parse(text)
                                 val localReply: String? = when (command) {
@@ -408,10 +411,15 @@ class MainActivity : ComponentActivity() {
                                 }
                                 val reply = localReply ?: try {
                                     fetchReply(listOf(AiChatMessage("user", text)))
+                                } catch (cancelled: CancellationException) {
+                                    isThinking.value = false
+                                    activeVoiceJob[0] = null
+                                    return@launch
                                 } catch (exception: Exception) {
                                     "I heard you, but could not get a reply. Add an API key in Settings or check the backend server."
                                 }
                                 isThinking.value = false
+                                activeVoiceJob[0] = null
                                 lastReply.value = reply
                                 addLog(if (localReply != null) "Local action: ${reply.take(160)}" else "JARVIS: ${reply.take(160)}")
                                 controllerHolder[0]?.speak(reply.take(900), recentEmotionLabel.value, languageTag.value)
@@ -613,7 +621,13 @@ class MainActivity : ComponentActivity() {
                                 Surface(
                                     onClick = {
                                         when {
-                                            isThinking.value -> controller.stopSpeaking()
+                                            isThinking.value -> {
+                                                activeVoiceJob[0]?.cancel()
+                                                activeVoiceJob[0] = null
+                                                controller.stopSpeaking()
+                                                isThinking.value = false
+                                                addLog("Stopped current JARVIS response")
+                                            }
                                             isListeningUi.value -> {
                                                 controller.stopListening()
                                                 addLog("Stopped listening")
