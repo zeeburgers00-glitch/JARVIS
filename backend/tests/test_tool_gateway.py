@@ -113,7 +113,7 @@ def test_agent_run_executes_only_allowlisted_tool_and_verifies_result(tmp_path, 
     monkeypatch.setattr(agents_api.httpx, "AsyncClient", FakeClient)
     response = client.post(
         f"/api/v1/agents/{agent_id}/run",
-        json={"input_text": "Count the words: JARVIS builds agents"},
+        json={"input_text": "Count the words: JARVIS builds agents", "max_tool_calls": 1},
     )
 
     assert response.status_code == 200, response.text
