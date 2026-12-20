@@ -52,31 +52,30 @@ async def fetch_media_output(
     validate_media_reference(filename, subfolder, output_type)
     base_url = _local_comfyui_url(settings)
     try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            async with client.stream(
-                "GET",
-                f"{base_url}/view",
-                params={"filename": filename, "subfolder": subfolder, "type": output_type},
-            ) as response:
-                response.raise_for_status()
-                content_type = response.headers.get("content-type", "").split(";", 1)[0].lower()
-                if content_type not in ALLOWED_MEDIA_TYPES:
-                    raise MediaOutputError("ComfyUI returned an unsupported media content type.")
-                declared_size = response.headers.get("content-length")
-                if declared_size:
-                    try:
-                        declared_bytes = int(declared_size)
-                    except ValueError as exc:
-                        raise MediaOutputError("ComfyUI returned an invalid content length.") from exc
-                    if declared_bytes < 0 or declared_bytes > MAX_MEDIA_OUTPUT_BYTES:
-                        raise MediaOutputError("Generated media exceeds the 50 MiB preview limit.")
-                chunks: list[bytes] = []
-                total = 0
-                async for chunk in response.aiter_bytes():
-                    total += len(chunk)
-                    if total > MAX_MEDIA_OUTPUT_BYTES:
-                        raise MediaOutputError("Generated media exceeds the 50 MiB preview limit.")
-                    chunks.append(chunk)
+        async with httpx.AsyncClient(timeout=60.0) as client, client.stream(
+            "GET",
+            f"{base_url}/view",
+            params={"filename": filename, "subfolder": subfolder, "type": output_type},
+        ) as response:
+            response.raise_for_status()
+            content_type = response.headers.get("content-type", "").split(";", 1)[0].lower()
+            if content_type not in ALLOWED_MEDIA_TYPES:
+                raise MediaOutputError("ComfyUI returned an unsupported media content type.")
+            declared_size = response.headers.get("content-length")
+            if declared_size:
+                try:
+                    declared_bytes = int(declared_size)
+                except ValueError as exc:
+                    raise MediaOutputError("ComfyUI returned an invalid content length.") from exc
+                if declared_bytes < 0 or declared_bytes > MAX_MEDIA_OUTPUT_BYTES:
+                    raise MediaOutputError("Generated media exceeds the 50 MiB preview limit.")
+            chunks: list[bytes] = []
+            total = 0
+            async for chunk in response.aiter_bytes():
+                total += len(chunk)
+                if total > MAX_MEDIA_OUTPUT_BYTES:
+                    raise MediaOutputError("Generated media exceeds the 50 MiB preview limit.")
+                chunks.append(chunk)
     except httpx.HTTPError as exc:
         raise MediaGenerationError(
             "Could not retrieve the generated file from local ComfyUI."
