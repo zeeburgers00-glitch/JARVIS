@@ -201,12 +201,12 @@ class MainActivity : ComponentActivity() {
                 // API mode), otherwise the configured backend server.
                 suspend fun fetchReply(history: List<AiChatMessage>): String {
                     val key = aiKeyStore.readKey()
-                    if (!key.isNullOrBlank() && allowCloudForRequest.value) {
+                    if (shouldUseDirectProvider(!key.isNullOrBlank(), allowCloudForRequest.value)) {
                         val preset = DirectAiClient.presetById(aiKeyStore.readProvider())
                         val messages = listOf(AiChatMessage("system", JARVIS_SYSTEM_PROMPT)) + history.takeLast(16)
                         return withContext(Dispatchers.IO) { DirectAiClient.chat(key, preset, messages) }
                     }
-                    if (apiBaseUrl.value.contains("localhost.invalid", ignoreCase = true)) {
+                    if (!isConfiguredBackendUrl(apiBaseUrl.value)) {
                         val setupHint = if (!key.isNullOrBlank()) {
                             "Your provider API key is saved. Turn on 'Use provider API for voice and chat' on the home screen."
                         } else {
@@ -523,7 +523,7 @@ class MainActivity : ComponentActivity() {
                                             "Provider API active · ${DirectAiClient.presetById(selectedProviderId.value).displayName}"
                                         hasSavedAiKey.value ->
                                             "API key saved. Enable provider API below to use it for voice replies."
-                                        apiBaseUrl.value.contains("localhost.invalid", ignoreCase = true) ->
+                                        !isConfiguredBackendUrl(apiBaseUrl.value) ->
                                             "No live backend URL or provider API key is configured yet."
                                         else -> "Voice replies use your configured backend."
                                     },
@@ -548,7 +548,7 @@ class MainActivity : ComponentActivity() {
                                         onCheckedChange = { allowCloudForRequest.value = it }
                                     )
                                 }
-                                if (!hasSavedAiKey.value && apiBaseUrl.value.contains("localhost.invalid", ignoreCase = true)) {
+                                if (!hasSavedAiKey.value && !isConfiguredBackendUrl(apiBaseUrl.value)) {
                                     TextButton(onClick = { screen.value = Screen.More }) {
                                         Text("Set up AI API connection")
                                     }
@@ -863,7 +863,7 @@ class MainActivity : ComponentActivity() {
                                 GlassPanel {
                                     Text("Backend connection", style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        if (apiBaseUrl.value.contains("localhost.invalid", ignoreCase = true)) {
+                                        if (!isConfiguredBackendUrl(apiBaseUrl.value)) {
                                             "Not configured: this APK contains a placeholder URL (localhost.invalid), not a live API server. Use the provider API above or enter your real HTTPS backend URL."
                                         } else {
                                             "Configure an HTTPS backend. HTTP is allowed only for localhost or 127.0.0.1; use HTTPS for a backend running on another device or computer."
