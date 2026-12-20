@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, status
 
 from app.api.agents import router as agents_router
 from app.api.ai import router as ai_router
+from app.api.assistant_settings import router as assistant_settings_router
 from app.api.automation import router as automation_router
 from app.api.brain import router as brain_router
 from app.api.business import router as business_router
@@ -25,6 +26,7 @@ from app.schemas.diagnostics import DiagnosticsReport
 
 router = APIRouter()
 router.include_router(ai_router)
+router.include_router(assistant_settings_router)
 router.include_router(automation_router)
 router.include_router(business_router)
 router.include_router(brain_router)
