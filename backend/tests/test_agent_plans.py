@@ -39,7 +39,6 @@ async def test_planner_validates_model_plan_and_agent_allowlist(tmp_path, monkey
         async def post(self, *args, **kwargs): return FakeResponse()
 
     from app.core import agent_planner as planner_module
-    from app.core.model_router import ModelChoice
     monkeypatch.setattr(planner_module, "get_settings", lambda: type("Settings", (), {
         "model_request_timeout_seconds": 1
     })())
