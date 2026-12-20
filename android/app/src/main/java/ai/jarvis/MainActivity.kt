@@ -15,6 +15,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,6 +56,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -90,9 +97,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.cos
+import kotlin.math.sin
 
 private const val JARVIS_SYSTEM_PROMPT =
-    "You are AURION, the personal AI assistant powered by the JARVIS backend, living on the user's own Android phone. " +
+    "You are ORION AI, the personal AI assistant powered by the JARVIS engine, living on the user's own Android phone. " +
         "Reply in the same language the user used (Urdu, Roman Urdu, Punjabi-accented Urdu, or English). " +
         "Keep replies short, warm and easy to speak aloud: one to three sentences. " +
         "If the user asks you to control the phone, tell them simply what you understood."
@@ -148,7 +157,7 @@ class MainActivity : ComponentActivity() {
                 val updateStatus = remember { mutableStateOf("") }
                 val updateInfoState = remember { mutableStateOf<UpdateInfo?>(null) }
                 val chatInput = remember { mutableStateOf("") }
-                val chatStatus = remember { mutableStateOf("Yahan likh kar AURION se baat karo. Cloud use default band hai.") }
+                val chatStatus = remember { mutableStateOf("Yahan likh kar ORION AI se baat karo. Cloud use default band hai.") }
                 val chatMessages = remember { mutableStateListOf<AiChatMessage>() }
                 val allowCloudForRequest = remember { mutableStateOf(false) }
                 val isSendingChat = remember { mutableStateOf(false) }
@@ -221,7 +230,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 isThinking.value = false
                                 lastReply.value = reply
-                                addLog("AURION: ${reply.take(160)}")
+                                addLog("ORION AI: ${reply.take(160)}")
                                 controllerHolder[0]?.speak(reply.take(900))
                             }
                         },
@@ -261,7 +270,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                // Check releases automatically when JARVIS opens, then refresh every six hours
+                // Check releases automatically when ORION AI opens, then refresh every six hours
                 // while the app is alive. The existing update card presents the install action.
                 LaunchedEffect(Unit) {
                     checkForUpdate()
@@ -290,7 +299,7 @@ class MainActivity : ComponentActivity() {
                             controller.cancelListening()
                             controller.stopSpeaking()
                             isListeningUi.value = false
-                            status.value = "Voice stopped because AURION moved to the background"
+                            status.value = "Voice stopped because ORION AI moved to the background"
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -324,7 +333,7 @@ class MainActivity : ComponentActivity() {
                             title = { Text("Allow microphone access?") },
                             text = {
                                 Text(
-                                    "AURION needs microphone permission only to listen after you choose Start listening. " +
+                                    "ORION AI needs microphone permission only to listen after you choose Start listening. " +
                                         "Your Android speech-recognition service may process audio under its own privacy policy. " +
                                         "You can deny access now or revoke it later in Android settings."
                                 )
@@ -357,12 +366,12 @@ class MainActivity : ComponentActivity() {
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("AURION AI", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Bold)
+                                    Text("ORION AI AI", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Bold)
                                     TextButton(onClick = { checkForUpdate() }) { Text("Update check") }
                                 }
                                 Text("PERSONAL AI · ON DABAO AUR BOLO", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8CEBFF))
                                 Spacer(Modifier.height(18.dp))
-                                JarvisOrb(
+                                OrionCrimsonOrb(
                                     active = isListeningUi.value,
                                     thinking = isThinking.value,
                                     pulse = pulseOn.value,
@@ -413,7 +422,7 @@ class MainActivity : ComponentActivity() {
                                         color = Color(0x443E4B70),
                                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x337ED7F4))
                                     ) {
-                                        Text("AURION: ${lastReply.value}", modifier = Modifier.padding(12.dp), maxLines = 7, overflow = TextOverflow.Ellipsis)
+                                        Text("ORION AI: ${lastReply.value}", modifier = Modifier.padding(12.dp), maxLines = 7, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                                 Spacer(Modifier.weight(1f))
@@ -500,7 +509,7 @@ class MainActivity : ComponentActivity() {
                                     Text("Chat", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                 }
                                 GlassPanel {
-                                    Text("AURION AI", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
+                                    Text("ORION AI AI", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                     Text("Your private assistant · Model router", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -520,7 +529,7 @@ class MainActivity : ComponentActivity() {
                                         value = chatInput.value,
                                         onValueChange = { chatInput.value = it },
                                         modifier = Modifier.fillMaxWidth(),
-                                        label = { Text("Message AURION") },
+                                        label = { Text("Message ORION AI") },
                                         placeholder = { Text("Type your question…") },
                                         minLines = 2,
                                         maxLines = 4,
@@ -542,7 +551,7 @@ class MainActivity : ComponentActivity() {
                                                 chatMessages.add(AiChatMessage(role = "user", content = prompt))
                                                 chatInput.value = ""
                                                 isSendingChat.value = true
-                                                chatStatus.value = "AURION soch raha hai…"
+                                                chatStatus.value = "ORION AI soch raha hai…"
                                                 addLog("Chat bheja: ${prompt.take(80)}")
                                                 coroutineScope.launch {
                                                     try {
@@ -568,7 +577,7 @@ class MainActivity : ComponentActivity() {
                                         ) {
                                             Column(modifier = Modifier.padding(12.dp)) {
                                                 Text(
-                                                    if (message.role == "user") "YOU" else "AURION",
+                                                    if (message.role == "user") "YOU" else "ORION AI",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = Color(0xFF8CEBFF)
                                                 )
@@ -596,7 +605,7 @@ class MainActivity : ComponentActivity() {
                                 GlassPanel {
                                     Text("AI API — jawab ke liye (free Groq key)", style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        "Apni free API key yahan lagao to JARVIS bina PC ke seedha jawab dega. Key sirf is phone me encrypted save hoti hai, code/GitHub me kabhi nahi. Groq free key: groq.com par account bana kar API Keys se lo.",
+                                        "Apni free API key yahan lagao to ORION AI bina PC ke seedha jawab dega. Key sirf is phone me encrypted save hoti hai, code/GitHub me kabhi nahi. Groq free key: groq.com par account bana kar API Keys se lo.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -767,7 +776,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 GlassPanel {
                                     Text("Vision · On-device OCR", style = MaterialTheme.typography.titleMedium)
-                                    Text("Images are selected through Android Photo Picker and processed on this device. JARVIS does not upload the image.")
+                                    Text("Images are selected through Android Photo Picker and processed on this device. ORION AI does not upload the image.")
                                     Button(onClick = {
                                         imagePicker.launch(
                                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -832,8 +841,8 @@ class MainActivity : ComponentActivity() {
                                         deviceStatus.value = if (deviceController.openDisplaySettings()) "Opened display settings" else "Could not open display settings"
                                     }, enabled = deviceController.canOpenDisplaySettings()) { Text("Open Display settings") }
                                     Button(onClick = {
-                                        deviceStatus.value = if (deviceController.openAppSettings()) "Opened JARVIS app settings" else "Could not open JARVIS app settings"
-                                    }, enabled = deviceController.canOpenAppSettings()) { Text("Open JARVIS app settings") }
+                                        deviceStatus.value = if (deviceController.openAppSettings()) "Opened ORION AI app settings" else "Could not open JARVIS app settings"
+                                    }, enabled = deviceController.canOpenAppSettings()) { Text("Open ORION AI app settings") }
                                     Button(onClick = {
                                         deviceStatus.value = if (deviceController.openSoundSettings()) "Opened sound settings" else "Could not open sound settings"
                                     }, enabled = deviceController.canOpenSoundSettings()) { Text("Open sound settings") }
@@ -872,7 +881,7 @@ class MainActivity : ComponentActivity() {
                                         Text(error.value, color = MaterialTheme.colorScheme.error)
                                     }
                                     Spacer(Modifier.height(20.dp))
-                                    Text("Microphone privacy: JARVIS requests microphone access only when you tap Start listening. You can deny or revoke this permission in Android settings. Speech may be processed by your selected Android recognition service according to its privacy policy.")
+                                    Text("Microphone privacy: ORION AI requests microphone access only when you tap Start listening. You can deny or revoke this permission in Android settings. Speech may be processed by your selected Android recognition service according to its privacy policy.")
                                     Spacer(Modifier.height(8.dp))
                                     Button(
                                         enabled = controller.isRecognitionAvailable,
@@ -889,7 +898,7 @@ class MainActivity : ComponentActivity() {
                                         Text("Cancel")
                                     }
                                     Spacer(Modifier.height(8.dp))
-                                    Button(onClick = { controller.speak("Hello. I am JARVIS.") }) {
+                                    Button(onClick = { controller.speak("Hello. I am ORION AI.") }) {
                                         Text("Test voice response")
                                     }
                                     if (!controller.isRecognitionAvailable) {
@@ -913,7 +922,7 @@ class MainActivity : ComponentActivity() {
                                     Text("Action Log", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                 }
                                 GlassPanel {
-                                    Text("JARVIS ne kya kiya — sab yahan likha hai (sirf is phone mein save hota hai)")
+                                    Text("ORION AI ne kya kiya — sab yahan likha hai (sirf is phone mein save hota hai)")
                                     Button(onClick = {
                                         actionLogStore.clear()
                                         logEntries.clear()
@@ -921,7 +930,7 @@ class MainActivity : ComponentActivity() {
                                     }) { Text("Log saaf karo") }
                                     Spacer(Modifier.height(8.dp))
                                     if (logEntries.isEmpty()) {
-                                        Text("Abhi koi log nahi — Home par ON dabao aur JARVIS se baat karo, sab yahan aayega.")
+                                        Text("Abhi koi log nahi — Home par ON dabao aur ORION AI se baat karo, sab yahan aayega.")
                                     } else {
                                         logEntries.forEach { entry ->
                                             Text(entry, style = MaterialTheme.typography.bodySmall)
@@ -939,43 +948,174 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun JarvisOrb(active: Boolean, thinking: Boolean, pulse: Boolean, modifier: Modifier = Modifier) {
+private fun OrionCrimsonOrb(
+    active: Boolean,
+    thinking: Boolean,
+    pulse: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "orion-crimson-energy")
+    val spin = transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = when {
+                    thinking -> 950
+                    active -> 1500
+                    else -> 4200
+                },
+                easing = LinearEasing
+            ),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "energy-spin"
+    ).value
+    val counterSpin = transition.animateFloat(
+        initialValue = 360f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = when {
+                    thinking -> 1450
+                    active -> 2200
+                    else -> 5600
+                },
+                easing = LinearEasing
+            ),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "energy-counter-spin"
+    ).value
+    val breathe = transition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.07f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (active || thinking) 780 else 1700),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "energy-breathe"
+    ).value
+
     Canvas(modifier = modifier) {
-        val center = center
-        val base = size.minDimension / 2f
-        val glow = if (thinking) Color(0xFFC4A7FF) else Color(0xFF38BDF8)
-        val coreAlpha = when {
-            thinking -> 0.95f
-            active -> 0.9f
-            else -> 0.55f
+        val c = center
+        val radius = size.minDimension * 0.335f
+        val intensity = when {
+            thinking -> 1f
+            active -> 0.88f
+            else -> 0.62f
         }
-        val ringScale = if (pulse && (active || thinking)) 1.08f else 1f
-        drawCircle(color = glow, radius = base * 0.99f * ringScale, center = center, alpha = 0.14f)
-        drawCircle(color = glow, radius = base * 0.86f * ringScale, center = center, alpha = 0.20f)
+        val scale = breathe * if (pulse && (active || thinking)) 1.035f else 1f
+
+        // Crimson aura behind the sphere, with a soft radial falloff.
+        drawCircle(
+            color = Color(0xFFFF1744),
+            radius = radius * 1.52f * scale,
+            center = c,
+            alpha = 0.09f * intensity
+        )
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color(0xFF9BEAFF), Color(0xFF2E7FB8), Color(0xFF15324D)),
-                center = center,
-                radius = base * 0.72f
+                colors = listOf(
+                    Color(0xFFFF3158).copy(alpha = 0.62f * intensity),
+                    Color(0xFF9B102B).copy(alpha = 0.24f * intensity),
+                    Color.Transparent
+                ),
+                center = c,
+                radius = radius * 1.52f * scale
             ),
-            radius = base * 0.72f,
-            center = center,
-            alpha = coreAlpha
+            radius = radius * 1.52f * scale,
+            center = c
+        )
+
+        // Two tilted orbit bands create a continuously moving 3D energy cage.
+        drawArc(
+            color = Color(0xFFFF536C).copy(alpha = 0.88f * intensity),
+            startAngle = spin,
+            sweepAngle = 218f,
+            useCenter = false,
+            topLeft = Offset(c.x - radius * 1.48f, c.y - radius * 0.48f),
+            size = Size(radius * 2.96f, radius * 0.96f),
+            style = Stroke(width = 3.2.dp.toPx())
+        )
+        drawArc(
+            color = Color(0xFFFFB1B9).copy(alpha = 0.72f * intensity),
+            startAngle = counterSpin,
+            sweepAngle = 142f,
+            useCenter = false,
+            topLeft = Offset(c.x - radius * 1.33f, c.y - radius * 0.35f),
+            size = Size(radius * 2.66f, radius * 0.70f),
+            style = Stroke(width = 1.8.dp.toPx())
+        )
+        drawArc(
+            color = Color(0xFFB51C3C).copy(alpha = 0.82f * intensity),
+            startAngle = spin + 155f,
+            sweepAngle = 118f,
+            useCenter = false,
+            topLeft = Offset(c.x - radius * 1.42f, c.y - radius * 0.62f),
+            size = Size(radius * 2.84f, radius * 1.24f),
+            style = Stroke(width = 2.4.dp.toPx())
+        )
+
+        // Orbiting particles follow the energy bands.
+        for (index in 0 until 9) {
+            val angle = Math.toRadians((spin + index * 40f).toDouble())
+            val particleX = c.x + cos(angle).toFloat() * radius * 1.37f
+            val particleY = c.y + sin(angle).toFloat() * radius * 0.52f
+            val particleRadius = if (index % 3 == 0) 3.2.dp.toPx() else 1.9.dp.toPx()
+            drawCircle(
+                color = if (index % 2 == 0) Color(0xFFFFD7DC) else Color(0xFFFF294F),
+                radius = particleRadius,
+                center = Offset(particleX, particleY),
+                alpha = intensity
+            )
+        }
+
+        // Deep red sphere with a dark core and hot specular highlight.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFFFF8999),
+                    Color(0xFFFF294F),
+                    Color(0xFFC20E32),
+                    Color(0xFF390713),
+                    Color(0xFF12040A)
+                ),
+                center = Offset(c.x - radius * 0.30f, c.y - radius * 0.36f),
+                radius = radius * 1.62f
+            ),
+            radius = radius,
+            center = c
         )
         drawCircle(
-            color = Color(0xFF8CEBFF),
-            radius = base * 0.72f,
-            center = center,
-            alpha = 0.9f,
-            style = Stroke(width = 3.dp.toPx())
+            color = Color(0xFFFF7186).copy(alpha = 0.88f * intensity),
+            radius = radius,
+            center = c,
+            style = Stroke(width = 2.6.dp.toPx())
+        )
+        drawArc(
+            color = Color(0xFFFFC3CA).copy(alpha = 0.58f * intensity),
+            startAngle = counterSpin * 0.82f,
+            sweepAngle = 92f,
+            useCenter = false,
+            topLeft = Offset(c.x - radius * 0.76f, c.y - radius * 0.76f),
+            size = Size(radius * 1.52f, radius * 1.52f),
+            style = Stroke(width = 2.dp.toPx())
         )
         drawCircle(
-            color = Color.White,
-            radius = base * 0.18f,
-            center = center.copy(x = center.x - base * 0.26f, y = center.y - base * 0.30f),
-            alpha = 0.8f
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = 0.86f), Color(0xFFFFC6CF).copy(alpha = 0.16f), Color.Transparent),
+                center = Offset(c.x - radius * 0.34f, c.y - radius * 0.40f),
+                radius = radius * 0.48f
+            ),
+            radius = radius * 0.48f,
+            center = Offset(c.x - radius * 0.34f, c.y - radius * 0.40f)
         )
-        drawCircle(color = Color(0xFF8CEBFF), radius = base * 0.15f, center = center, alpha = 0.95f)
+        drawCircle(
+            color = Color(0xFFFFE9EC).copy(alpha = 0.85f * intensity),
+            radius = radius * 0.055f,
+            center = Offset(c.x - radius * 0.36f, c.y - radius * 0.43f)
+        )
     }
 }
 
