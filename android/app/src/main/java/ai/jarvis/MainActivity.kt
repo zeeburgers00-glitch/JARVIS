@@ -25,6 +25,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -63,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -111,7 +114,7 @@ private const val JARVIS_SYSTEM_PROMPT =
         "Keep replies short, warm and easy to speak aloud: one to three sentences. " +
         "If the user asks you to control the phone, tell them simply what you understood."
 
-private enum class Screen { Home, Chat, More, Log, Learning, Memory, Editor }
+private enum class Screen { Home, Chat, More, Log, Learning, Memory, Editor, Agents }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -259,13 +262,43 @@ class MainActivity : ComponentActivity() {
                     addLog(deviceStatus.value)
                     return deviceStatus.value
                 }
+                fun handleInAppNavigation(query: String): String? {
+                    return when (query.trim().lowercase(Locale.ROOT)) {
+                        "agent hub", "agents", "orion agent hub" -> {
+                            screen.value = Screen.Agents
+                            "Opening ORION Agent Hub"
+                        }
+                        "3d editor", "scene editor", "3d scene editor" -> {
+                            screen.value = Screen.Editor
+                            "Opening the 3D Scene Editor"
+                        }
+                        "memory", "private memory" -> {
+                            screen.value = Screen.Memory
+                            "Opening Private Memory"
+                        }
+                        "learning", "learn", "learning lab" -> {
+                            screen.value = Screen.Learning
+                            "Opening Learning Lab"
+                        }
+                        "chat" -> {
+                            screen.value = Screen.Chat
+                            "Opening ORION chat"
+                        }
+                        "settings", "orion settings" -> {
+                            screen.value = Screen.More
+                            "Opening ORION settings"
+                        }
+                        else -> null
+                    }
+                }
                 fun executeLocalVoiceCommand(transcript: String): String? {
                     return when (val command = VoiceCommandParser.parse(transcript)) {
-                        is VoiceCommand.OpenApp -> handleDeviceVoiceCommand(transcript) ?: try {
-                            PhoneCommands.openApp(context, command.query)
-                        } catch (exception: Exception) {
-                            "Could not open ${command.query}: ${exception.message?.take(100) ?: "unknown error"}"
-                        }
+                        is VoiceCommand.OpenApp -> handleInAppNavigation(command.query)
+                            ?: handleDeviceVoiceCommand(transcript) ?: try {
+                                PhoneCommands.openApp(context, command.query)
+                            } catch (exception: Exception) {
+                                "Could not open ${command.query}: ${exception.message?.take(100) ?: "unknown error"}"
+                            }
                         is VoiceCommand.SetAlarm -> PhoneCommands.setAlarm(context, command.hour, command.minute)
                         is VoiceCommand.Volume -> PhoneCommands.adjustVolume(context, command.mode)
                         VoiceCommand.TellTime -> PhoneCommands.currentTimeText()
@@ -453,13 +486,13 @@ class MainActivity : ComponentActivity() {
                                     Text("ORION AI", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Bold)
                                     TextButton(onClick = { checkForUpdate() }) { Text("Update check") }
                                 }
-                                Text("CRIMSON CORE · TAP ON AND SPEAK", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF7186))
-                                Spacer(Modifier.height(18.dp))
-                                OrionCrimsonOrb(
+                                Text("CRIMSON SENTINEL · AI CORE ONLINE", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF7186))
+                                Spacer(Modifier.height(10.dp))
+                                OrionGuardianCore(
                                     active = isListeningUi.value,
                                     thinking = isThinking.value,
                                     pulse = pulseOn.value,
-                                    modifier = Modifier.size(190.dp)
+                                    modifier = Modifier.size(220.dp)
                                 )
                                 Spacer(Modifier.height(14.dp))
                                 Text(
@@ -558,11 +591,19 @@ class MainActivity : ComponentActivity() {
                                     Button(onClick = { screen.value = Screen.Log }, modifier = Modifier.weight(1f)) { Text("Log") }
                                     Button(onClick = { screen.value = Screen.Learning }, modifier = Modifier.weight(1f)) { Text("Learn") }
                                 }
-                                Button(onClick = { screen.value = Screen.Memory }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("Private Memory")
-                                }
-                                Button(onClick = { screen.value = Screen.Editor }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("3D Scene Editor")
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Button(onClick = { screen.value = Screen.Memory }, modifier = Modifier.weight(1f)) {
+                                        Text("Memory")
+                                    }
+                                    Button(onClick = { screen.value = Screen.Editor }, modifier = Modifier.weight(1f)) {
+                                        Text("3D Editor")
+                                    }
+                                    Button(onClick = { screen.value = Screen.Agents }, modifier = Modifier.weight(1f)) {
+                                        Text("Agents")
+                                    }
                                 }
                                 if (updateInfoState.value?.updateAvailable == true) {
                                     Spacer(Modifier.height(10.dp))
@@ -584,6 +625,9 @@ class MainActivity : ComponentActivity() {
                         }
                         Screen.Editor -> {
                             Orion3DEditorScreen { screen.value = Screen.Home }
+                        }
+                        Screen.Agents -> {
+                            AgentHubScreen(api = apiClient) { screen.value = Screen.Home }
                         }
                         Screen.Chat -> {
                             Column(
@@ -1066,6 +1110,188 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun OrionGuardianCore(
+    active: Boolean,
+    thinking: Boolean,
+    pulse: Boolean,
+    modifier: Modifier = Modifier
+) {
+    // A lightweight, original sci-fi sentinel silhouette. The existing moving
+    // crimson core stays layered in front; no game assets or heavy 3D runtime.
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        OrionGuardianAvatar(active, thinking, pulse, Modifier.fillMaxSize())
+        OrionCrimsonOrb(
+            active = active,
+            thinking = thinking,
+            pulse = pulse,
+            modifier = Modifier.size(104.dp).offset(y = 34.dp)
+        )
+    }
+}
+
+@Composable
+private fun OrionGuardianAvatar(
+    active: Boolean,
+    thinking: Boolean,
+    pulse: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val glow = when {
+        thinking -> 1f
+        active -> 0.92f
+        pulse -> 0.72f
+        else -> 0.56f
+    }
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w * 0.5f
+        val haloCenter = Offset(cx, h * 0.48f)
+        val unit = w.coerceAtMost(h)
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0x66FF244F).copy(alpha = glow),
+                    Color(0x229A1738).copy(alpha = glow),
+                    Color.Transparent
+                ),
+                center = haloCenter,
+                radius = unit * 0.49f
+            ),
+            radius = unit * 0.49f,
+            center = haloCenter
+        )
+
+        // Long shoulder mantle and back armor.
+        val mantle = Path().apply {
+            moveTo(cx - w * 0.15f, h * 0.39f)
+            lineTo(cx - w * 0.31f, h * 0.43f)
+            cubicTo(w * 0.10f, h * 0.55f, w * 0.12f, h * 0.83f, w * 0.22f, h * 0.96f)
+            lineTo(cx, h * 0.84f)
+            lineTo(cx + w * 0.22f, h * 0.96f)
+            cubicTo(w * 0.88f, h * 0.83f, w * 0.90f, h * 0.55f, cx + w * 0.31f, h * 0.43f)
+            lineTo(cx + w * 0.15f, h * 0.39f)
+            close()
+        }
+        drawPath(
+            mantle,
+            Brush.linearGradient(
+                colors = listOf(Color(0xFF4B1023), Color(0xFF130D1B), Color(0xFF3B0D20)),
+                start = Offset(0f, h * 0.42f),
+                end = Offset(w, h)
+            )
+        )
+
+        // Chest armor.
+        val torso = Path().apply {
+            moveTo(cx - w * 0.15f, h * 0.40f)
+            lineTo(cx + w * 0.15f, h * 0.40f)
+            lineTo(cx + w * 0.27f, h * 0.57f)
+            lineTo(cx + w * 0.20f, h * 0.91f)
+            lineTo(cx, h * 0.99f)
+            lineTo(cx - w * 0.20f, h * 0.91f)
+            lineTo(cx - w * 0.27f, h * 0.57f)
+            close()
+        }
+        drawPath(
+            torso,
+            Brush.linearGradient(
+                colors = listOf(Color(0xFF6E1830), Color(0xFF25101F), Color(0xFF090C18)),
+                start = Offset(cx - w * 0.22f, h * 0.42f),
+                end = Offset(cx + w * 0.15f, h)
+            )
+        )
+
+        // Angular shoulder plates with hot crimson outer edges.
+        val leftPlate = Path().apply {
+            moveTo(cx - w * 0.17f, h * 0.44f)
+            lineTo(cx - w * 0.31f, h * 0.42f)
+            lineTo(w * 0.11f, h * 0.59f)
+            lineTo(w * 0.19f, h * 0.78f)
+            lineTo(cx - w * 0.12f, h * 0.70f)
+            close()
+        }
+        val rightPlate = Path().apply {
+            moveTo(cx + w * 0.17f, h * 0.44f)
+            lineTo(cx + w * 0.31f, h * 0.42f)
+            lineTo(w * 0.89f, h * 0.59f)
+            lineTo(w * 0.81f, h * 0.78f)
+            lineTo(cx + w * 0.12f, h * 0.70f)
+            close()
+        }
+        val armorBrush = Brush.linearGradient(
+            listOf(Color(0xFFFF536F), Color(0xFF561329), Color(0xFF170D1A)),
+            start = Offset(0f, h * 0.42f),
+            end = Offset(w, h * 0.76f)
+        )
+        drawPath(leftPlate, armorBrush)
+        drawPath(rightPlate, armorBrush)
+        drawLine(Color(0xFFFF6B83).copy(alpha = glow), Offset(w * 0.12f, h * 0.59f), Offset(cx - w * 0.12f, h * 0.68f), 2.4.dp.toPx())
+        drawLine(Color(0xFFFF6B83).copy(alpha = glow), Offset(w * 0.88f, h * 0.59f), Offset(cx + w * 0.12f, h * 0.68f), 2.4.dp.toPx())
+
+        // Spiked crimson crest: original futuristic silhouette, not game artwork.
+        val crest = Path().apply {
+            moveTo(cx - w * 0.18f, h * 0.32f)
+            lineTo(cx - w * 0.23f, h * 0.13f)
+            lineTo(cx - w * 0.08f, h * 0.21f)
+            lineTo(cx, h * 0.055f)
+            lineTo(cx + w * 0.07f, h * 0.21f)
+            lineTo(cx + w * 0.22f, h * 0.12f)
+            lineTo(cx + w * 0.17f, h * 0.34f)
+            close()
+        }
+        drawPath(
+            crest,
+            Brush.linearGradient(
+                listOf(Color(0xFFFFB0BC), Color(0xFFFF315B), Color(0xFF681029)),
+                start = Offset(cx, h * 0.06f),
+                end = Offset(cx, h * 0.37f)
+            )
+        )
+
+        // Helmet shell and cheek guards.
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFF5B1A35), Color(0xFF190E1C), Color(0xFF080A13)),
+                center = Offset(cx - w * 0.05f, h * 0.23f),
+                radius = w * 0.24f
+            ),
+            topLeft = Offset(cx - w * 0.19f, h * 0.17f),
+            size = Size(w * 0.38f, h * 0.31f)
+        )
+        val visor = Path().apply {
+            moveTo(cx - w * 0.16f, h * 0.27f)
+            lineTo(cx + w * 0.16f, h * 0.27f)
+            lineTo(cx + w * 0.12f, h * 0.37f)
+            lineTo(cx, h * 0.41f)
+            lineTo(cx - w * 0.12f, h * 0.37f)
+            close()
+        }
+        drawPath(visor, Brush.linearGradient(listOf(Color(0xFF100B16), Color(0xFF3A1025), Color(0xFF0B0D17))))
+        drawLine(Color(0xFFFFD8DE).copy(alpha = glow), Offset(cx - w * 0.115f, h * 0.315f), Offset(cx - w * 0.045f, h * 0.305f), 2.4.dp.toPx())
+        drawLine(Color(0xFFFFD8DE).copy(alpha = glow), Offset(cx + w * 0.045f, h * 0.305f), Offset(cx + w * 0.115f, h * 0.315f), 2.4.dp.toPx())
+        drawLine(Color(0xFFFF345F).copy(alpha = glow), Offset(cx, h * 0.34f), Offset(cx, h * 0.39f), 1.8.dp.toPx())
+
+        // Red power conduits and the central reactor mount below the helmet.
+        drawLine(Color(0xFFFF4B69).copy(alpha = glow), Offset(cx - w * 0.11f, h * 0.49f), Offset(cx - w * 0.18f, h * 0.62f), 2.dp.toPx())
+        drawLine(Color(0xFFFF4B69).copy(alpha = glow), Offset(cx + w * 0.11f, h * 0.49f), Offset(cx + w * 0.18f, h * 0.62f), 2.dp.toPx())
+        drawCircle(
+            color = Color(0xFFFF4968).copy(alpha = 0.24f * glow),
+            radius = w * 0.18f,
+            center = Offset(cx, h * 0.68f)
+        )
+        drawCircle(
+            color = Color(0xFFFFA5B2).copy(alpha = 0.78f * glow),
+            radius = w * 0.09f,
+            center = Offset(cx, h * 0.68f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.7.dp.toPx())
+        )
     }
 }
 

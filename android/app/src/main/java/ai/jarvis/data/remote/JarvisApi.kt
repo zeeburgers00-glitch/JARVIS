@@ -121,7 +121,99 @@ data class AiChatResponse(
     val content: String
 )
 
+data class AgentTemplateResponse(
+    val id: String,
+    val name: String,
+    val description: String,
+    val task_type: String,
+    val system_prompt: String = ""
+)
+data class AgentRecordResponse(
+    val id: String,
+    val name: String,
+    val description: String = "",
+    val task_type: String = "chat",
+    val system_prompt: String = "",
+    val model_preference: String? = null,
+    val status: String,
+    val created_at: String
+)
+data class AgentInferenceRequest(
+    val input_text: String,
+    val privacy_mode: String = "local_only",
+    val device_tier: String = "standard",
+    val max_tokens: Int = 512,
+    val temperature: Double = 0.4
+)
+data class AgentInferenceResponse(
+    val agent_id: String,
+    val provider: String,
+    val model_id: String,
+    val content: String
+)
+
+data class AgentRunStepRequest(
+    val agent_id: String,
+    val tool_id: String,
+    val input_text: String? = null
+)
+data class AgentRunCreateRequest(val steps: List<AgentRunStepRequest>)
+data class AgentRunTaskResponse(
+    val task_id: String,
+    val agent_id: String,
+    val tool_id: String,
+    val status: String,
+    val created_at: String = "",
+    val updated_at: String = "",
+    val result: Map<String, Any>? = null,
+    val error: String? = null,
+    val verified: Boolean = false
+)
+data class AgentRunStepResponse(
+    val position: Int,
+    val agent_id: String,
+    val task: AgentRunTaskResponse
+)
+data class AgentRunResponse(
+    val run_id: String,
+    val status: String,
+    val steps: List<AgentRunStepResponse>,
+    val error: String? = null
+)
+
 interface JarvisApi {
+    @POST("agent-runs")
+    suspend fun runAgentPipeline(
+        @Body request: AgentRunCreateRequest
+    ): AgentRunResponse
+
+    @GET("agents/templates")
+    suspend fun agentTemplates(): List<AgentTemplateResponse>
+
+    @GET("agents")
+    suspend fun listAgents(): List<AgentRecordResponse>
+
+    @POST("agents/from-template/{template_id}")
+    suspend fun createAgentFromTemplate(
+        @Path("template_id") templateId: String
+    ): AgentRecordResponse
+
+    @POST("agents/{agent_id}/start")
+    suspend fun startAgent(
+        @Path("agent_id") agentId: String
+    ): AgentRecordResponse
+
+    @POST("agents/{agent_id}/stop")
+    suspend fun stopAgent(
+        @Path("agent_id") agentId: String
+    ): AgentRecordResponse
+
+    @POST("agents/{agent_id}/invoke")
+    suspend fun invokeAgent(
+        @Path("agent_id") agentId: String,
+        @Body request: AgentInferenceRequest
+    ): AgentInferenceResponse
+
     @POST("memory")
     suspend fun createMemory(
         @Header("X-JARVIS-Memory-Key") memoryKey: String,

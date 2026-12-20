@@ -69,7 +69,18 @@ Run tests with `pytest -q` from the `backend/` directory.
 
 ## ORION AI Android branding
 
-The installed Android application is named **ORION AI** and uses an original crimson-orb launcher icon and animated home-screen energy sphere. The moving orb is built with Jetpack Compose and accelerates while listening or thinking. It is inspired by the crimson energy aesthetic associated with Free Fire Orion, not copied game artwork. The Android package ID remains `ai.jarvis` to preserve install/update compatibility.
+The installed Android application is named **ORION AI** and uses an original crimson-orb launcher icon and animated home-screen energy sphere. The moving orb is built with Jetpack Compose and accelerates while listening or thinking. The home screen also includes an original crimson sci-fi sentinel/warrior silhouette inspired by futuristic battle-royale aesthetics; it does not include or redistribute Free Fire character artwork. The Android package ID remains `ai.jarvis` to preserve install/update compatibility.
+
+## Android Agent Hub
+
+The Android **Agent Hub** connects to the real backend agent APIs:
+- Browse the 25 bounded specialist templates and create local agent profiles.
+- Activate or pause saved agents.
+- Choose an active agent and invoke it with a text task.
+- Keep model routing local-only by default; cloud use requires turning on the per-task consent switch.
+- See the provider/model response or a clear backend/configuration error in the app.
+
+Agent profiles are role configurations, not 25 bundled models. The current backend exposes text-only inference and a bounded verified text-tool gateway; it does not grant agents unrestricted access to the phone, browser, filesystem, shell, or online accounts. A reachable backend and configured local model or explicitly enabled provider are still required for AI task execution.
 
 ## Android quick start
 Open the `android/` directory in Android Studio with JDK 17 and Android SDK Platform 35 installed. The app uses minSdk 26.
