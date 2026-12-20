@@ -247,7 +247,18 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onError = { code ->
-                            error.value = "Speech recognition failed (code $code). Check microphone permission and speech services, then try again."
+                            error.value = when (code) {
+                                android.speech.SpeechRecognizer.ERROR_AUDIO -> "Microphone audio error. Check your microphone and try again."
+                                android.speech.SpeechRecognizer.ERROR_CLIENT -> "Speech service could not start. Restart voice input and try again."
+                                android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is required. Enable it in Android settings."
+                                android.speech.SpeechRecognizer.ERROR_NETWORK,
+                                android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech recognition network error. Check your internet connection."
+                                android.speech.SpeechRecognizer.ERROR_NO_MATCH -> "No speech was recognized. Speak clearly and try again."
+                                android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech service is busy. Wait a moment and try again."
+                                android.speech.SpeechRecognizer.ERROR_SERVER -> "The speech recognition service returned an error."
+                                android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected. Tap ON and speak."
+                                else -> "Speech recognition failed (code $code). Check microphone permission and speech services."
+                            }
                             isListeningUi.value = false
                             addLog("Speech recognition error: $code")
                         },
