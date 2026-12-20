@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/assets/orion-ai-logo.svg" alt="ORION AI — Crimson Energy Personal Assistant" width="760" /></p>
 
-**ORION AI** is the Android app identity; the backend repository and API internals remain named JARVIS for compatibility.
+**ORION AI** is the Android app identity; ORION means **Operational Reasoning & Intelligent Orchestration Network**. The backend repository and API internals remain named JARVIS for compatibility.
 
 
 Private-first, hybrid AI assistant for Android with a modular multi-agent backend.
