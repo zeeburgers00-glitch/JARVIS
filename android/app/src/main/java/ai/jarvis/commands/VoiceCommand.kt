@@ -95,10 +95,21 @@ object VoiceCommandParser {
         if (text.contains("battery") || text.contains("charge kitna")) {
             return VoiceCommand.TellBattery
         }
-        if (text.contains("waqt") || (text.contains("time") && (text.contains("batao") || text.contains("kya")))) {
+        if (text.contains("waqt") ||
+            text.contains("what time") ||
+            text.contains("current time") ||
+            text.contains("tell me the time") ||
+            (text.contains("time") && (text.contains("batao") || text.contains("kya")))
+        ) {
             return VoiceCommand.TellTime
         }
-        if (text.contains("date") || text.contains("tarikh") || (text.contains("aaj") && text.contains("din"))) {
+        if (text.contains("date") ||
+            text.contains("what day") ||
+            text.contains("today's date") ||
+            text.contains("todays date") ||
+            text.contains("tarikh") ||
+            (text.contains("aaj") && text.contains("din"))
+        ) {
             return VoiceCommand.TellDate
         }
 
