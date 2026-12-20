@@ -60,7 +60,7 @@ jobs:
           gradle-version: "8.9"
       - name: Build debug and release APKs
         working-directory: android
-        run: gradle assembleDebug assembleRelease -PJARVIS_API_BASE_URL="${JARVIS_API_BASE_URL:-https://localhost.invalid/api/v1/}"
+        run: gradle testDebugUnitTest assembleDebug assembleRelease -PJARVIS_API_BASE_URL="${JARVIS_API_BASE_URL:-https://localhost.invalid/api/v1/}"
       - name: Prepare branded ORION AI APKs
         run: |
           mkdir -p release-output
