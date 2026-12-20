@@ -97,6 +97,21 @@ private const val JARVIS_SYSTEM_PROMPT =
         "Keep voice replies concise, clear, respectful, emotionally aware, and easy to speak aloud. Match the user's emotional tone gently without pretending to feel emotions. " +
         "Do not claim actions you have not performed."
 
+private fun detectVoiceEmotion(text: String): String {
+    val words = text.lowercase()
+    return when {
+        listOf("excited", "awesome", "zabardast", "kamaal", "yay").any(words::contains) -> "excited"
+        listOf("happy", "khush", "great", "shukriya", "thanks", "mehrbani").any(words::contains) -> "happy"
+        listOf("worried", "pareshan", "tension", "afraid", "mushkil").any(words::contains) -> "concerned"
+        listOf("sad", "dukh", "upset", "lonely", "udaas").any(words::contains) -> "sad"
+        listOf("angry", "gussa", "frustrated", "naraz").any(words::contains) -> "angry"
+        listOf("tired", "thak", "neend", "sleepy").any(words::contains) -> "tired"
+        listOf("calm", "relax", "sukoon", "theek").any(words::contains) -> "calm"
+        listOf("urgent", "jaldi", "focus", "serious").any(words::contains) -> "focused"
+        else -> "neutral"
+    }
+}
+
 private enum class Screen { Home, Chat, More, Log, Learning, Memory }
 
 class MainActivity : ComponentActivity() {
@@ -142,7 +157,7 @@ class MainActivity : ComponentActivity() {
                 val hasSavedAiKey = remember { mutableStateOf(aiKeyStore.readKey() != null) }
                 val aiKeyStatus = remember {
                     mutableStateOf(
-                        if (hasSavedAiKey.value) "API key lagi hui hai" else "API key nahi lagi — neeche key paste karke Save karo"
+                        if (hasSavedAiKey.value) "API key is saved" else "No API key saved — paste a key below and save it"
                     )
                 }
                 val updateStatus = remember { mutableStateOf("") }
@@ -228,7 +243,7 @@ class MainActivity : ComponentActivity() {
                         onError = { code ->
                             error.value = "Speech recognition error (code $code). Please try again."
                             isListeningUi.value = false
-                            addLog("Sunne me error: $code")
+                            addLog("Speech recognition error: $code")
                         },
                         onReady = { listening ->
                             isListeningUi.value = listening
@@ -243,13 +258,13 @@ class MainActivity : ComponentActivity() {
                     if (granted) {
                         error.value = ""
                         controller.startListening(languageTag.value)
-                        addLog("Sunna shuru kiya")
+                        addLog("Started listening")
                     } else {
                         showMicrophoneRationale.value = true
                     }
                 }
                 fun checkForUpdate() {
-                    updateStatus.value = "Update check ho raha hai…"
+                    updateStatus.value = "Checking for updates…"
                     coroutineScope.launch {
                         try {
                             val info = withContext(Dispatchers.IO) { UpdateChecker(context).check() }
@@ -281,7 +296,7 @@ class MainActivity : ComponentActivity() {
                         UpdateChecker(context).markSeen(info.assetId)
                         addLog("Nayi APK download kholi: ${info.versionLabel}")
                     } catch (exception: Exception) {
-                        updateStatus.value = "Browser nahi khula: ${exception.message?.take(100) ?: "unknown error"}"
+                        updateStatus.value = "Could not open browser: ${exception.message?.take(100) ?: "unknown error"}"
                     }
                 }
                 DisposableEffect(controller, lifecycleOwner) {
@@ -308,7 +323,7 @@ class MainActivity : ComponentActivity() {
                     if (granted) {
                         error.value = ""
                         controller.startListening(languageTag.value)
-                        addLog("Mic permission mili, sunna shuru")
+                        addLog("Microphone permission granted; listening started")
                     } else {
                         status.value = "Microphone permission denied"
                     }
@@ -360,7 +375,7 @@ class MainActivity : ComponentActivity() {
                                     Text("JARVIS", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Bold)
                                     TextButton(onClick = { checkForUpdate() }) { Text("Update check") }
                                 }
-                                Text("PERSONAL AI · ON DABAO AUR BOLO", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8CEBFF))
+                                Text("PERSONAL AI · TAP TO TALK", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8CEBFF))
                                 Spacer(Modifier.height(18.dp))
                                 JarvisOrb(
                                     active = isListeningUi.value,
@@ -373,7 +388,7 @@ class MainActivity : ComponentActivity() {
                                     when {
                                         isThinking.value -> "Thinking…"
                                         isListeningUi.value -> "Listening… speak now"
-                                        else -> "Ready hoon — ON dabao aur bolo"
+                                        else -> "Ready — tap ON and speak"
                                     },
                                     style = MaterialTheme.typography.titleMedium,
                                     color = Color(0xFFF5FAFF)
@@ -381,9 +396,9 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     if (hasSavedAiKey.value) {
-                                        "API lagi hui hai (${DirectAiClient.presetById(selectedProviderId.value).displayName})"
+                                        "API key saved (${DirectAiClient.presetById(selectedProviderId.value).displayName})"
                                     } else {
-                                        "API key nahi lagi — Settings me free key lagao, warna jawab server se aayega"
+                                        "No API key saved — add one in Settings or use your configured backend."
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -423,7 +438,7 @@ class MainActivity : ComponentActivity() {
                                             isThinking.value -> controller.stopSpeaking()
                                             isListeningUi.value -> {
                                                 controller.stopListening()
-                                                addLog("Sunna band kiya")
+                                                addLog("Stopped listening")
                                             }
                                             else -> startVoice()
                                         }
@@ -449,7 +464,7 @@ class MainActivity : ComponentActivity() {
                                             color = Color(0xFFF2FAFF)
                                         )
                                         Text(
-                                            if (isListeningUi.value) "band karo" else if (isThinking.value) "rok do" else "baat karo",
+                                            if (isListeningUi.value) "Stop listening" else if (isThinking.value) "Stop" else "Talk",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = Color(0xFFC4D0E3)
                                         )
@@ -470,7 +485,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (updateInfoState.value?.updateAvailable == true) {
                                     Spacer(Modifier.height(10.dp))
-                                    Button(onClick = { openUpdateDownload() }) { Text("Nayi APK download karo (${updateInfoState.value?.versionLabel})") }
+                                    Button(onClick = { openUpdateDownload() }) { Text("Download new APK (${updateInfoState.value?.versionLabel})") }
                                 }
                                 if (updateStatus.value.isNotBlank()) {
                                     Spacer(Modifier.height(8.dp))
@@ -496,7 +511,7 @@ class MainActivity : ComponentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(JarvisDimensions.panelVerticalSpacing)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Wapas Home") }
+                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Back to Home") }
                                     Text("Chat", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                 }
                                 GlassPanel {
@@ -590,13 +605,13 @@ class MainActivity : ComponentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Wapas Home") }
+                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Back to Home") }
                                     Text("Settings", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                 }
                                 GlassPanel {
-                                    Text("AI API — jawab ke liye (free Groq key)", style = MaterialTheme.typography.titleMedium)
+                                    Text("AI provider and API key", style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        "Apni free API key yahan lagao to JARVIS bina PC ke seedha jawab dega. Key sirf is phone me encrypted save hoti hai, code/GitHub me kabhi nahi. Groq free key: groq.com par account bana kar API Keys se lo.",
+                                        "Add a provider API key to let JARVIS reply directly without your PC. The key is encrypted on this phone and is never stored in GitHub.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -627,10 +642,10 @@ class MainActivity : ComponentActivity() {
                                                 aiKeyStore.saveKey(aiKeyInput.value.trim())
                                                 aiKeyInput.value = ""
                                                 hasSavedAiKey.value = true
-                                                aiKeyStatus.value = "API key save ho gayi (${DirectAiClient.presetById(selectedProviderId.value).displayName})"
+                                                aiKeyStatus.value = "API key saved (${DirectAiClient.presetById(selectedProviderId.value).displayName})"
                                                 addLog("API key save ki: ${selectedProviderId.value}")
                                             } catch (exception: Exception) {
-                                                aiKeyStatus.value = "Key save nahi hui: ${exception.message ?: "Unknown error"}"
+                                                aiKeyStatus.value = "Could not save key: ${exception.message ?: "Unknown error"}"
                                             }
                                         }
                                     ) { Text("Save API key") }
@@ -639,11 +654,11 @@ class MainActivity : ComponentActivity() {
                                         onClick = {
                                             aiKeyStore.clearKey()
                                             hasSavedAiKey.value = false
-                                            aiKeyStatus.value = "API key hata di gayi"
+                                            aiKeyStatus.value = "API key cleared"
                                             addLog("API key hata di")
                                         }
                                     ) { Text("Clear API key") }
-                                    Text(if (hasSavedAiKey.value) "Key status: lagi hui hai" else "Key status: nahi lagi")
+                                    Text(if (hasSavedAiKey.value) "Key status: saved" else "Key status: not saved")
                                     Text(aiKeyStatus.value)
                                 }
                                 GlassPanel {
@@ -908,7 +923,7 @@ class MainActivity : ComponentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Wapas Home") }
+                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Back to Home") }
                                     Text("Action Log", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                 }
                                 GlassPanel {
@@ -916,7 +931,7 @@ class MainActivity : ComponentActivity() {
                                     Button(onClick = {
                                         actionLogStore.clear()
                                         logEntries.clear()
-                                        addLog("Log saaf kiya gaya")
+                                        addLog("Log cleared")
                                     }) { Text("Clear log") }
                                     Spacer(Modifier.height(8.dp))
                                     if (logEntries.isEmpty()) {
