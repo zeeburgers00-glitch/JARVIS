@@ -3,11 +3,6 @@ package ai.jarvis.accessibility
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
-import java.util.Locale
-import android.view.accessibility.AccessibilityNodeInfo
-import android.os.Bundle
-import android.graphics.Path
-import android.gesture.GestureDescription
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 
@@ -43,9 +38,12 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     fun pressHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
 
-    private fun matches(node: AccessibilityNodeInfo, needleLowercase: String): Boolean {
-        val text = node.text?.toString()?.lowercase(Locale.ROOT) ?: ""
-        val desc = node.contentDescription?.toString()?.lowercase(Locale.ROOT) ?: ""
+    private fun matches(
+        node: android.view.accessibility.AccessibilityNodeInfo,
+        needleLowercase: String
+    ): Boolean {
+        val text = node.text?.toString()?.lowercase(java.util.Locale.ROOT) ?: ""
+        val desc = node.contentDescription?.toString()?.lowercase(java.util.Locale.ROOT) ?: ""
         return text.contains(needleLowercase) || desc.contains(needleLowercase)
     }
 
