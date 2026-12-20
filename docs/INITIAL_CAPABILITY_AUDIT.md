@@ -82,3 +82,16 @@ This was a source review through GitHub file access. The repository's CI workflo
 ## Safety boundary
 
 JARVIS can be made substantially more capable without becoming unrestricted. External writes, publishing, sending messages, purchases, payments, account changes, and live trading must remain approval-gated. Cybersecurity functionality must stay within systems the owner is authorized to test.
+
+
+## Phase 2 implementation update — bounded tool gateway
+
+Implemented on `audit/initial-capability-review`:
+- Added a static tool catalog and `GET /api/v1/tools` manifest for the seven existing deterministic handlers.
+- Added `POST /api/v1/agents/{agent_id}/run`, which lets an active profile use a configured model to select from that allowlist and perform a bounded multi-turn tool loop.
+- Each call must use an exact registered function name and exactly one `input_text` argument (1–12,000 characters). Each run is capped at four tool calls.
+- Calls are executed by the existing durable task runner; the independent verifier must pass before the result is returned to the model.
+- Tool manifest explicitly reports zero permissions and no side effects. The model cannot access the web, filesystem, shell, accounts, or device controls.
+- Added tests for manifest contents, successful verified tool invocation, unknown tool rejection, extra argument rejection, zero-tool budgets, and local-only cloud blocking.
+
+This is a first executable tool loop, not yet a general-purpose agent. External research, document reading, and repository integration remain future read-only adapters that need their own domain restrictions, provenance handling, data limits, and tests. No deployment or merge was performed.
