@@ -118,10 +118,13 @@ bina PC ke chalenge:
 3. "Provider API key" mein key paste karke **Save API key** dabao.
    Key sirf is phone mein Android Keystore se encrypted save hoti hai —
    APK ya GitHub mein kabhi nahi jati.
-4. Home par wapas jaao → **Use provider API for voice and chat** switch ON
-   karo → **ON** dabao aur bolo, maslan: *"Hello, who are you?"*
-5. Chat screen par bhi **Allow cloud for this request** switch ON karo,
-   warna Chat backend/local-only route use karega.
+4. Settings mein **Use provider API for voice and chat** switch ON karo
+   (yehi switch Home aur Chat par bhi nazar aata hai). Permission tumhari
+   choice ke mutabiq app restart ke baad bhi yaad rahegi; default OFF hai.
+5. **Test provider connection** dabao. "Connected" aane ke baad Home par
+   **ON** dabao aur bolo, maslan: *"Hello, who are you?"*
+   Chat screen ka **Allow cloud for this request** switch bhi isi consent ko
+   control karta hai. OFF karne par provider API ko request nahi bheji jayegi.
 
 Settings mein **Test provider connection** dabao. "Connected" aane se pehle
 voice/chat ko provider response nahi milega.
