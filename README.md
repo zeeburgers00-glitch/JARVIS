@@ -42,7 +42,8 @@ Phases 1–7 — implementation and CI milestones complete (physical-device acce
 
 ## Repository layout
 - `backend/` — FastAPI service, configuration, schemas, API routes, and tests.
-- `android/` — existing Android application, Room storage, API client, and device capability detection.\n- `desktop/` — PC-first ORION Liquid Glass command center (React + Vite), connected to the same backend APIs.
+- `android/` — existing Android application, Room storage, API client, and device capability detection.
+- `desktop/` — PC-first ORION Liquid Glass command center (React + Vite), connected to the same backend APIs.
 - `docs/` — architecture, setup, security, learning resources, and phase tracking.
 - `.github/workflows/ci.yml` — backend test/lint, Android debug/release APK builds, and downloadable APK artifacts.
 
