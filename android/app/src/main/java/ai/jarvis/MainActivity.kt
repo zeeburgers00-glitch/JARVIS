@@ -85,6 +85,7 @@ import ai.jarvis.data.remote.MediaGenerationRequest
 import ai.jarvis.data.remote.UpdateChecker
 import ai.jarvis.data.remote.UpdateInfo
 import ai.jarvis.device.DeviceActionController
+import ai.jarvis.device.AccessibilityControlBridge
 import ai.jarvis.device.DeviceCapabilitiesProvider
 import ai.jarvis.voice.VoiceController
 import kotlinx.coroutines.Dispatchers
@@ -250,6 +251,8 @@ class MainActivity : ComponentActivity() {
                     visionStatus.value = if (uri == null) "No image selected" else "Image selected on device"
                 }
                 val deviceController = remember(context) { DeviceActionController(context) }
+                val accessibilityBridge = remember(context) { AccessibilityControlBridge(context) }
+                val accessibilityEnabled = remember(context) { mutableStateOf(accessibilityBridge.isEnabled()) }
                 val deviceCapabilities = remember(context) { mutableStateOf(DeviceCapabilitiesProvider(context).read()) }
                 val controller = remember(context) {
                     VoiceController(
@@ -946,6 +949,48 @@ class MainActivity : ComponentActivity() {
                                     Button(onClick = {
                                         deviceStatus.value = if (deviceController.openNotificationSettings()) "Opened JARVIS notification settings" else "Could not open notification settings"
                                     }, enabled = deviceController.canOpenNotificationSettings()) { Text("Open notification settings") }
+                                }
+                                GlassPanel {
+                                    Text("Deep device navigation", style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        "Optional Android Accessibility access. Enable it manually in system settings; JARVIS only sends the navigation action you tap and does not read screen contents.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        if (accessibilityEnabled.value) "ACCESSIBILITY LINK · ENABLED" else "ACCESSIBILITY LINK · DISABLED",
+                                        color = if (accessibilityEnabled.value) JarvisPalette.cyan else JarvisPalette.warning,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = {
+                                            accessibilityBridge.openAccessibilitySettings()
+                                            deviceStatus.value = "Android Accessibility settings opened. Enable JARVIS Device Navigation there, then return and refresh."
+                                        }, modifier = Modifier.weight(1f)) { Text("Enable access") }
+                                        Button(onClick = {
+                                            accessibilityEnabled.value = accessibilityBridge.isEnabled()
+                                            deviceStatus.value = if (accessibilityEnabled.value) "Accessibility navigation is enabled" else "Accessibility navigation is still disabled"
+                                        }, modifier = Modifier.weight(1f)) { Text("Refresh") }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = {
+                                            deviceStatus.value = if (accessibilityBridge.sendNavigationCommand("back")) "Back action sent" else "Enable JARVIS Accessibility first"
+                                        }, enabled = accessibilityEnabled.value, modifier = Modifier.weight(1f)) { Text("BACK") }
+                                        Button(onClick = {
+                                            deviceStatus.value = if (accessibilityBridge.sendNavigationCommand("home")) "Home action sent" else "Enable JARVIS Accessibility first"
+                                        }, enabled = accessibilityEnabled.value, modifier = Modifier.weight(1f)) { Text("HOME") }
+                                        Button(onClick = {
+                                            deviceStatus.value = if (accessibilityBridge.sendNavigationCommand("recents")) "Recents action sent" else "Enable JARVIS Accessibility first"
+                                        }, enabled = accessibilityEnabled.value, modifier = Modifier.weight(1f)) { Text("RECENTS") }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = {
+                                            deviceStatus.value = if (accessibilityBridge.sendNavigationCommand("notifications")) "Notification shade opened" else "Enable JARVIS Accessibility first"
+                                        }, enabled = accessibilityEnabled.value, modifier = Modifier.weight(1f)) { Text("NOTIFICATIONS") }
+                                        Button(onClick = {
+                                            deviceStatus.value = if (accessibilityBridge.sendNavigationCommand("quick_settings")) "Quick Settings opened" else "Enable JARVIS Accessibility first"
+                                        }, enabled = accessibilityEnabled.value, modifier = Modifier.weight(1f)) { Text("QUICK SETTINGS") }
+                                    }
                                 }
                                 GlassPanel {
                                     Text("Speech language · English and Urdu")
