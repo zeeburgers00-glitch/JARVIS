@@ -60,10 +60,22 @@ Important: agar Backend URL `https://localhost.invalid/api/v1/` dikh raha hai,
 to ye sirf placeholder hai—koi live API server nahi. Backend use karne ke liye
 apna real reachable HTTPS URL save karo.
 
-Asaan raasta: PC backend ke baghair direct provider API key use karo. Settings
-mein provider key save karne ke baad Home screen par **Use provider API for
-voice and chat** switch ON karo. Ye switch OFF ho to voice/chat backend ko
-call kareinge, direct provider ko nahi.
+Asaan raasta: PC backend ke baghair direct provider API key use karo.
+
+1. Settings → **AI Provider API** mein provider choose karo: **Groq, Google
+   Gemini, OpenAI, OpenRouter, ya DeepSeek**.
+2. **Get [provider] API key** dabao, provider ki website par apne account mein
+   sign in karke apni key banao.
+3. ORION mein wapas aa kar key paste karo → **Save API key** → **Test provider
+   connection**. Har provider ki key alag encrypted store hoti hai; provider
+   switch karne se doosri key overwrite nahi hoti.
+4. Home/Settings mein **Use provider API for voice and chat** ON karo. Ye
+   switch tabhi active hota hai jab selected provider ki key saved ho. OFF
+   karne par direct provider ko request nahi bheji jaati.
+
+API accounts ya secret keys APK mein pre-login/preloaded nahi ho sakte: tum
+apni provider account key ek dafa app mein save karoge. Keys Android Keystore
+AES-GCM se encrypt hoti hain; GitHub/source code mein commit nahi hoti.
 
 Backend ke liye model configured na ho to app "All eligible model providers
 failed" dikhayegi—ye model/server configuration ka issue hai.
