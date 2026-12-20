@@ -10,7 +10,7 @@ from app.schemas.agent_plan import AgentPlanCreate, AgentPlanRecord
 
 
 class AgentPlannerError(ValueError):
-    """A planning request could not be safely completed."""
+    """A planning request could not be safely completed or validated."""
 
 
 def _provider_request_body(payload: AgentPlanCreate, active_agents: list[dict[str, str]]) -> dict[str, object]:
