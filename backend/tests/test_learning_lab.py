@@ -9,12 +9,16 @@ def test_learning_catalog_has_courses_and_categories():
     response = client.get("/api/v1/learning/courses")
     assert response.status_code == 200
     courses = response.json()
-    assert len(courses) >= 35
+    assert len(courses) >= 80
     assert any(item["id"] == "amazon-seller-university" for item in courses)
     assert any(item["id"] == "youtube-creator-academy" for item in courses)
+    assert any(item["id"] == "saad-rashid-youtube-automation" for item in courses)
+    assert any(item["id"] == "huggingface-agents" for item in courses)
+    assert any(item["id"] == "investor-gov" for item in courses)
     categories = client.get("/api/v1/learning/categories")
     assert categories.status_code == 200
     assert any(item["id"] == "ai_automation" for item in categories.json())
+    assert any(item["id"] == "trading_education" for item in categories.json())
 
 
 def test_learning_catalog_search_and_category_filter():
