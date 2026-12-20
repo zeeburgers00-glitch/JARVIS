@@ -93,6 +93,9 @@ import ai.jarvis.data.remote.UpdateChecker
 import ai.jarvis.data.remote.UpdateInfo
 import ai.jarvis.device.DeviceActionController
 import ai.jarvis.device.DeviceCapabilitiesProvider
+import ai.jarvis.commands.PhoneCommands
+import ai.jarvis.commands.VoiceCommand
+import ai.jarvis.commands.VoiceCommandParser
 import ai.jarvis.voice.VoiceController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -235,7 +238,7 @@ class MainActivity : ComponentActivity() {
                             coroutineScope.launch {
                                 isThinking.value = true
                                 val reply = try {
-                                    handleDeviceVoiceCommand(text)
+                                    executeLocalVoiceCommand(text)
                                         ?: fetchReply(listOf(AiChatMessage("user", text)))
                                 } catch (exception: Exception) {
                                     "I heard you, but the request failed: ${exception.message?.take(180) ?: "unknown error"}. Check the API connection and model configuration in Settings."
@@ -298,6 +301,30 @@ class MainActivity : ComponentActivity() {
                     deviceStatus.value = if (opened) "Opened $label" else "Could not open $label on this device"
                     addLog(deviceStatus.value)
                     return deviceStatus.value
+                }
+                fun executeLocalVoiceCommand(transcript: String): String? {
+                    return when (val command = VoiceCommandParser.parse(transcript)) {
+                        is VoiceCommand.OpenApp -> try {
+                            PhoneCommands.openApp(context, command.query)
+                        } catch (exception: Exception) {
+                            "Could not open ${command.query}: ${exception.message?.take(100) ?: "unknown error"}"
+                        }
+                        is VoiceCommand.SetAlarm -> PhoneCommands.setAlarm(context, command.hour, command.minute)
+                        is VoiceCommand.Volume -> PhoneCommands.adjustVolume(context, command.mode)
+                        VoiceCommand.TellTime -> PhoneCommands.currentTimeText()
+                        VoiceCommand.TellDate -> PhoneCommands.currentDateText()
+                        VoiceCommand.TellBattery -> PhoneCommands.batteryText(context)
+                        VoiceCommand.StopAll -> {
+                            controllerHolder[0]?.cancelListening()
+                            controllerHolder[0]?.stopSpeaking()
+                            "Voice output and listening stopped."
+                        }
+                        is VoiceCommand.CallContact ->
+                            "Calling is not automatic. Open the Phone app and confirm the contact and call yourself."
+                        VoiceCommand.TorchOn, VoiceCommand.TorchOff ->
+                            "Flashlight voice control is not enabled in this build."
+                        VoiceCommand.None -> handleDeviceVoiceCommand(transcript)
+                    }
                 }
                 fun startVoice() {
                     val granted = ContextCompat.checkSelfPermission(
