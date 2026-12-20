@@ -1,7 +1,9 @@
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
-from app.core.model_router import ModelRouter
+from app.api.ai import _provider_messages
+from app.core.model_router import ModelChoice, ModelRouter
+from app.schemas.ai import ChatRequest
 from app.main import app
 
 client = TestClient(app, client=("127.0.0.1", 12345))
@@ -115,3 +117,51 @@ def test_chat_rejects_oversized_combined_prompt() -> None:
         },
     )
     assert response.status_code == 422
+
+
+
+def test_groq_gpt_oss_messages_move_system_instructions_into_first_user_message() -> None:
+    choice = ModelChoice(
+        provider="groq",
+        model_id="openai/gpt-oss-120b",
+        kind="cloud",
+        base_url="https://api.groq.com/openai/v1",
+        api_key="test-groq-key",
+    )
+    payload = ChatRequest(
+        privacy_mode="allow_cloud",
+        messages=[
+            {"role": "system", "content": "Always reply in English."},
+            {"role": "user", "content": "What is an API?"},
+            {"role": "assistant", "content": "A way for software to communicate."},
+            {"role": "user", "content": "Give me an example."},
+        ],
+    )
+
+    messages = _provider_messages(choice, payload)
+
+    assert [message["role"] for message in messages] == ["user", "assistant", "user"]
+    assert "Always reply in English." in messages[0]["content"]
+    assert "What is an API?" in messages[0]["content"]
+    assert messages[-1]["content"] == "Give me an example."
+
+
+def test_other_provider_message_roles_are_not_rewritten() -> None:
+    choice = ModelChoice(
+        provider="gemini",
+        model_id="gemini-3.8-flash",
+        kind="cloud",
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+        api_key="test-gemini-key",
+    )
+    payload = ChatRequest(
+        privacy_mode="allow_cloud",
+        messages=[
+            {"role": "system", "content": "Always reply in English."},
+            {"role": "user", "content": "Hello."},
+        ],
+    )
+
+    messages = _provider_messages(choice, payload)
+
+    assert [message["role"] for message in messages] == ["system", "user"]
