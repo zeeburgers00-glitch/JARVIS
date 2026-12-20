@@ -20,6 +20,7 @@ class VoiceController(
     private val onFinalResult: (String) -> Unit,
     private val onError: (Int) -> Unit,
     private val onReady: (Boolean) -> Unit = {},
+    private val onTtsReady: (List<String>) -> Unit = {},
 ) : RecognitionListener {
 
     private val appContext = context.applicationContext
@@ -39,6 +40,7 @@ class VoiceController(
             if (ttsReady) {
                 textToSpeech?.language = Locale.getDefault()
                 applyPreferredVoice()
+                onTtsReady(availableVoiceIds())
             }
         }
     }
@@ -72,6 +74,28 @@ class VoiceController(
     fun setVoiceGender(gender: String): Boolean {
         preferredVoiceGender = gender.lowercase(Locale.ROOT)
         return if (ttsReady) applyPreferredVoice() else true
+    }
+
+    fun availableVoiceIds(): List<String> = textToSpeech?.voices
+        ?.filter { it.locale.language == Locale.getDefault().language }
+        ?.map { it.name }
+        ?.distinct()
+        ?.sorted()
+        .orEmpty()
+
+    fun setVoiceId(voiceId: String): Boolean {
+        if (voiceId == "default") {
+            preferredVoiceGender = "neutral"
+            textToSpeech?.language = Locale.getDefault()
+            return true
+        }
+        val voice = textToSpeech?.voices?.firstOrNull { it.name == voiceId } ?: return false
+        textToSpeech?.voice = voice
+        return true
+    }
+
+    fun previewVoice() {
+        speak("Hello. I am JARVIS. Voice system is ready.")
     }
 
     private fun applyPreferredVoice(): Boolean {
