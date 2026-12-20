@@ -7,13 +7,10 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import java.util.Locale
 
-/**
- * Android platform speech adapter. The caller must obtain RECORD_AUDIO at runtime
- * before calling startListening. Audio is handled by Android's selected recognition
- * service; this class does not upload or persist recordings itself.
- */
+/** Android speech adapter using the recognition and TTS engines installed on the device. */
 class VoiceController(
     context: Context,
     private val onPartialResult: (String) -> Unit,
@@ -21,11 +18,11 @@ class VoiceController(
     private val onError: (Int) -> Unit,
     private val onReady: (Boolean) -> Unit = {},
 ) : RecognitionListener {
-
     private val appContext = context.applicationContext
     private var recognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private var activeLanguageTag = "en-US"
 
     init {
         if (SpeechRecognizer.isRecognitionAvailable(appContext)) {
@@ -35,44 +32,80 @@ class VoiceController(
         }
         textToSpeech = TextToSpeech(appContext) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) textToSpeech?.language = Locale.getDefault()
+            if (ttsReady) setSpeechLanguage(activeLanguageTag)
         }
     }
 
     val isRecognitionAvailable: Boolean
         get() = recognizer != null
 
-    fun startListening(languageTag: String = Locale.getDefault().toLanguageTag()) {
+    fun startListening(languageTag: String = activeLanguageTag) {
         val speechRecognizer = recognizer ?: run {
             onError(SpeechRecognizer.ERROR_CLIENT)
             return
         }
+        activeLanguageTag = languageTag
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
         speechRecognizer.startListening(intent)
     }
 
-    fun stopListening() {
-        recognizer?.stopListening()
-    }
-
-    fun cancelListening() {
-        recognizer?.cancel()
-    }
-
-    fun speak(text: String) {
-        if (ttsReady && text.isNotBlank()) {
-            textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis-utterance")
+    /** Prefer an installed offline voice for the selected language where available. */
+    fun setSpeechLanguage(languageTag: String): Boolean {
+        activeLanguageTag = languageTag
+        val tts = textToSpeech ?: return false
+        if (!ttsReady) return false
+        val locale = Locale.forLanguageTag(languageTag)
+        val result = tts.setLanguage(locale)
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            return false
         }
+        val matchingVoice = tts.voices
+            ?.filter { it.locale.language == locale.language && !it.isNetworkConnectionRequired }
+            ?.maxByOrNull { it.quality }
+        if (matchingVoice != null) tts.voice = matchingVoice
+        return true
     }
 
-    fun stopSpeaking() {
-        textToSpeech?.stop()
+    fun installedVoiceSummary(languageTag: String = activeLanguageTag): String {
+        val locale = Locale.forLanguageTag(languageTag)
+        val voices = textToSpeech?.voices.orEmpty()
+            .filter { it.locale.language == locale.language }
+        if (voices.isEmpty()) return "No installed ${locale.displayLanguage} voice found"
+        val offline = voices.count { !it.isNetworkConnectionRequired }
+        val best = voices.maxOfOrNull { it.quality } ?: 0
+        return "${voices.size} ${locale.displayLanguage} voice(s) · ${offline} offline · quality level ${best}"
     }
+
+    fun stopListening() { recognizer?.stopListening() }
+    fun cancelListening() { recognizer?.cancel() }
+
+    /** A gentle prosody hint; it does not alter text or infer a clinical state. */
+    fun speak(text: String, emotion: String = "neutral", languageTag: String = activeLanguageTag) {
+        if (!ttsReady || text.isBlank()) return
+        setSpeechLanguage(languageTag)
+        val (pitch, rate) = when (emotion.lowercase()) {
+            "excited" -> 1.10f to 1.04f
+            "happy", "grateful" -> 1.05f to 1.01f
+            "calm" -> 0.96f to 0.94f
+            "concerned" -> 0.98f to 0.96f
+            "sad" -> 0.93f to 0.92f
+            "tired" -> 0.92f to 0.90f
+            "angry" -> 0.97f to 0.96f
+            "focused" -> 1.00f to 0.98f
+            else -> 1.00f to 1.00f
+        }
+        textToSpeech?.setPitch(pitch)
+        textToSpeech?.setSpeechRate(rate)
+        textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis-utterance")
+    }
+
+    fun stopSpeaking() { textToSpeech?.stop() }
 
     fun shutdown() {
         recognizer?.cancel()
@@ -98,7 +131,6 @@ class VoiceController(
         val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
         if (!text.isNullOrBlank()) onPartialResult(text)
     }
-
     override fun onBeginningOfSpeech() = Unit
     override fun onRmsChanged(rmsdB: Float) = Unit
     override fun onBufferReceived(buffer: ByteArray?) = Unit
