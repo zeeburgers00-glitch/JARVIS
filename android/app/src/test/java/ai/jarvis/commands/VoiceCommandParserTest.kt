@@ -46,6 +46,22 @@ class VoiceCommandParserTest {
     }
 
     @Test
+    fun parsesWebSearch() {
+        assertEquals(
+            VoiceCommand.SearchWeb("latest AI news"),
+            VoiceCommandParser.parse("Search the web for latest AI news")
+        )
+    }
+
+    @Test
+    fun parsesNavigationDestination() {
+        assertEquals(
+            VoiceCommand.NavigateTo("Lahore airport"),
+            VoiceCommandParser.parse("Navigate to Lahore airport")
+        )
+    }
+
+    @Test
     fun unknownPhraseFallsBackToAi() {
         assertEquals(VoiceCommand.None, VoiceCommandParser.parse("Explain quantum computing"))
     }
