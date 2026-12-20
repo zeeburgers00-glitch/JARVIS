@@ -30,7 +30,7 @@ internal fun prepareProviderMessages(
     }
     val instructions = messages
         .filter { it.role == "system" }
-        .joinToString("\\n\\n") { it.content.trim() }
+        .joinToString("\n\n") { it.content.trim() }
         .trim()
     val conversation = messages.filterNot { it.role == "system" }.toMutableList()
     if (instructions.isBlank()) return conversation
@@ -42,7 +42,7 @@ internal fun prepareProviderMessages(
     }
     val firstUser = conversation[firstUserIndex]
     conversation[firstUserIndex] = firstUser.copy(
-        content = "Instructions for this conversation:\\n$instructions\\n\\nUser request:\\n${firstUser.content}"
+        content = "Instructions for this conversation:\n$instructions\n\nUser request:\n${firstUser.content}"
     )
     return conversation
 }
