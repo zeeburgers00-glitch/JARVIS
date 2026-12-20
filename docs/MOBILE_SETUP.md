@@ -152,3 +152,24 @@ sakti hain. (Hamesha sunte rehne wala wake-word isi service mein Phase 6
 mein ayega; Phase 2 mein sunna ON dabane se shuru hota hai.)
 
 Har command Action Log mein likhi jati hai — **Log** button se check karo.
+
+## 7. Phase M2 — Accessibility phone control (tap, type, scroll, screen read)
+
+Pehli baar phone par ye steps karo (sirf ek baar):
+
+1. JARVIS app kholo aur ON dabao (mic permission Allow karo).
+2. Bolo: **"Accessibility ON karo"** — system Accessibility settings khulengi.
+3. List mein **JARVIS Accessibility** dhoondo → tap karke **ON** karo →
+   dialog aaye to **Allow** karo. (Ye Android ki apni safety warning hai;
+   service sirf tumhare voice commands par kaam karti hai, khud kuch nahi karti.)
+4. Wapas JARVIS mein aao. Ab ye commands chalegi:
+   - **"Tap karo Settings"** / **"Settings par tap karo"** — screen par naam wala button tap hoga
+   - **"Likho hello duniya"** — pehle text box par tap karo, phir ye bolo
+   - **"Neeche scroll karo"** / **"Upar scroll karo"**
+   - **"Wapas jao"** (Back), **"Home par jao"**
+   - **"Screen par kya hai"** — JARVIS screen ke labels parh kar sunayega
+5. Band karna ho to Settings > Accessibility > JARVIS Accessibility > OFF,
+   ya bolo **"Jarvis stop"**.
+
+Safety: pay/buy/send/delete/install/password/OTP/bank/transfer wale buttons
+JARVIS khud tap nahi karega — woh tumhein bole ga ke tum khud tap karo.

@@ -16,6 +16,14 @@ sealed interface VoiceCommand {
     data object TellTime : VoiceCommand
     data object TellDate : VoiceCommand
     data object TellBattery : VoiceCommand
+    data class TapText(val text: String) : VoiceCommand
+    data class TypeText(val text: String) : VoiceCommand
+    data object ScrollDown : VoiceCommand
+    data object ScrollUp : VoiceCommand
+    data object PressBack : VoiceCommand
+    data object PressHome : VoiceCommand
+    data object ReadScreen : VoiceCommand
+    data object OpenAccessibilitySettings : VoiceCommand
     data object StopAll : VoiceCommand
     data object None : VoiceCommand
 }
@@ -81,6 +89,29 @@ object VoiceCommandParser {
         // 5) Call a contact: "call Ahmed", "Ahmed ko call karo", "phone lagao Ahmed"...
         extractCallName(text)?.let { return VoiceCommand.CallContact(it) }
 
+        // 5b) Accessibility phone control (service must be enabled by user).
+        if (text.contains("accessibility")) {
+            return VoiceCommand.OpenAccessibilitySettings
+        }
+        if (text.contains("screen par kya") || text.contains("screen read karo") || text == "read screen") {
+            return VoiceCommand.ReadScreen
+        }
+        if (text.contains("scroll")) {
+            return if (text.contains("upar") || text.contains("scroll up")) {
+                VoiceCommand.ScrollUp
+            } else {
+                VoiceCommand.ScrollDown
+            }
+        }
+        if (text == "wapas jao" || text == "back karo" || text == "back jao") {
+            return VoiceCommand.PressBack
+        }
+        if (text == "home par jao" || text == "home jao" || text == "home screen") {
+            return VoiceCommand.PressHome
+        }
+        extractTypeText(text)?.let { return VoiceCommand.TypeText(it) }
+        extractTapText(text)?.let { return VoiceCommand.TapText(it) }
+
         // 6) Open app / settings screens.
         if (text.contains("wifi") || text.contains("wi-fi")) {
             return VoiceCommand.OpenApp("wifi settings")
@@ -131,6 +162,37 @@ object VoiceCommandParser {
         }
         if (hour !in 0..23 || minute !in 0..59) return null
         return VoiceCommand.SetAlarm(hour, minute)
+    }
+
+    private fun extractTapText(text: String): String? {
+        val prefixes = listOf("tap karo ", "tap kar ", "tap ")
+        for (prefix in prefixes) {
+            if (text.startsWith(prefix)) {
+                val rest = text.removePrefix(prefix).trim()
+                    .removeSuffix(" par").removeSuffix(" karo").trim()
+                return rest.takeIf { it.isNotEmpty() }
+            }
+        }
+        if (text.endsWith(" par tap karo")) {
+            val rest = text.removeSuffix(" par tap karo").trim()
+            return rest.takeIf { it.isNotEmpty() }
+        }
+        if (text.endsWith(" pe tap karo")) {
+            val rest = text.removeSuffix(" pe tap karo").trim()
+            return rest.takeIf { it.isNotEmpty() }
+        }
+        return null
+    }
+
+    private fun extractTypeText(text: String): String? {
+        val prefixes = listOf("yeh likho ", "ye likho ", "type karo ", "type kar ", "likho ")
+        for (prefix in prefixes) {
+            if (text.startsWith(prefix)) {
+                val rest = text.removePrefix(prefix).trim()
+                return rest.takeIf { it.isNotEmpty() }
+            }
+        }
+        return null
     }
 
     private fun extractCallName(text: String): String? {

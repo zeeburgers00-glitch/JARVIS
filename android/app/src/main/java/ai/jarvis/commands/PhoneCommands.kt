@@ -10,6 +10,7 @@ import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.ContactsContract
 import ai.jarvis.device.DeviceActionController
+import ai.jarvis.accessibility.JarvisAccessibilityService
 import ai.jarvis.device.DeviceCapabilitiesProvider
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -172,6 +173,76 @@ object PhoneCommands {
     fun currentDateText(): String {
         val date = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Calendar.getInstance().time)
         return "Aaj ki tareekh: $date"
+    }
+
+    private val sensitiveTapWords = listOf(
+        "pay", "payment", "buy", "khareed", "send", "bhejo", "delete",
+        "mitao", "install", "password", "otp", "bank", "transfer"
+    )
+
+    fun openAccessibilitySettings(context: Context): String {
+        return try {
+            context.startActivity(JarvisAccessibilityService.settingsIntent())
+            "Accessibility settings khol raha hoon. Wahan JARVIS Accessibility ON karo."
+        } catch (exception: Exception) {
+            "Accessibility settings nahi khul saki: ${exception.message?.take(60) ?: "unknown error"}"
+        }
+    }
+
+    private fun accessibilityOffMessage(): String =
+        "Accessibility ON nahi hai. Bolo: Accessibility ON karo — phir wahan JARVIS Accessibility ON karna hoga."
+
+    fun tapText(context: Context, query: String): String {
+        val q = query.trim()
+        if (q.isBlank()) return "Tap ke liye button ka naam bolo."
+        val lowered = q.lowercase(Locale.ROOT)
+        if (sensitiveTapWords.any { lowered.contains(it) }) {
+            return "Ye sensitive button lagta hai ($q). Safety ke liye tum khud screen par tap karo."
+        }
+        val service = JarvisAccessibilityService.current() ?: return accessibilityOffMessage()
+        return if (service.tapByText(q)) {
+            "Tap kar diya: $q"
+        } else {
+            "Screen par '$q' nahi mila. Pehle woh screen kholo, phir dobara bolo."
+        }
+    }
+
+    fun typeText(context: Context, text: String): String {
+        val service = JarvisAccessibilityService.current() ?: return accessibilityOffMessage()
+        return if (service.typeText(text)) {
+            "Likha diya: ${text.take(60)}"
+        } else {
+            "Likha nahi gaya. Pehle text box par tap karke focus karo."
+        }
+    }
+
+    fun scrollPhone(context: Context, down: Boolean): String {
+        val service = JarvisAccessibilityService.current() ?: return accessibilityOffMessage()
+        return when {
+            service.scroll(down) -> "Scroll kar diya."
+            service.swipe(down) -> "Swipe kar diya."
+            else -> "Is screen par scroll nahi ho raha."
+        }
+    }
+
+    fun pressBack(context: Context): String {
+        val service = JarvisAccessibilityService.current() ?: return accessibilityOffMessage()
+        return if (service.pressBack()) "Wapas gaya hoon." else "Back nahi ho saka."
+    }
+
+    fun pressHome(context: Context): String {
+        val service = JarvisAccessibilityService.current() ?: return accessibilityOffMessage()
+        return if (service.pressHome()) "Home par gaya hoon." else "Home nahi ja saka."
+    }
+
+    fun readScreen(context: Context): String {
+        val service = JarvisAccessibilityService.current() ?: return accessibilityOffMessage()
+        val text = service.readScreen()
+        return if (text.isBlank()) {
+            "Screen par parhne ko kuch nahi mila."
+        } else {
+            "Screen par hai: ${text.take(600)}"
+        }
     }
 
     fun batteryText(context: Context): String {

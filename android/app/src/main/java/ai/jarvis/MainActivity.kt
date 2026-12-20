@@ -277,6 +277,15 @@ class MainActivity : ComponentActivity() {
                     VoiceCommand.TellTime -> PhoneCommands.currentTimeText()
                     VoiceCommand.TellDate -> PhoneCommands.currentDateText()
                     VoiceCommand.TellBattery -> PhoneCommands.batteryText(context)
+                    is VoiceCommand.TapText -> PhoneCommands.tapText(context, command.text)
+                    is VoiceCommand.TypeText -> PhoneCommands.typeText(context, command.text)
+                    VoiceCommand.ScrollDown -> PhoneCommands.scrollPhone(context, true)
+                    VoiceCommand.ScrollUp -> PhoneCommands.scrollPhone(context, false)
+                    VoiceCommand.PressBack -> PhoneCommands.pressBack(context)
+                    VoiceCommand.PressHome -> PhoneCommands.pressHome(context)
+                    VoiceCommand.ReadScreen -> PhoneCommands.readScreen(context)
+                    VoiceCommand.OpenAccessibilitySettings ->
+                        PhoneCommands.openAccessibilitySettings(context)
                     else -> ""
                 }
                 val controller = remember(context) {
