@@ -77,7 +77,7 @@ fun JarvisMemoryScreen(api: JarvisApi, keyStore: MemoryKeyStore, onBack: () -> U
             Text("Private Memory", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
         }
         Text(
-            "Memory key Android Keystore se protected hai. Note: backend SQLite content abhi plaintext mein store karta hai.",
+            "The memory key is protected by Android Keystore. Note: backend SQLite content is currently stored in plaintext.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall
         )
