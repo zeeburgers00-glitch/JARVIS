@@ -39,11 +39,13 @@ def create_agent_run(payload: AgentRunCreate) -> AgentRunRecord:
     for position, step in enumerate(payload.steps, start=1):
         input_text = step.input_text if step.input_text is not None else previous_text
         if input_text is None:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=(
-                    f"Step {position} needs input_text because the previous "
-                    "verified result did not contain text."
+            return AgentRunRecord(
+                run_id=run_id,
+                status="failed",
+                steps=results,
+                error=(
+                    f"Execution stopped before step {position}: provide input_text "
+                    "because the previous verified result did not contain text."
                 ),
             )
 
