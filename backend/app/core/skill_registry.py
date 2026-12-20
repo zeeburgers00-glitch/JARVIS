@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import UTC, datetime
 from threading import RLock
 
@@ -34,6 +35,31 @@ class SkillRegistry:
             self._store.save(record.skill_id, record)
             self._skills[record.skill_id] = record
             return record
+
+    def register_many(self, payloads: list[SkillCreate]) -> list[SkillRecord]:
+        """Register a bounded batch atomically, including cross-process duplicate checks."""
+        with self._lock:
+            ids = [payload.skill_id for payload in payloads]
+            if len(ids) != len(set(ids)) or set(ids).intersection(self._skills):
+                raise DuplicateSkillError("One or more skill IDs already exist.")
+            records = [
+                SkillRecord(
+                    **payload.model_dump(),
+                    enabled=False,
+                    created_at=datetime.now(UTC).isoformat(),
+                )
+                for payload in payloads
+            ]
+            try:
+                self._store.save_many(
+                    [(record.skill_id, record) for record in records]
+                )
+            except sqlite3.IntegrityError as exc:
+                raise DuplicateSkillError(
+                    "One or more skill IDs already exist."
+                ) from exc
+            self._skills.update({record.skill_id: record for record in records})
+            return records
 
     def list(self) -> list[SkillRecord]:
         with self._lock:
