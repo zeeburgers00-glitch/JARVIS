@@ -81,6 +81,7 @@ import ai.jarvis.data.remote.AiChatRequest
 import ai.jarvis.data.remote.DeviceRegistrationRequest
 import ai.jarvis.data.remote.DirectAiClient
 import ai.jarvis.data.remote.JarvisApi
+import ai.jarvis.data.remote.MediaGenerationRequest
 import ai.jarvis.data.remote.UpdateChecker
 import ai.jarvis.data.remote.UpdateInfo
 import ai.jarvis.device.DeviceActionController
@@ -112,7 +113,7 @@ private fun detectVoiceEmotion(text: String): String {
     }
 }
 
-private enum class Screen { Home, Chat, More, Log, Learning, Memory }
+private enum class Screen { Home, Chat, More, Log, Learning, Memory, Media }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -182,6 +183,11 @@ class MainActivity : ComponentActivity() {
                 val selectedImageUri = remember { mutableStateOf<Uri?>(null) }
                 val visionText = remember { mutableStateOf("") }
                 val visionStatus = remember { mutableStateOf("Choose an image for on-device text recognition.") }
+                val mediaPrompt = remember { mutableStateOf("") }
+                val mediaType = remember { mutableStateOf("image") }
+                val mediaStatus = remember { mutableStateOf("Connect local ComfyUI to enable free image and video generation.") }
+                val mediaPromptId = remember { mutableStateOf("") }
+                val mediaOutputs = remember { mutableStateOf("") }
                 val isListeningUi = remember { mutableStateOf(false) }
                 val isThinking = remember { mutableStateOf(false) }
                 val lastReply = remember { mutableStateOf("") }
@@ -483,6 +489,9 @@ class MainActivity : ComponentActivity() {
                                 Button(onClick = { screen.value = Screen.Memory }, modifier = Modifier.fillMaxWidth()) {
                                     Text("Private Memory")
                                 }
+                                Button(onClick = { screen.value = Screen.Media }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Image & Video Studio")
+                                }
                                 if (updateInfoState.value?.updateAvailable == true) {
                                     Spacer(Modifier.height(10.dp))
                                     Button(onClick = { openUpdateDownload() }) { Text("Download new APK (${updateInfoState.value?.versionLabel})") }
@@ -490,6 +499,80 @@ class MainActivity : ComponentActivity() {
                                 if (updateStatus.value.isNotBlank()) {
                                     Spacer(Modifier.height(8.dp))
                                     Text(updateStatus.value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        Screen.Media -> {
+                            Column(
+                                modifier = Modifier.fillMaxSize()
+                                    .background(Brush.linearGradient(listOf(Color(0xFF07101F), Color(0xFF111A31), Color(0xFF090D1A))))
+                                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 18.dp, vertical = 20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { screen.value = Screen.Home }) { Text("< Back to Home") }
+                                    Text("Image & Video Studio", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
+                                }
+                                GlassPanel {
+                                    Text("Free, local generation", style = MaterialTheme.typography.titleMedium)
+                                    Text("JARVIS sends your prompt to your own ComfyUI server. No paid generation API is required. You must install ComfyUI, a compatible model, and configure an API-format workflow on the backend PC.")
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = { mediaType.value = "image" }, enabled = mediaType.value != "image") { Text("Image") }
+                                        Button(onClick = { mediaType.value = "video" }, enabled = mediaType.value != "video") { Text("Video") }
+                                    }
+                                    OutlinedTextField(
+                                        value = mediaPrompt.value,
+                                        onValueChange = { mediaPrompt.value = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text(if (mediaType.value == "image") "Describe the image" else "Describe the video") },
+                                        placeholder = { Text("Write a detailed creative prompt…") },
+                                        minLines = 3,
+                                        maxLines = 6
+                                    )
+                                    Button(
+                                        enabled = mediaPrompt.value.isNotBlank(),
+                                        onClick = {
+                                            mediaStatus.value = "Submitting prompt to local ComfyUI…"
+                                            mediaOutputs.value = ""
+                                            coroutineScope.launch {
+                                                try {
+                                                    val result = withContext(Dispatchers.IO) {
+                                                        apiClient.generateMedia(MediaGenerationRequest(mediaType.value, mediaPrompt.value.trim()))
+                                                    }
+                                                    mediaPromptId.value = result.prompt_id
+                                                    mediaStatus.value = "Queued on local ComfyUI · ${result.prompt_id}"
+                                                    addLog("Local ${mediaType.value} generation queued")
+                                                } catch (exception: Exception) {
+                                                    mediaStatus.value = "Generation unavailable: ${exception.message?.take(180) ?: "check local ComfyUI setup"}"
+                                                }
+                                            }
+                                        }
+                                    ) { Text("Generate ${mediaType.value}") }
+                                    Button(
+                                        enabled = mediaPromptId.value.isNotBlank(),
+                                        onClick = {
+                                            mediaStatus.value = "Checking generation status…"
+                                            coroutineScope.launch {
+                                                try {
+                                                    val result = withContext(Dispatchers.IO) {
+                                                        apiClient.mediaGenerationStatus(mediaPromptId.value)
+                                                    }
+                                                    mediaStatus.value = "Generation status: ${result.status}"
+                                                    mediaOutputs.value = result.outputs.joinToString("\n") { it.filename }
+                                                        .ifBlank { "No output files reported yet." }
+                                                } catch (exception: Exception) {
+                                                    mediaStatus.value = "Status check failed: ${exception.message?.take(160) ?: "network error"}"
+                                                }
+                                            }
+                                        }
+                                    ) { Text("Check generation status") }
+                                    Text(mediaStatus.value)
+                                    if (mediaOutputs.value.isNotBlank()) {
+                                        Text("Output files:")
+                                        Text(mediaOutputs.value)
+                                    }
                                 }
                             }
                         }
