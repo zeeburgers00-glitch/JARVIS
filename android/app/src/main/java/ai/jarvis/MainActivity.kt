@@ -90,6 +90,9 @@ import ai.jarvis.device.DeviceActionController
 import ai.jarvis.device.DeviceControlActivity
 import ai.jarvis.device.AccessibilityControlBridge
 import ai.jarvis.device.DeviceCapabilitiesProvider
+import ai.jarvis.commands.PhoneCommands
+import ai.jarvis.commands.VoiceCommand
+import ai.jarvis.commands.VoiceCommandParser
 import ai.jarvis.voice.VoiceController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -268,14 +271,63 @@ class MainActivity : ComponentActivity() {
                             addLog("Heard: $text")
                             coroutineScope.launch {
                                 isThinking.value = true
-                                val reply = try {
+                                val command = VoiceCommandParser.parse(text)
+                                val localReply: String? = when (command) {
+                                    is VoiceCommand.OpenApp -> PhoneCommands.openApp(context, command.query)
+                                    is VoiceCommand.SetAlarm -> PhoneCommands.setAlarm(context, command.hour, command.minute)
+                                    VoiceCommand.TorchOn -> {
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                                            PhoneCommands.setTorch(context, true)
+                                        } else {
+                                            "Torch permission chahiye. Device Console khol kar CAMERA permission allow karo, phir dobara bolo."
+                                        }
+                                    }
+                                    VoiceCommand.TorchOff -> {
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                                            PhoneCommands.setTorch(context, false)
+                                        } else {
+                                            "Torch permission abhi enabled nahi. Device Console mein CAMERA permission allow karo."
+                                        }
+                                    }
+                                    is VoiceCommand.Volume -> PhoneCommands.adjustVolume(context, command.mode)
+                                    VoiceCommand.TellTime -> PhoneCommands.currentTimeText()
+                                    VoiceCommand.TellDate -> PhoneCommands.currentDateText()
+                                    VoiceCommand.TellBattery -> PhoneCommands.batteryText(context)
+                                    VoiceCommand.StopAll -> {
+                                        controllerHolder[0]?.stopSpeaking()
+                                        controllerHolder[0]?.cancelListening()
+                                        "Theek hai, main ruk gaya."
+                                    }
+                                    is VoiceCommand.CallContact -> {
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                                            "Contacts permission Android Settings mein allow karo, phir contact ko dobara call karne ko bolo."
+                                        } else {
+                                            val contact = PhoneCommands.findContact(context, command.name)
+                                            if (contact == null) {
+                                                "Contact ${command.name} nahi mila."
+                                            } else {
+                                                try {
+                                                    context.startActivity(
+                                                        Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(contact.second)}"))
+                                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    )
+                                                    "Dialer khol diya hai: ${contact.first}. Call karne se pehle number check kar lo."
+                                                } catch (exception: Exception) {
+                                                    "Dialer nahi khul saka: ${exception.message?.take(80) ?: "unknown error"}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    VoiceCommand.None -> null
+                                }
+                                val reply = localReply ?: try {
                                     fetchReply(listOf(AiChatMessage("user", text)))
                                 } catch (exception: Exception) {
                                     "I heard you, but could not get a reply. Add an API key in Settings or check the backend server."
                                 }
                                 isThinking.value = false
                                 lastReply.value = reply
-                                addLog("JARVIS: ${reply.take(160)}")
+                                addLog(if (localReply != null) "Local action: ${reply.take(160)}" else "JARVIS: ${reply.take(160)}")
                                 controllerHolder[0]?.speak(reply.take(900), recentEmotionLabel.value, languageTag.value)
                             }
                         },
