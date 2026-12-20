@@ -48,11 +48,11 @@ object PhoneCommands {
         when (q) {
             "wifi settings", "wi-fi settings" -> {
                 val ok = DeviceActionController(context).openWifiSettings()
-                return if (ok) "Wi-Fi settings khol di hain" else "Wi-Fi settings nahi khul saki"
+                return if (ok) "Opened Wi-Fi settings" else "Could not open Wi-Fi settings"
             }
             "bluetooth settings" -> {
                 val ok = DeviceActionController(context).openBluetoothSettings()
-                return if (ok) "Bluetooth settings khol di hain" else "Bluetooth settings nahi khul saki"
+                return if (ok) "Opened Bluetooth settings" else "Could not open Bluetooth settings"
             }
         }
         val packageName = knownApps[q]
@@ -60,11 +60,11 @@ object PhoneCommands {
             context.packageManager.getLaunchIntentForPackage(it)
         } ?: findLaunchIntentByLabel(context, q)
         if (launchIntent == null) {
-            return "Maine '$query' app nahi mila. Naam dobara bolo."
+            return "Could not find the '$query' app. Please check the app name."
         }
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(launchIntent)
-        return "Khul raha hai: $query"
+        return "Opening: $query"
     }
 
     private fun findLaunchIntentByLabel(context: Context, query: String): Intent? {
@@ -84,11 +84,11 @@ object PhoneCommands {
             val cameraId = manager.cameraIdList.firstOrNull { id ->
                 manager.getCameraCharacteristics(id)
                     .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            } ?: return "Is phone par torch/flash nahi mila"
+            } ?: return "No flashlight is available on this phone"
             manager.setTorchMode(cameraId, on)
-            if (on) "Torch ON kar di hai" else "Torch OFF kar di hai"
+            if (on) "Flashlight turned on" else "Flashlight turned off"
         } catch (exception: Exception) {
-            "Torch nahi chala: ${exception.message?.take(80) ?: "camera busy"}"
+            "Could not control flashlight: ${exception.message?.take(80) ?: "camera is busy"}"
         }
     }
 
@@ -98,19 +98,19 @@ object PhoneCommands {
         val message = when (mode) {
             VolumeMode.Up -> {
                 audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
-                "Volume barha di hai"
+                "Volume increased"
             }
             VolumeMode.Down -> {
                 audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
-                "Volume kam kar di hai"
+                "Volume decreased"
             }
             VolumeMode.Mute -> {
                 audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, AudioManager.FLAG_SHOW_UI)
-                "Awaz band (mute) kar di hai"
+                "Muted audio"
             }
             VolumeMode.Full -> {
                 audio.setStreamVolume(AudioManager.STREAM_MUSIC, max, AudioManager.FLAG_SHOW_UI)
-                "Volume full kar diya hai"
+                "Volume set to maximum"
             }
         }
         return "$message (abhi level ${audio.getStreamVolume(AudioManager.STREAM_MUSIC)}/$max)"
@@ -126,9 +126,9 @@ object PhoneCommands {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
             val formatted = String.format(Locale.US, "%02d:%02d", hour, minute)
-            "Alarm laga diya hai: $formatted"
+            "Alarm set for $formatted"
         } catch (exception: Exception) {
-            "Alarm nahi laga: ${exception.message?.take(80) ?: "unknown error"}"
+            "Could not set alarm: ${exception.message?.take(80) ?: "unknown error"}"
         }
     }
 
@@ -166,7 +166,7 @@ object PhoneCommands {
 
     fun currentTimeText(): String {
         val time = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Calendar.getInstance().time)
-        return "Abhi ka waqt $time hai"
+        return "The current time is $time"
     }
 
     fun currentDateText(): String {
@@ -176,6 +176,6 @@ object PhoneCommands {
 
     fun batteryText(context: Context): String {
         val percent = DeviceCapabilitiesProvider(context).read().batteryPercent
-        return percent?.let { "Battery $it% hai" } ?: "Battery maloom nahi ho saki"
+        return percent?.let { "Battery is at $it%" } ?: "Battery status is unavailable"
     }
 }
