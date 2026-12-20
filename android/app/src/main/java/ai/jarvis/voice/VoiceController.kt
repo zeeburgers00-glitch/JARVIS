@@ -34,6 +34,8 @@ class VoiceController(
     @Volatile private var ttsReady = false
     @Volatile private var pendingSpeech: String? = null
     private var speechLanguageTag: String = initialLanguageTag
+    private var listeningLanguageTag: String = initialLanguageTag
+    @Volatile private var wakeWordMode = false
 
     init {
         if (SpeechRecognizer.isRecognitionAvailable(appContext)) {
@@ -88,6 +90,7 @@ class VoiceController(
     }
 
     fun startListening(languageTag: String = ORION_DEFAULT_LANGUAGE) {
+        listeningLanguageTag = languageTag
         val speechRecognizer = recognizer ?: run {
             onError(SpeechRecognizer.ERROR_CLIENT)
             return
@@ -106,6 +109,24 @@ class VoiceController(
         } catch (_: RuntimeException) {
             onReady(false)
             onError(SpeechRecognizer.ERROR_CLIENT)
+        }
+    }
+
+    val isWakeWordMode: Boolean
+        get() = wakeWordMode
+
+    /**
+     * Wake-word gate (v1): while enabled, only transcripts containing a
+     * wake word ("Jarvis"/"ORION") are forwarded, with the wake word
+     * stripped. Enabling starts listening immediately; disabling makes
+     * the next startListening() a normal direct command capture.
+     * True ambient always-on detection needs an on-device wake-word
+     * model (openWakeWord/ONNX) — a later slice.
+     */
+    fun setWakeWordMode(enabled: Boolean) {
+        wakeWordMode = enabled
+        if (enabled) {
+            startListening(listeningLanguageTag)
         }
     }
 
@@ -157,7 +178,15 @@ class VoiceController(
     override fun onResults(results: Bundle?) {
         onReady(false)
         val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-        if (!text.isNullOrBlank()) onFinalResult(text)
+        if (!text.isNullOrBlank()) {
+            if (wakeWordMode) {
+                WakeWordMatcher.extractCommand(text)?.let { command ->
+                    onFinalResult(command)
+                }
+            } else {
+                onFinalResult(text)
+            }
+        }
     }
     override fun onPartialResults(partialResults: Bundle?) {
         val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
@@ -168,4 +197,42 @@ class VoiceController(
     override fun onRmsChanged(rmsdB: Float) = Unit
     override fun onBufferReceived(buffer: ByteArray?) = Unit
     override fun onEvent(eventType: Int, params: Bundle?) = Unit
+}
+
+/** Pure matching logic for the wake-word gate (no Android types). */
+object WakeWordMatcher {
+    private val wakeWords = listOf(
+        "hey jarvis",
+        "hello jarvis",
+        "ok jarvis",
+        "hey orion",
+        "hello orion",
+        "jarvis",
+        "orion"
+    )
+
+    /**
+     * Returns the command text after the wake word, or null when the
+     * transcript has no wake word or contains only the wake word.
+     */
+    fun extractCommand(transcript: String): String? {
+        val lower = transcript.lowercase(Locale.ROOT)
+        for (wakeWord in wakeWords) {
+            val index = lower.indexOf(wakeWord)
+            if (index >= 0) {
+                val rest = transcript
+                    .substring(index + wakeWord.length)
+                    .trim()
+                    .trimStart(',', '.', ':')
+                    .trim()
+                return rest.takeIf { it.isNotBlank() }
+            }
+        }
+        return null
+    }
+
+    fun containsWakeWord(transcript: String): Boolean {
+        val lower = transcript.lowercase(Locale.ROOT)
+        return wakeWords.any { wakeWord -> lower.contains(wakeWord) }
+    }
 }

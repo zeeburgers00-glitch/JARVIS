@@ -176,6 +176,7 @@ class MainActivity : ComponentActivity() {
                 val allowCloudForRequest = remember(providerApiConsentStore) {
                     mutableStateOf(providerApiConsentStore.isEnabled())
                 }
+                val wakeWordEnabled = remember { mutableStateOf(false) }
                 val isSendingChat = remember { mutableStateOf(false) }
                 val apiClient = remember(apiBaseUrl.value, apiTokenStore) {
                     JarvisApi.create(apiBaseUrl.value, apiTokenStore)
@@ -388,8 +389,14 @@ class MainActivity : ComponentActivity() {
                     ) == PackageManager.PERMISSION_GRANTED
                     if (granted) {
                         error.value = ""
-                        controller.startListening(languageTag.value)
-                        addLog("Voice listening started")
+                        if (wakeWordEnabled.value) {
+                            controller.setWakeWordMode(true)
+                            addLog("Wake-word listening started (say Jarvis first)")
+                        } else {
+                            controller.setWakeWordMode(false)
+                            controller.startListening(languageTag.value)
+                            addLog("Voice listening started")
+                        }
                     } else {
                         showMicrophoneRationale.value = true
                     }
@@ -908,6 +915,27 @@ class MainActivity : ComponentActivity() {
                                             onCheckedChange = { enabled ->
                                                 allowCloudForRequest.value = enabled
                                                 providerApiConsentStore.setEnabled(enabled)
+                                            }
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("Wake word gate")
+                                            Text(
+                                                "ON = command sirf 'Jarvis'/'ORION' ke saath chalegi. OFF = seedhi command.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = wakeWordEnabled.value,
+                                            onCheckedChange = { enabled ->
+                                                wakeWordEnabled.value = enabled
+                                                controller.setWakeWordMode(enabled)
                                             }
                                         )
                                     }
