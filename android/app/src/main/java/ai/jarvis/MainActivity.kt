@@ -92,7 +92,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val JARVIS_SYSTEM_PROMPT =
-    "You are JARVIS, a friendly voice assistant living on the user's own Android phone. " +
+    "You are AURION, the personal AI assistant powered by the JARVIS backend, living on the user's own Android phone. " +
         "Reply in the same language the user used (Urdu, Roman Urdu, Punjabi-accented Urdu, or English). " +
         "Keep replies short, warm and easy to speak aloud: one to three sentences. " +
         "If the user asks you to control the phone, tell them simply what you understood."
@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity() {
                 val updateStatus = remember { mutableStateOf("") }
                 val updateInfoState = remember { mutableStateOf<UpdateInfo?>(null) }
                 val chatInput = remember { mutableStateOf("") }
-                val chatStatus = remember { mutableStateOf("Yahan likh kar JARVIS se baat karo. Cloud use default band hai.") }
+                val chatStatus = remember { mutableStateOf("Yahan likh kar AURION se baat karo. Cloud use default band hai.") }
                 val chatMessages = remember { mutableStateListOf<AiChatMessage>() }
                 val allowCloudForRequest = remember { mutableStateOf(false) }
                 val isSendingChat = remember { mutableStateOf(false) }
@@ -221,7 +221,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 isThinking.value = false
                                 lastReply.value = reply
-                                addLog("JARVIS: ${reply.take(160)}")
+                                addLog("AURION: ${reply.take(160)}")
                                 controllerHolder[0]?.speak(reply.take(900))
                             }
                         },
@@ -290,7 +290,7 @@ class MainActivity : ComponentActivity() {
                             controller.cancelListening()
                             controller.stopSpeaking()
                             isListeningUi.value = false
-                            status.value = "Voice stopped because JARVIS moved to the background"
+                            status.value = "Voice stopped because AURION moved to the background"
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -324,7 +324,7 @@ class MainActivity : ComponentActivity() {
                             title = { Text("Allow microphone access?") },
                             text = {
                                 Text(
-                                    "JARVIS needs microphone permission only to listen after you choose Start listening. " +
+                                    "AURION needs microphone permission only to listen after you choose Start listening. " +
                                         "Your Android speech-recognition service may process audio under its own privacy policy. " +
                                         "You can deny access now or revoke it later in Android settings."
                                 )
@@ -357,7 +357,7 @@ class MainActivity : ComponentActivity() {
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("JARVIS", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Bold)
+                                    Text("AURION AI", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Bold)
                                     TextButton(onClick = { checkForUpdate() }) { Text("Update check") }
                                 }
                                 Text("PERSONAL AI · ON DABAO AUR BOLO", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8CEBFF))
@@ -413,7 +413,7 @@ class MainActivity : ComponentActivity() {
                                         color = Color(0x443E4B70),
                                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x337ED7F4))
                                     ) {
-                                        Text("JARVIS: ${lastReply.value}", modifier = Modifier.padding(12.dp), maxLines = 7, overflow = TextOverflow.Ellipsis)
+                                        Text("AURION: ${lastReply.value}", modifier = Modifier.padding(12.dp), maxLines = 7, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                                 Spacer(Modifier.weight(1f))
@@ -500,7 +500,7 @@ class MainActivity : ComponentActivity() {
                                     Text("Chat", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                 }
                                 GlassPanel {
-                                    Text("JARVIS AI", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
+                                    Text("AURION AI", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                     Text("Your private assistant · Model router", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -520,7 +520,7 @@ class MainActivity : ComponentActivity() {
                                         value = chatInput.value,
                                         onValueChange = { chatInput.value = it },
                                         modifier = Modifier.fillMaxWidth(),
-                                        label = { Text("Message JARVIS") },
+                                        label = { Text("Message AURION") },
                                         placeholder = { Text("Type your question…") },
                                         minLines = 2,
                                         maxLines = 4,
@@ -542,7 +542,7 @@ class MainActivity : ComponentActivity() {
                                                 chatMessages.add(AiChatMessage(role = "user", content = prompt))
                                                 chatInput.value = ""
                                                 isSendingChat.value = true
-                                                chatStatus.value = "JARVIS soch raha hai…"
+                                                chatStatus.value = "AURION soch raha hai…"
                                                 addLog("Chat bheja: ${prompt.take(80)}")
                                                 coroutineScope.launch {
                                                     try {
@@ -568,7 +568,7 @@ class MainActivity : ComponentActivity() {
                                         ) {
                                             Column(modifier = Modifier.padding(12.dp)) {
                                                 Text(
-                                                    if (message.role == "user") "YOU" else "JARVIS",
+                                                    if (message.role == "user") "YOU" else "AURION",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = Color(0xFF8CEBFF)
                                                 )
