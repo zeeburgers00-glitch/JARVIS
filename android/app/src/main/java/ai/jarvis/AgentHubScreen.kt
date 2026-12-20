@@ -93,11 +93,10 @@ fun AgentHubScreen(api: JarvisApi, onBack: () -> Unit) {
     }
 
     val activeAgents = agents.filter { it.status == "active" }
-    fun nextPipelineAgent(currentId: String, excludedId: String): String {
-        val choices = activeAgents.filter { it.id != excludedId }
-        if (choices.isEmpty()) return currentId
-        val currentIndex = choices.indexOfFirst { it.id == currentId }
-        return choices[(currentIndex + 1).mod(choices.size)].id
+    fun nextPipelineAgent(currentId: String): String {
+        if (activeAgents.isEmpty()) return currentId
+        val currentIndex = activeAgents.indexOfFirst { it.id == currentId }
+        return activeAgents[(currentIndex + 1).mod(activeAgents.size)].id
     }
     fun nextPipelineTool(current: String): String {
         val index = pipelineTools.indexOf(current).coerceAtLeast(-1)
@@ -324,7 +323,10 @@ fun AgentHubScreen(api: JarvisApi, onBack: () -> Unit) {
             TextButton(
                 enabled = activeAgents.size >= 2 && !busy.value,
                 onClick = {
-                    pipelineAgentOneId.value = nextPipelineAgent(pipelineAgentOneId.value, pipelineAgentTwoId.value)
+                    val previous = pipelineAgentOneId.value
+                    val next = nextPipelineAgent(previous)
+                    pipelineAgentOneId.value = next
+                    if (next == pipelineAgentTwoId.value) pipelineAgentTwoId.value = previous
                 },
                 modifier = Modifier.weight(1f)
             ) {
@@ -333,7 +335,10 @@ fun AgentHubScreen(api: JarvisApi, onBack: () -> Unit) {
             TextButton(
                 enabled = activeAgents.size >= 2 && !busy.value,
                 onClick = {
-                    pipelineAgentTwoId.value = nextPipelineAgent(pipelineAgentTwoId.value, pipelineAgentOneId.value)
+                    val previous = pipelineAgentTwoId.value
+                    val next = nextPipelineAgent(previous)
+                    pipelineAgentTwoId.value = next
+                    if (next == pipelineAgentOneId.value) pipelineAgentOneId.value = previous
                 },
                 modifier = Modifier.weight(1f)
             ) {
