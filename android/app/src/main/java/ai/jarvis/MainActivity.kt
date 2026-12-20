@@ -326,6 +326,15 @@ class MainActivity : ComponentActivity() {
                         VoiceCommand.TellBattery -> PhoneCommands.batteryText(context)
                         is VoiceCommand.SearchWeb -> PhoneCommands.searchWeb(context, command.query)
                         is VoiceCommand.NavigateTo -> PhoneCommands.navigateTo(context, command.destination)
+                        is VoiceCommand.TapText -> PhoneCommands.tapText(context, command.text)
+                        is VoiceCommand.TypeText -> PhoneCommands.typeText(context, command.text)
+                        VoiceCommand.ScrollDown -> PhoneCommands.scrollPhone(context, down = true)
+                        VoiceCommand.ScrollUp -> PhoneCommands.scrollPhone(context, down = false)
+                        VoiceCommand.PressBack -> PhoneCommands.pressBack(context)
+                        VoiceCommand.PressHome -> PhoneCommands.pressHome(context)
+                        VoiceCommand.ReadScreen -> PhoneCommands.readScreen(context)
+                        VoiceCommand.OpenAccessibilitySettings ->
+                            PhoneCommands.openAccessibilitySettings(context)
                         VoiceCommand.StopAll -> {
                             controllerHolder[0]?.cancelListening()
                             controllerHolder[0]?.stopSpeaking()
