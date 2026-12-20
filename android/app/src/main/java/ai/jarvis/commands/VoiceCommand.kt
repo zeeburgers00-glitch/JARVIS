@@ -41,11 +41,11 @@ object VoiceCommandParser {
     )
 
     fun parse(raw: String): VoiceCommand {
-        val text = raw.trim().lowercase().trimEnd('.', '!', '?', ',')
+        val text = raw.trim().lowercase().replace(',', ' ').replace(Regex("\\\\s+"), " ").trim().trimEnd('.', '!', '?')
         if (text.isBlank()) return VoiceCommand.None
 
         // 1) Explicit stop phrase wins over everything.
-        if (text == "jarvis stop" || text.contains("jarvis stop") || text == "stop") {
+        if (text == "jarvis stop" || text.contains("jarvis stop") || text == "orion stop" || text.contains("orion stop") || text == "stop") {
             return VoiceCommand.StopAll
         }
 
