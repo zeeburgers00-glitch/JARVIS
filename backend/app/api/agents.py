@@ -279,8 +279,11 @@ async def run_agent(agent_id: str, payload: AgentExecutionRequest) -> AgentExecu
                             if spec is None:
                                 raise ValueError("Provider requested a tool outside the allowlist.")
                             raw_arguments = function.get("arguments")
-                            if not isinstance(raw_arguments, str):
-                                raise ValueError("Tool arguments must be a JSON string.")
+                            if (
+                                not isinstance(raw_arguments, str)
+                                or len(raw_arguments) > 13000
+                            ):
+                                raise ValueError("Tool arguments must be a bounded JSON string.")
                             arguments = json.loads(raw_arguments)
                             if (
                                 not isinstance(arguments, dict)
