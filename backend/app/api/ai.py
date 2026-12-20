@@ -1,8 +1,8 @@
 import httpx
 from fastapi import APIRouter, HTTPException
 
-from app.core.config import get_settings
 from app.core.assistant_preferences import preferences_store
+from app.core.config import get_settings
 from app.core.model_router import ModelChoice, ModelRouter
 from app.schemas.ai import (
     ChatRequest,
@@ -53,6 +53,7 @@ async def _request_provider(
     client: httpx.AsyncClient,
     choice: ModelChoice,
     payload: ChatRequest,
+    chat_messages: list[dict[str, str]],
 ) -> str:
     headers = {"Authorization": f"Bearer {choice.api_key}"} if choice.api_key else {}
     body = {
@@ -114,7 +115,7 @@ async def chat(payload: ChatRequest) -> ChatResponse:
         async with httpx.AsyncClient(timeout=settings.model_request_timeout_seconds) as client:
             for index, choice in enumerate(candidates):
                 try:
-                    content = await _request_provider(client, choice, payload)
+                    content = await _request_provider(client, choice, payload, chat_messages)
                     return ChatResponse(
                         provider=choice.provider,
                         model_id=choice.model_id,
