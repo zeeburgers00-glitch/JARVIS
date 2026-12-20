@@ -11,6 +11,7 @@ from app.api.brain import router as brain_router
 from app.api.business import router as business_router
 from app.api.knowledge import router as knowledge_router
 from app.api.learning import router as learning_router
+from app.api.media import router as media_router
 from app.api.memory import router as memory_router
 from app.api.skills import router as skills_router
 from app.api.tasks import router as tasks_router
@@ -37,6 +38,7 @@ router.include_router(skills_router)
 router.include_router(workflows_router)
 router.include_router(tasks_router)
 router.include_router(learning_router)
+router.include_router(media_router)
 router.include_router(memory_router)
 router.include_router(knowledge_router)
 router.include_router(whatsapp_router)
