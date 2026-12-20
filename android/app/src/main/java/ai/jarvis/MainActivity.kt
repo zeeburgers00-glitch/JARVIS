@@ -92,10 +92,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val JARVIS_SYSTEM_PROMPT =
-    "You are JARVIS, a friendly voice assistant living on the user's own Android phone. " +
-        "Reply in the same language the user used (Urdu, Roman Urdu, Punjabi-accented Urdu, or English). " +
-        "Keep replies short, warm and easy to speak aloud: one to three sentences. " +
-        "If the user asks you to control the phone, tell them simply what you understood."
+    "You are JARVIS, a capable, warm bilingual assistant. Reply in the language and script the user uses: English in English, Urdu script in Urdu script, and Roman Urdu in Roman Urdu. " +
+        "If the user mixes Urdu and English, respond naturally in the same mix. Never force English when the user speaks Urdu. " +
+        "Keep voice replies concise, clear, respectful, emotionally aware, and easy to speak aloud. Match the user's emotional tone gently without pretending to feel emotions. " +
+        "Do not claim actions you have not performed."
 
 private enum class Screen { Home, Chat, More, Log, Learning, Memory }
 
@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity() {
                 val updateStatus = remember { mutableStateOf("") }
                 val updateInfoState = remember { mutableStateOf<UpdateInfo?>(null) }
                 val chatInput = remember { mutableStateOf("") }
-                val chatStatus = remember { mutableStateOf("Yahan likh kar JARVIS se baat karo. Cloud use default band hai.") }
+                val chatStatus = remember { mutableStateOf("Type a message to chat with JARVIS. Cloud use is off by default.") }
                 val chatMessages = remember { mutableStateListOf<AiChatMessage>() }
                 val allowCloudForRequest = remember { mutableStateOf(false) }
                 val isSendingChat = remember { mutableStateOf(false) }
@@ -161,7 +161,7 @@ class MainActivity : ComponentActivity() {
                 val status = remember { mutableStateOf("Voice is off") }
                 val error = remember { mutableStateOf("") }
                 val showMicrophoneRationale = remember { mutableStateOf(false) }
-                val languageTag = remember { mutableStateOf("en-US") }
+                val languageTag = remember(context) { mutableStateOf(context.getSharedPreferences("jarvis_voice", 0).getString("language_tag", "en-US") ?: "en-US") }
                 val languageName = remember { mutableStateOf("English (US)") }
                 val deviceStatus = remember { mutableStateOf("Device controls are ready") }
                 val selectedImageUri = remember { mutableStateOf<Uri?>(null) }
@@ -217,16 +217,16 @@ class MainActivity : ComponentActivity() {
                                 val reply = try {
                                     fetchReply(listOf(AiChatMessage("user", text)))
                                 } catch (exception: Exception) {
-                                    "Maine sun liya, lekin jawab nahi mila. Pehle Settings me API key lagao ya backend server check karo."
+                                    "I heard you, but could not get a reply. Add an API key in Settings or check the backend server."
                                 }
                                 isThinking.value = false
                                 lastReply.value = reply
                                 addLog("JARVIS: ${reply.take(160)}")
-                                controllerHolder[0]?.speak(reply.take(900))
+                                controllerHolder[0]?.speak(reply.take(900), detectVoiceEmotion(text), languageTag.value)
                             }
                         },
                         onError = { code ->
-                            error.value = "Sunne me masla (code $code) — dobara try karo"
+                            error.value = "Speech recognition error (code $code). Please try again."
                             isListeningUi.value = false
                             addLog("Sunne me error: $code")
                         },
@@ -371,8 +371,8 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.height(14.dp))
                                 Text(
                                     when {
-                                        isThinking.value -> "Soch raha hoon…"
-                                        isListeningUi.value -> "Sun raha hoon… bolo"
+                                        isThinking.value -> "Thinking…"
+                                        isListeningUi.value -> "Listening… speak now"
                                         else -> "Ready hoon — ON dabao aur bolo"
                                     },
                                     style = MaterialTheme.typography.titleMedium,
@@ -402,7 +402,7 @@ class MainActivity : ComponentActivity() {
                                         color = Color(0x55417B9D),
                                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x337ED7F4))
                                     ) {
-                                        Text("Aap: ${finalTranscript.value}", modifier = Modifier.padding(12.dp), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                                        Text("You: ${finalTranscript.value}", modifier = Modifier.padding(12.dp), maxLines = 4, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                                 if (lastReply.value.isNotBlank()) {
@@ -542,13 +542,13 @@ class MainActivity : ComponentActivity() {
                                                 chatMessages.add(AiChatMessage(role = "user", content = prompt))
                                                 chatInput.value = ""
                                                 isSendingChat.value = true
-                                                chatStatus.value = "JARVIS soch raha hai…"
+                                                chatStatus.value = "JARVIS is thinking…"
                                                 addLog("Chat bheja: ${prompt.take(80)}")
                                                 coroutineScope.launch {
                                                     try {
                                                         val reply = fetchReply(chatMessages.toList())
                                                         chatMessages.add(AiChatMessage(role = "assistant", content = reply))
-                                                        chatStatus.value = "Jawab aa gaya"
+                                                        chatStatus.value = "Reply received"
                                                         addLog("Chat jawab: ${reply.take(120)}")
                                                     } catch (exception: Exception) {
                                                         chatStatus.value = "Jawab nahi mila: ${exception.message?.take(160) ?: "network check karo"}"
@@ -591,7 +591,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { screen.value = Screen.Home }) { Text("< Wapas Home") }
-                                    Text("Settings & More", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
+                                    Text("Settings", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                 }
                                 GlassPanel {
                                     Text("AI API — jawab ke liye (free Groq key)", style = MaterialTheme.typography.titleMedium)
@@ -842,21 +842,20 @@ class MainActivity : ComponentActivity() {
                                     }, enabled = deviceController.canOpenNotificationSettings()) { Text("Open notification settings") }
                                 }
                                 GlassPanel {
-                                    Text("Recognition language: ${languageName.value}")
+                                    Text("Speech language · English and Urdu")
+                                    Text("Choose the recognition and speaking voice. Replies follow the language and script you use.")
                                     Button(onClick = {
                                         languageTag.value = "en-US"
-                                        languageName.value = "English (US)"
-                                        status.value = "Language set to English (US)"
-                                    }) {
-                                        Text("English (US)")
-                                    }
+                                        context.getSharedPreferences("jarvis_voice", 0).edit().putString("language_tag", "en-US").apply()
+                                        status.value = if (controller.setSpeechLanguage("en-US")) "English voice selected · ${controller.installedVoiceSummary("en-US")}" else "English TTS voice is not installed"
+                                    }) { Text("English (US)") }
                                     Button(onClick = {
                                         languageTag.value = "ur-PK"
-                                        languageName.value = "Urdu (Pakistan)"
-                                        status.value = "Language set to Urdu (Pakistan)"
-                                    }) {
-                                        Text("Urdu (Pakistan)")
-                                    }
+                                        context.getSharedPreferences("jarvis_voice", 0).edit().putString("language_tag", "ur-PK").apply()
+                                        status.value = if (controller.setSpeechLanguage("ur-PK")) "Urdu voice selected · ${controller.installedVoiceSummary("ur-PK")}" else "Urdu TTS voice is not installed. Install Urdu voice data in Android Text-to-Speech settings."
+                                    }) { Text("Urdu (Pakistan)") }
+                                    Text("Installed voice: ${controller.installedVoiceSummary(languageTag.value)}")
+                                    Text("Expressive speech is enabled. JARVIS gently adjusts pitch and pace for happy, excited, calm, concerned, sad, tired, and focused replies.")
                                     Spacer(Modifier.height(12.dp))
                                     Text(status.value)
                                     if (partialTranscript.value.isNotBlank()) {
@@ -913,15 +912,15 @@ class MainActivity : ComponentActivity() {
                                     Text("Action Log", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF5FAFF))
                                 }
                                 GlassPanel {
-                                    Text("JARVIS ne kya kiya — sab yahan likha hai (sirf is phone mein save hota hai)")
+                                    Text("JARVIS activity is listed here and stored only on this phone.")
                                     Button(onClick = {
                                         actionLogStore.clear()
                                         logEntries.clear()
                                         addLog("Log saaf kiya gaya")
-                                    }) { Text("Log saaf karo") }
+                                    }) { Text("Clear log") }
                                     Spacer(Modifier.height(8.dp))
                                     if (logEntries.isEmpty()) {
-                                        Text("Abhi koi log nahi — Home par ON dabao aur JARVIS se baat karo, sab yahan aayega.")
+                                        Text("No activity yet. Start JARVIS from Home to see activity here.")
                                     } else {
                                         logEntries.forEach { entry ->
                                             Text(entry, style = MaterialTheme.typography.bodySmall)
