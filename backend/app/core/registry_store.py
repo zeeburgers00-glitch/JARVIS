@@ -1,4 +1,5 @@
 import os
+from collections.abc import Sequence
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
@@ -139,7 +140,7 @@ class RegistryStore:
             )
             connection.commit()
 
-    def save_many(self, records: list[tuple[str, BaseModel]]) -> None:
+    def save_many(self, records: Sequence[tuple[str, BaseModel]]) -> None:
         """Insert a batch and its audit events atomically; duplicates roll back all rows."""
         if not records:
             return
