@@ -159,6 +159,7 @@ class MainActivity : ComponentActivity() {
                         if (hasSavedAiKey.value) "API key is saved" else "No provider API key saved. Add one in Settings or configure the backend."
                     )
                 }
+                val providerConnectionStatus = remember { mutableStateOf("Provider connection has not been tested") }
                 val updateStatus = remember { mutableStateOf("") }
                 val updateInfoState = remember { mutableStateOf<UpdateInfo?>(null) }
                 val chatInput = remember { mutableStateOf("") }
@@ -473,7 +474,7 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     if (hasSavedAiKey.value) {
-                                        "Provider API connected (${DirectAiClient.presetById(selectedProviderId.value).displayName})"
+                                        "Provider API key saved (${DirectAiClient.presetById(selectedProviderId.value).displayName}) · test it in Settings"
                                     } else {
                                         "No direct API key saved. Responses use the configured backend."
                                     },
@@ -641,13 +642,13 @@ class MainActivity : ComponentActivity() {
                                                 chatInput.value = ""
                                                 isSendingChat.value = true
                                                 chatStatus.value = "ORION AI is thinking…"
-                                                addLog("Chat bheja: ${prompt.take(80)}")
+                                                addLog("Sent chat message: ${prompt.take(80)}")
                                                 coroutineScope.launch {
                                                     try {
                                                         val reply = fetchReply(chatMessages.toList())
                                                         chatMessages.add(AiChatMessage(role = "assistant", content = reply))
                                                         chatStatus.value = "Response received"
-                                                        addLog("Chat jawab: ${reply.take(120)}")
+                                                        addLog("Received chat response: ${reply.take(120)}")
                                                     } catch (exception: Exception) {
                                                         chatStatus.value = "No response: ${exception.message?.take(160) ?: "check your network"}"
                                                     } finally {
@@ -725,8 +726,9 @@ class MainActivity : ComponentActivity() {
                                                 aiKeyStore.saveKey(aiKeyInput.value.trim())
                                                 aiKeyInput.value = ""
                                                 hasSavedAiKey.value = true
-                                                aiKeyStatus.value = "API key saved (${DirectAiClient.presetById(selectedProviderId.value).displayName})"
-                                                addLog("API key save ki: ${selectedProviderId.value}")
+                                                aiKeyStatus.value = "API key saved (${DirectAiClient.presetById(selectedProviderId.value).displayName}). Test the connection below."
+                                                providerConnectionStatus.value = "Provider connection has not been tested"
+                                                addLog("Saved provider API key: ${selectedProviderId.value}")
                                             } catch (exception: Exception) {
                                                 aiKeyStatus.value = "Could not save API key: ${exception.message ?: "Unknown error"}"
                                             }
@@ -738,9 +740,40 @@ class MainActivity : ComponentActivity() {
                                             aiKeyStore.clearKey()
                                             hasSavedAiKey.value = false
                                             aiKeyStatus.value = "API key removed"
-                                            addLog("API key hata di")
+                                            providerConnectionStatus.value = "No provider API key saved"
+                                            addLog("Removed provider API key")
                                         }
                                     ) { Text("Clear API key") }
+                                    Button(
+                                        enabled = hasSavedAiKey.value && providerConnectionStatus.value != "Testing provider connection…",
+                                        onClick = {
+                                            providerConnectionStatus.value = "Testing provider connection…"
+                                            coroutineScope.launch {
+                                                try {
+                                                    val key = aiKeyStore.readKey()
+                                                        ?: throw IllegalStateException("No provider API key is saved")
+                                                    val preset = DirectAiClient.presetById(selectedProviderId.value)
+                                                    val response = withContext(Dispatchers.IO) {
+                                                        DirectAiClient.chat(
+                                                            key,
+                                                            preset,
+                                                            listOf(
+                                                                AiChatMessage("system", "You are checking API connectivity. Reply with exactly OK."),
+                                                                AiChatMessage("user", "Reply with OK.")
+                                                            )
+                                                        )
+                                                    }
+                                                    providerConnectionStatus.value =
+                                                        if (response.isNotBlank()) "Connected · ${preset.displayName} · ${preset.model}"
+                                                        else "Connection failed: provider returned an empty response"
+                                                } catch (exception: Exception) {
+                                                    providerConnectionStatus.value =
+                                                        "Connection failed: ${exception.message?.take(180) ?: "check the key and network"}"
+                                                }
+                                            }
+                                        }
+                                    ) { Text("Test provider connection") }
+                                    Text(providerConnectionStatus.value)
                                     Text(if (hasSavedAiKey.value) "Key status: saved" else "Key status: not saved")
                                     Text(aiKeyStatus.value)
                                 }
