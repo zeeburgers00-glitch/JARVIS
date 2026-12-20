@@ -63,5 +63,7 @@ jobs:
             provider API credentials separately using docs/MOBILE_SETUP.md.
           prerelease: true
           make_latest: false
-          files: release-output/ORION-AI.apk\n            release-output/JARVIS-mobile.apk
+          files: |
+            release-output/ORION-AI.apk
+            release-output/JARVIS-mobile.apk
           fail_on_unmatched_files: true
