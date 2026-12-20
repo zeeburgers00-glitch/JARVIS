@@ -49,26 +49,6 @@ class JarvisAccessibilityService : AccessibilityService() {
         return text.contains(needleLowercase) || desc.contains(needleLowercase)
     }
 
-    private fun findFirst(
-        root: AccessibilityNodeInfo,
-        predicate: (AccessibilityNodeInfo) -> Boolean
-    ): AccessibilityNodeInfo? {
-        val stack = mutableListOf<AccessibilityNodeInfo>()
-        stack.add(root)
-        var visited = 0
-        while (stack.isNotEmpty() && visited < 400) {
-            val node = stack.removeAt(stack.lastIndex)
-            visited++
-            if (predicate(node)) {
-                return node
-            }
-            for (index in node.childCount - 1 downTo 0) {
-                node.getChild(index)?.let { child -> stack.add(child) }
-            }
-        }
-        return null
-    }
-
     companion object {
         @Volatile
         private var instance: JarvisAccessibilityService? = null
