@@ -202,9 +202,10 @@ class MainActivity : ComponentActivity() {
                 suspend fun fetchReply(history: List<AiChatMessage>): String {
                     val key = aiKeyStore.readKey()
                     if (shouldUseDirectProvider(!key.isNullOrBlank(), allowCloudForRequest.value)) {
+                        val providerKey = key ?: throw IllegalStateException("No provider API key is saved")
                         val preset = DirectAiClient.presetById(aiKeyStore.readProvider())
                         val messages = listOf(AiChatMessage("system", JARVIS_SYSTEM_PROMPT)) + history.takeLast(16)
-                        return withContext(Dispatchers.IO) { DirectAiClient.chat(key, preset, messages) }
+                        return withContext(Dispatchers.IO) { DirectAiClient.chat(providerKey, preset, messages) }
                     }
                     if (!isConfiguredBackendUrl(apiBaseUrl.value)) {
                         val setupHint = if (!key.isNullOrBlank()) {
