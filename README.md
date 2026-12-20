@@ -1,6 +1,8 @@
-# JARVIS
+# ORION AI
 
-<p align="center"><img src="docs/assets/jarvis-logo.svg" alt="JARVIS — Your Personal AI Assistant" width="720" /></p>
+<p align="center"><img src="docs/assets/orion-ai-logo.svg" alt="ORION AI — Crimson Energy Personal Assistant" width="760" /></p>
+
+**ORION AI** is the Android app identity; the backend repository and API internals remain named JARVIS for compatibility.
 
 
 Private-first, hybrid AI assistant for Android with a modular multi-agent backend.
@@ -43,7 +45,7 @@ Phases 1–7 — implementation and CI milestones complete (physical-device acce
 - `.github/workflows/ci.yml` — backend test/lint, Android debug/release APK builds, and downloadable APK artifacts.
 
 ## Mobile APK (just install it)
-A ready-to-install APK is published on every build to the rolling **mobile** release: https://github.com/zeeburgers00-glitch/JARVIS/releases/tag/mobile — download `JARVIS-mobile.apk` on your phone (Android 8+) and install it. On-device features (voice, OCR, device info) work immediately; for AI chat run the backend on a PC on the same Wi-Fi. Step-by-step setup (Roman Urdu + English): [docs/MOBILE_SETUP.md](docs/MOBILE_SETUP.md).
+A ready-to-install APK is published on every build to the rolling **mobile** release: https://github.com/zeeburgers00-glitch/JARVIS/releases/tag/mobile — download `ORION-AI.apk` on your phone (Android 8+) and install it. On-device features (voice, OCR, device info) work immediately; for AI chat run the backend on a PC on the same Wi-Fi. Step-by-step setup (Roman Urdu + English): [docs/MOBILE_SETUP.md](docs/MOBILE_SETUP.md).
 
 ## Backend quick start
 Use Python 3.11+. On Windows you can double-click `backend\\start.bat`; on Linux/macOS run `backend/start.sh` — both create the venv, install the backend, create `.env` from the example on first run, and serve on `0.0.0.0:8000` so a phone on the same Wi-Fi can reach it. Or manually:
@@ -64,6 +66,10 @@ In development, API auth is optional only for direct loopback clients (`127.0.0.
 To configure Groq and Gemini for local backend testing, follow [Cloud Provider Setup](docs/CLOUD_PROVIDERS_SETUP.md). Provider keys belong in the ignored `backend/.env` file, never in source control.
 
 Run tests with `pytest -q` from the `backend/` directory.
+
+## ORION AI Android branding
+
+The installed Android application is named **ORION AI** and uses an original crimson-orb launcher icon and animated home-screen energy sphere. The moving orb is built with Jetpack Compose and accelerates while listening or thinking. It is inspired by the crimson energy aesthetic associated with Free Fire Orion, not copied game artwork. The Android package ID remains `ai.jarvis` to preserve install/update compatibility.
 
 ## Android quick start
 Open the `android/` directory in Android Studio with JDK 17 and Android SDK Platform 35 installed. The app uses minSdk 26.
