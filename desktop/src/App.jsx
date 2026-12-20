@@ -30,6 +30,12 @@ function App() {
   const [skills, setSkills] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [models, setModels] = useState([]);
+  const [memoryKey, setMemoryKey] = useState("");
+  const [memories, setMemories] = useState([]);
+  const [memoryQuery, setMemoryQuery] = useState("");
+  const [memoryTitle, setMemoryTitle] = useState("");
+  const [memoryContent, setMemoryContent] = useState("");
+  const [memoryKind, setMemoryKind] = useState("note");
   const [messages, setMessages] = useState([{ role: "assistant", content: "ORION systems standing by. Connect your JARVIS backend, then tell me what you want to work on." }]);
   const [prompt, setPrompt] = useState("");
   const [privacy, setPrivacy] = useState("local_only");
@@ -104,6 +110,34 @@ function App() {
       await refresh();
     } catch (error) { setNotice(error.message); }
   }
+  async function loadMemories(event) {
+    event?.preventDefault();
+    if (memoryKey.length < 32 || memoryKey.length > 128) {
+      setNotice("Memory key must be 32–128 characters. It is separate from the API bearer token.");
+      return;
+    }
+    try {
+      const query = memoryQuery.trim() ? "?query=" + encodeURIComponent(memoryQuery.trim()) : "";
+      const result = await api("/memory" + query, { headers: { "X-JARVIS-Memory-Key": memoryKey } });
+      setMemories(result.items || []);
+      setNotice("");
+    } catch (error) { setNotice(error.message); }
+  }
+  async function createMemory(event) {
+    event.preventDefault();
+    try {
+      await api("/memory", { method: "POST", headers: { "X-JARVIS-Memory-Key": memoryKey }, body: JSON.stringify({ title: memoryTitle, content: memoryContent, kind: memoryKind }) });
+      setMemoryTitle(""); setMemoryContent("");
+      await loadMemories();
+    } catch (error) { setNotice(error.message); }
+  }
+  async function removeMemory(id) {
+    try {
+      await api("/memory/" + id, { method: "DELETE", headers: { "X-JARVIS-Memory-Key": memoryKey } });
+      setMemories(items => items.filter(item => item.memory_id !== id));
+    } catch (error) { setNotice(error.message); }
+  }
+
   function saveSettings() {
     localStorage.setItem("orion.apiBase", apiBase.trim().replace(/\/$/, ""));
     setNotice("Backend address saved on this PC.");
@@ -152,8 +186,10 @@ function App() {
 
       {page === "tasks" && <div className="page-content"><div className="section-heading"><div><span className="eyebrow">EXECUTION HISTORY</span><h1>Task <span>Center</span></h1><p>Recent tasks reported by the JARVIS task runtime.</p></div><button className="outline-btn" onClick={refresh}>↻ Refresh</button></div><div className="glass table-panel"><div className="table-head task-head"><span>TASK</span><span>TOOL</span><span>STATUS</span><span>CREATED</span></div>{tasks.map(t=><div className="table-row task-row" key={t.id}><div><b>{t.input_text?.slice(0,72) || t.id}</b><small>{t.id}</small></div><span>{t.tool_id}</span><span className="tag">{t.status}</span><span>{t.created_at || "—"}</span></div>)}{!tasks.length&&<Empty text="No task activity to display."/>}</div></div>}
 
-      {page === "memory" && <div className="page-content"><div className="section-heading"><div><span className="eyebrow">PRIVATE KNOWLEDGE VAULT</span><h1>ORION <span>Memory</span></h1><p>Memory is available in the backend and isolated by a private memory key.</p></div></div><Panel title="Memory protection" eyebrow="PRIVACY BY DESIGN"><p className="muted-copy">The existing memory API requires a separate X-JARVIS-Memory-Key. This desktop release does not generate, expose, or silently reuse that key. Memory controls will be enabled once a dedicated secure key-entry flow is added.</p><div className="security-note">◇ &nbsp; Your saved memories are not fetched without the required memory key.</div></Panel></div>}
-
+      {page === "memory" && <div className="page-content"><div className="section-heading"><div><span className="eyebrow">PRIVATE KNOWLEDGE VAULT</span><h1>ORION <span>Memory</span></h1><p>Access the same private memory store using its separate memory key.</p></div></div>
+        <Panel title="Unlock memory vault" eyebrow="PRIVATE KEY REQUIRED"><label className="field-label">X-JARVIS-MEMORY-KEY</label><input className="field" type="password" value={memoryKey} onChange={e=>setMemoryKey(e.target.value)} placeholder="Enter your existing 32–128 character memory key"/><div className="settings-actions"><button className="primary-btn" onClick={loadMemories}>Unlock & load memories ↗</button><button className="outline-btn" onClick={()=>{setMemoryKey("");setMemories([]);}}>Lock vault</button></div><p className="muted-copy">The key is held only in this page's memory. It is not saved to local storage or source code, and is sent only to your configured JARVIS API.</p></Panel>
+        {memories.length>0 && <><Panel title="Create memory" eyebrow="SAVE TO PRIVATE VAULT"><form onSubmit={createMemory}><label className="field-label">TITLE</label><input className="field" value={memoryTitle} onChange={e=>setMemoryTitle(e.target.value)} required maxLength="160" placeholder="Memory title"/><label className="field-label">TYPE</label><select className="field" value={memoryKind} onChange={e=>setMemoryKind(e.target.value)}><option value="note">Note</option><option value="fact">Fact</option><option value="preference">Preference</option><option value="project">Project</option><option value="decision">Decision</option></select><label className="field-label">CONTENT</label><textarea className="field" value={memoryContent} onChange={e=>setMemoryContent(e.target.value)} required maxLength="8000" rows="4" placeholder="Write a private memory…"/><div className="settings-actions"><button className="primary-btn" disabled={!memoryTitle.trim()||!memoryContent.trim()}>Save memory</button></div></form></Panel><Panel title={"Saved memories · " + memories.length} eyebrow="YOUR KNOWLEDGE"><input className="field" value={memoryQuery} onChange={e=>setMemoryQuery(e.target.value)} placeholder="Search saved memories"/><div className="settings-actions"><button className="outline-btn" onClick={loadMemories}>Search vault</button></div>{memories.map(m=><div className="memory-item" key={m.memory_id}><div><b>{m.title}</b><span className="tag">{m.kind}</span><p>{m.content}</p><small>{m.updated_at}</small></div><button className="text-btn" onClick={()=>removeMemory(m.memory_id)}>Delete</button></div>)}</Panel></>}
+      </div>}
       {page === "settings" && <div className="page-content"><div className="section-heading"><div><span className="eyebrow">SYSTEM CONFIGURATION</span><h1>System <span>Settings</span></h1><p>Connect the desktop interface to your local JARVIS backend.</p></div></div><Panel title="Backend connection" eyebrow="LOCAL API CONFIGURATION"><label className="field-label">API BASE URL</label><input className="field" value={apiBase} onChange={e=>setApiBase(e.target.value)} placeholder="http://127.0.0.1:8000/api/v1"/><label className="field-label">BEARER TOKEN <span>(OPTIONAL FOR LOOPBACK DEVELOPMENT)</span></label><input className="field" type="password" value={token} onChange={e=>setToken(e.target.value)} placeholder="Enter token for protected API access"/><p className="muted-copy">The token stays in memory for this browser session and is never written to source files. The API URL is saved locally on this PC.</p><div className="settings-actions"><button className="primary-btn" onClick={saveSettings}>Save & connect ↗</button><button className="outline-btn" onClick={refresh}>Test connection</button></div></Panel><Panel title="Provider availability" eyebrow="MODEL ROUTER"><div className="provider-list">{models.map(m=><div className="list-row" key={m.provider+m.model_id}><div className="item-icon">◈</div><div className="item-main"><b>{m.provider}</b><small>{m.model_id}</small></div><span className="tag active">{m.kind}</span></div>)}{!models.length&&<Empty text="No providers reported as configured by the backend."/>}</div></Panel></div>}
       <footer className="footer"><span>ORION AI <i>·</i> OPERATIONAL REASONING & INTELLIGENT ORCHESTRATION NETWORK</span><span>PRIVATE BY DESIGN · {new Date().getFullYear()}</span></footer>
     </main>
