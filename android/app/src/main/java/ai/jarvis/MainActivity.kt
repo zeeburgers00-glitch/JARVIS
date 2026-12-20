@@ -259,7 +259,7 @@ class MainActivity : ComponentActivity() {
                             finalTranscript.value = text
                             rememberEmotion(text)
                             status.value = "Transcript received"
-                            addLog("Suna: $text")
+                            addLog("Heard: $text")
                             coroutineScope.launch {
                                 isThinking.value = true
                                 val reply = try {
@@ -676,9 +676,9 @@ class MainActivity : ComponentActivity() {
                                                         val reply = fetchReply(chatMessages.toList())
                                                         chatMessages.add(AiChatMessage(role = "assistant", content = reply))
                                                         chatStatus.value = "Reply received"
-                                                        addLog("Chat jawab: ${reply.take(120)}")
+                                                        addLog("Chat reply: ${reply.take(120)}")
                                                     } catch (exception: Exception) {
-                                                        chatStatus.value = "Jawab nahi mila: ${exception.message?.take(160) ?: "network check karo"}"
+                                                        chatStatus.value = "Could not get a reply: ${exception.message?.take(160) ?: "check your network"}"
                                                     } finally {
                                                         isSendingChat.value = false
                                                     }
@@ -883,7 +883,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 deviceRegistrationStatus.value =
                                                     "Registered: ${response.device_label} · ${response.device_id}"
-                                                addLog("Device register hua")
+                                                addLog("Device registered")
                                             } catch (exception: Exception) {
                                                 deviceRegistrationStatus.value =
                                                     "Registration failed: ${exception.message ?: "Check backend URL and owner token"}"
