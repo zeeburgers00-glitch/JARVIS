@@ -55,7 +55,7 @@ object DirectAiClient {
 
     /** Blocking call — always invoke from Dispatchers.IO. */
     fun chat(apiKey: String, preset: AiProviderPreset, messages: List<AiChatMessage>): String {
-        require(apiKey.isNotBlank()) { "API key khaali hai" }
+        require(apiKey.isNotBlank()) { "API key is empty" }
         val jsonMessages = JSONArray()
         messages.forEach { message ->
             jsonMessages.put(
@@ -88,7 +88,7 @@ object DirectAiClient {
                 .getJSONObject(0)
                 .getJSONObject("message")
                 .getString("content")
-            if (content.isBlank()) throw IOException("Provider ne khaali jawab diya")
+            if (content.isBlank()) throw IOException("Provider returned an empty response")
             return content.trim()
         }
     }
