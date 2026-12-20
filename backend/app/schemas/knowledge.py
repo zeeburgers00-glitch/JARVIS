@@ -13,6 +13,7 @@ class KnowledgeDocumentRecord(BaseModel):
     source: str
     chunk_count: int
     created_at: str
+    course_id: str | None = None
 
 
 class KnowledgeSearchResult(BaseModel):
