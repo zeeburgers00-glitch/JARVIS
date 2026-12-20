@@ -4,7 +4,11 @@ from fastapi import APIRouter, Header, HTTPException, Query, status
 
 from app.core.knowledge_store import knowledge_store
 from app.core.learning_lab import learning_store
-from app.schemas.knowledge import KnowledgeDocumentCreate, KnowledgeDocumentRecord, KnowledgeSearchResponse
+from app.schemas.knowledge import (
+    KnowledgeDocumentCreate,
+    KnowledgeDocumentRecord,
+    KnowledgeSearchResponse,
+)
 from app.schemas.learning import LearningProgressRecord, LearningProgressUpdate
 
 router = APIRouter(prefix="/learning", tags=["learning-lab"])
