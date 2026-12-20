@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Matches the UI background (Color 0xFF070B16 in MainActivity). -->
-    <color name="jarvis_icon_bg">#070B16</color>
+    <color name="orion_icon_bg">#16050B</color>
 </resources>
