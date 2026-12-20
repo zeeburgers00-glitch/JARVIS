@@ -8,7 +8,8 @@ JARVIS includes an optional bridge to [ComfyUI](https://github.com/Comfy-Org/Com
 - FastAPI accepts only a media type and prompt; clients cannot submit arbitrary workflow JSON.
 - The backend loads owner-configured workflow files and replaces only the exact `__JARVIS_PROMPT__` placeholder.
 - The bridge calls a ComfyUI server bound to loopback only (`127.0.0.1`, `localhost`, or `::1`).
-- The app can poll a generation ID and display output filenames; the generated media remains in ComfyUI's configured output folder. Files are saved by ComfyUI in its configured output folder.
+- The app can poll a generation ID and display output filenames; the generated media remains in ComfyUI's configured output folder.
+- The authenticated backend can proxy a generated image/video using `GET /api/v1/media/output?filename=...`. The proxy accepts only safe output references, serves a small media MIME allowlist, and limits previews to 50 MiB.
 
 ## Setup
 
@@ -34,6 +35,7 @@ The workflow files are local configuration and are not committed to GitHub becau
 
 - `POST /api/v1/media/generate` with `{"media_type":"image","prompt":"..."}` or `media_type:"video"`.
 - `GET /api/v1/media/generations/{prompt_id}` to poll status and output filenames.
+- `GET /api/v1/media/output?filename=...&subfolder=...&type=output` to preview/download an output through the authenticated JARVIS backend. The endpoint rejects traversal, unsupported types, and files over 50 MiB.
 
 ## Cost, hardware, and quality
 
