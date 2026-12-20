@@ -180,8 +180,8 @@ object VoiceCommandParser {
 
     private fun extractNavigationDestination(text: String): String? {
         val prefixes = listOf("navigate to ", "directions to ", "take me to ", "map to ")
-        val prefix = prefixes.firstOrNull { text.startsWith(it) } ?: return null
-        return text.removePrefix(prefix).trim().ifBlank { null }
+        val prefix = prefixes.firstOrNull { text.startsWith(it, ignoreCase = true) } ?: return null
+        return text.substring(prefix.length).trim().ifBlank { null }
     }
 
     private fun extractOpenQuery(text: String): String? {
