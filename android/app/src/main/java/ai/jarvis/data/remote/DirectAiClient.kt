@@ -13,7 +13,8 @@ data class AiProviderPreset(
     val id: String,
     val displayName: String,
     val baseUrl: String,
-    val model: String
+    val model: String,
+    val keyPortalUrl: String
 )
 
 /**
@@ -60,19 +61,36 @@ object DirectAiClient {
             "groq",
             "Groq Cloud",
             "https://api.groq.com/openai/v1",
-            "openai/gpt-oss-120b"
+            "openai/gpt-oss-120b",
+            "https://console.groq.com/keys"
         ),
         AiProviderPreset(
             "gemini",
             "Google Gemini",
             "https://generativelanguage.googleapis.com/v1beta/openai",
-            "gemini-3.8-flash"
+            "gemini-2.5-flash",
+            "https://aistudio.google.com/app/apikey"
         ),
         AiProviderPreset(
             "openai",
             "OpenAI",
             "https://api.openai.com/v1",
-            "gpt-6-luna"
+            "gpt-4.1-mini",
+            "https://platform.openai.com/api-keys"
+        ),
+        AiProviderPreset(
+            "openrouter",
+            "OpenRouter",
+            "https://openrouter.ai/api/v1",
+            "openai/gpt-oss-120b",
+            "https://openrouter.ai/keys"
+        ),
+        AiProviderPreset(
+            "deepseek",
+            "DeepSeek",
+            "https://api.deepseek.com/v1",
+            "deepseek-chat",
+            "https://platform.deepseek.com/api_keys"
         )
     )
 
@@ -100,19 +118,15 @@ object DirectAiClient {
             .put("messages", jsonMessages)
             .apply {
                 when {
-                    preset.id == "openai" -> {
-                        put("reasoning_effort", "none")
-                        put("max_completion_tokens", 1200)
-                    }
-                    preset.model.startsWith("openai/gpt-oss") -> {
+                    preset.model.startsWith("openai/gpt-oss") && preset.id == "groq" -> {
                         put("reasoning_effort", "medium")
                         put("include_reasoning", false)
                         put("temperature", 0.4)
-                        put("max_completion_tokens", 700)
+                        put("max_completion_tokens", 1200)
                     }
                     else -> {
                         put("temperature", 0.4)
-                        put("max_tokens", 700)
+                        put("max_tokens", 1200)
                     }
                 }
             }
