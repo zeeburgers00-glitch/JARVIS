@@ -356,7 +356,7 @@ class MainActivity : ComponentActivity() {
                         Screen.Home -> {
                             Column(
                                 modifier = Modifier.fillMaxSize()
-                                    .background(Brush.linearGradient(listOf(Color(0xFF07101F), Color(0xFF111A31), Color(0xFF090D1A))))
+                                    .background(Brush.linearGradient(listOf(Color(0xFF180711), Color(0xFF2A0B18), Color(0xFF09070D))))
                                     .windowInsetsPadding(WindowInsets.safeDrawing)
                                     .padding(horizontal = 20.dp, vertical = 24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
@@ -366,10 +366,10 @@ class MainActivity : ComponentActivity() {
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("ORION AI AI", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Bold)
+                                    Text("ORION AI", style = MaterialTheme.typography.headlineSmall, color = Color(0xFFF5FAFF), fontWeight = FontWeight.Bold)
                                     TextButton(onClick = { checkForUpdate() }) { Text("Update check") }
                                 }
-                                Text("PERSONAL AI · ON DABAO AUR BOLO", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8CEBFF))
+                                Text("CRIMSON CORE · ON DABAO AUR BOLO", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF7186))
                                 Spacer(Modifier.height(18.dp))
                                 OrionCrimsonOrb(
                                     active = isListeningUi.value,
@@ -987,7 +987,7 @@ private fun OrionCrimsonOrb(
         ),
         label = "energy-counter-spin"
     ).value
-    val breathe = transition.animateFloat(
+    val floatY = transition.animateFloat(\n        initialValue = -4.5f,\n        targetValue = 4.5f,\n        animationSpec = infiniteRepeatable(\n            animation = tween(durationMillis = if (active || thinking) 1050 else 2350),\n            repeatMode = RepeatMode.Reverse\n        ),\n        label = "energy-float"\n    ).value\n    val breathe = transition.animateFloat(
         initialValue = 0.94f,
         targetValue = 1.07f,
         animationSpec = infiniteRepeatable(
