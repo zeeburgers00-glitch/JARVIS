@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import ai.jarvis.ui.HolographicCoreView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -1121,52 +1123,12 @@ private fun HudMessage(label: String, message: String) {
 
 @Composable
 private fun JarvisOrb(active: Boolean, thinking: Boolean, pulse: Boolean, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val center = this.center
-        val base = size.minDimension / 2f
-        val glow = if (thinking) Color(0xFFC4A7FF) else Color(0xFF38DDF8)
-        val alpha = if (active || thinking) 0.95f else 0.68f
-        val pulseScale = if (pulse && (active || thinking)) 1.045f else 1f
-        drawCircle(glow.copy(alpha = 0.10f), base * 0.98f * pulseScale, center)
-        drawCircle(glow.copy(alpha = 0.13f), base * 0.82f, center, style = Stroke(width = 2.dp.toPx()))
-        drawCircle(Color(0xFF153B5A).copy(alpha = 0.7f), base * 0.65f, center)
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Color(0xFFDBFBFF), Color(0xFF36BDEB), Color(0xFF12618C), Color(0xFF071B35)),
-                center = center,
-                radius = base * 0.62f
-            ),
-            radius = base * 0.59f,
-            center = center,
-            alpha = alpha
-        )
-        drawCircle(glow.copy(alpha = 0.9f), base * 0.59f, center, style = Stroke(width = 2.4.dp.toPx()))
-        drawCircle(Color.White.copy(alpha = 0.75f), base * 0.12f, center.copy(x = center.x - base * 0.19f, y = center.y - base * 0.22f))
-        drawCircle(Color(0xFFBDF8FF), base * 0.07f, center)
-        drawCircle(glow.copy(alpha = 0.55f), base * 0.72f, center, style = Stroke(width = 1.dp.toPx()))
-        drawArc(glow.copy(alpha = 0.95f), 205f, 115f, false,
-            topLeft = androidx.compose.ui.geometry.Offset(center.x - base * 0.91f, center.y - base * 0.91f),
-            size = androidx.compose.ui.geometry.Size(base * 1.82f, base * 1.82f),
-            style = Stroke(width = 4.dp.toPx())
-        )
-        drawArc(Color(0xFFB49AFF).copy(alpha = 0.9f), 22f, 105f, false,
-            topLeft = androidx.compose.ui.geometry.Offset(center.x - base * 0.91f, center.y - base * 0.91f),
-            size = androidx.compose.ui.geometry.Size(base * 1.82f, base * 1.82f),
-            style = Stroke(width = 3.dp.toPx())
-        )
-        drawArc(Color(0xFF7CEAFF).copy(alpha = 0.7f), 130f, 65f, false,
-            topLeft = androidx.compose.ui.geometry.Offset(center.x - base * 0.79f, center.y - base * 0.79f),
-            size = androidx.compose.ui.geometry.Size(base * 1.58f, base * 1.58f),
-            style = Stroke(width = 2.dp.toPx())
-        )
-        for (index in 0..7) {
-            val angle = Math.toRadians(index * 45.0)
-            val radius = base * 0.88f
-            val x = center.x + kotlin.math.cos(angle).toFloat() * radius
-            val y = center.y + kotlin.math.sin(angle).toFloat() * radius
-            drawCircle(glow.copy(alpha = 0.85f), if (index % 2 == 0) 3.dp.toPx() else 1.8.dp.toPx(), androidx.compose.ui.geometry.Offset(x, y))
-        }
-    }
+    val context = LocalContext.current
+    AndroidView(
+        modifier = modifier,
+        factory = { HolographicCoreView(context).apply { setMode(active, thinking, pulse) } },
+        update = { it.setMode(active, thinking, pulse) }
+    )
 }
 
 @Composable
