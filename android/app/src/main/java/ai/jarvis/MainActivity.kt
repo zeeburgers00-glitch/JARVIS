@@ -196,7 +196,7 @@ class MainActivity : ComponentActivity() {
                 // API mode), otherwise the configured backend server.
                 suspend fun fetchReply(history: List<AiChatMessage>): String {
                     val key = aiKeyStore.readKey()
-                    if (!key.isNullOrBlank()) {
+                    if (!key.isNullOrBlank() && allowCloudForRequest.value) {
                         val preset = DirectAiClient.presetById(aiKeyStore.readProvider())
                         val messages = listOf(AiChatMessage("system", JARVIS_SYSTEM_PROMPT)) + history.takeLast(16)
                         return withContext(Dispatchers.IO) { DirectAiClient.chat(key, preset, messages) }
