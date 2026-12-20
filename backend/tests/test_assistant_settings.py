@@ -11,11 +11,12 @@ def test_assistant_persona_settings_round_trip() -> None:
         "voice_id": "default",
         "emotion_style": "empathetic",
         "response_warmth": 85,
-        "use_natural_emotion": True,
+        "use_natural_emotion": False,
     })
     assert updated.status_code == 200
     assert updated.json()["voice_gender"] == "male"
     assert updated.json()["emotion_style"] == "empathetic"
+    assert updated.json()["use_natural_emotion"] is False
 
     fetched = client.get("/api/v1/settings/assistant/persona")
     assert fetched.status_code == 200
