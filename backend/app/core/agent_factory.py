@@ -19,17 +19,37 @@ class AgentFactory:
         }
         self._lock = RLock()
 
-    def create(self, payload: AgentCreate) -> AgentRecord:
-        record = AgentRecord(
+    def _build_record(self, payload: AgentCreate) -> AgentRecord:
+        return AgentRecord(
             **payload.model_dump(),
             id=str(uuid4()),
             status="draft",
             created_at=datetime.now(UTC).isoformat(),
         )
+
+    def create(self, payload: AgentCreate) -> AgentRecord:
+        record = self._build_record(payload)
         with self._lock:
             self._store.save(record.id, record)
             self._agents[record.id] = record
         return record
+
+    def create_many(self, payloads: list[AgentCreate]) -> list[AgentRecord]:
+        """Persist a bounded caller-supplied batch atomically.
+
+        The API schema caps each batch at 500 records. A failed database transaction
+        leaves both persistent storage and the in-memory registry unchanged.
+        """
+        if not payloads:
+            return []
+        if len(payloads) > 500:
+            raise ValueError("A batch cannot contain more than 500 agents.")
+
+        records = [self._build_record(payload) for payload in payloads]
+        with self._lock:
+            self._store.save_many([(record.id, record) for record in records])
+            self._agents.update({record.id: record for record in records})
+        return records
 
     def list(self) -> list[AgentRecord]:
         with self._lock:
