@@ -16,10 +16,21 @@ class AgentCreate(BaseModel):
     model_preference: str | None = Field(default=None, max_length=100)
 
 
+class AgentBulkCreate(BaseModel):
+    """Bounded batch request; callers can submit multiple batches for larger colonies."""
+
+    agents: list[AgentCreate] = Field(min_length=1, max_length=500)
+
+
 class AgentRecord(AgentCreate):
     id: str
     status: AgentStatus
     created_at: str
+
+
+class AgentBulkCreateResponse(BaseModel):
+    created: int
+    agents: list[AgentRecord]
 
 
 class AgentInferenceRequest(BaseModel):
