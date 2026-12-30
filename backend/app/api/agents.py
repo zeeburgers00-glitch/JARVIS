@@ -11,6 +11,8 @@ from app.core.model_router import ModelRouter
 from app.core.task_runtime import task_runtime
 from app.core.tool_catalog import get_tool_spec_by_function, openai_tool_definitions
 from app.schemas.agent import (
+    AgentBulkCreate,
+    AgentBulkCreateResponse,
     AgentCreate,
     AgentExecutionRequest,
     AgentExecutionResponse,
@@ -82,6 +84,16 @@ def create_agent(payload: AgentCreate) -> AgentRecord:
 @router.get("", response_model=list[AgentRecord])
 def list_agents() -> list[AgentRecord]:
     return agent_factory.list()
+
+
+@router.post("/bulk", response_model=AgentBulkCreateResponse, status_code=status.HTTP_201_CREATED)
+def create_agents_bulk(payload: AgentBulkCreate) -> AgentBulkCreateResponse:
+    """Create up to 500 agent profiles in one atomic registry transaction."""
+    try:
+        created = agent_factory.create_many(payload.agents)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return AgentBulkCreateResponse(created=len(created), agents=created)
 
 
 @router.get("/{agent_id}", response_model=AgentRecord)
