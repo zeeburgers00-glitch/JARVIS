@@ -72,6 +72,7 @@ class Settings(BaseSettings):
 
     workflow_db_path: str = "data/workflows.sqlite3"
     registry_db_path: str = "data/registries.sqlite3"
+    worker_queue_db_path: str = "data/worker_queue.sqlite3"
     model_request_timeout_seconds: float = 90.0
 
     @field_validator(
