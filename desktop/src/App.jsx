@@ -290,7 +290,6 @@ function App() {
   }, []);
 
   useEffect(() => () => {
-    recognitionRef.current?.abort();
     window.speechSynthesis?.cancel();
     stopAmbient();
     audioRuntime.current.context?.close();
