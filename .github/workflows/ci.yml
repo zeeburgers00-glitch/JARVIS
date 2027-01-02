@@ -114,6 +114,19 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: desktop/package.json
+      - name: Validate ORION PowerShell installers
+        shell: pwsh
+        run: |
+          $files = @('../deploy/windows/install-orion.ps1', '../deploy/windows/start-orion-backend.ps1', '../deploy/windows/stop-orion-backend.ps1')
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file).Path, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.Message }
+              throw "PowerShell syntax check failed: $file"
+            }
+          }
       - name: Install desktop dependencies
         run: npm install
       - name: Build Windows x64 installer
