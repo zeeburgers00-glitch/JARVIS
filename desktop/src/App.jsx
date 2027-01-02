@@ -271,6 +271,7 @@ function App() {
   }
 
   function startVoiceInput() {
+    if (!window.confirm("Voice input uses the installed browser/Windows speech-recognition service. Depending on that service, audio may be processed outside this app. Continue?")) return;
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition) {
       setVoiceStatus("Speech recognition is unavailable in this runtime. TinyASR offline integration is still pending.");
