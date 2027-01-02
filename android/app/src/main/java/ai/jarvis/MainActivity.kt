@@ -101,6 +101,9 @@ import ai.jarvis.commands.PhoneCommands
 import ai.jarvis.commands.VoiceCommand
 import ai.jarvis.commands.VoiceCommandParser
 import ai.jarvis.voice.VoiceController
+import ai.jarvis.voice.SpeechMood
+import ai.jarvis.voice.SoundCue
+import ai.jarvis.voice.SoundFeedbackController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -239,6 +242,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val controllerHolder = remember { arrayOfNulls<VoiceController>(1) }
+                val soundFeedback = remember(context) { SoundFeedbackController() }
                 val textRecognizer = remember(context) {
                     TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                 }
@@ -329,6 +333,7 @@ class MainActivity : ComponentActivity() {
                         VoiceCommand.StopAll -> {
                             controllerHolder[0]?.cancelListening()
                             controllerHolder[0]?.stopSpeaking()
+                            soundFeedback.play(SoundCue.STOPPED)
                             "Voice output and listening stopped."
                         }
                         is VoiceCommand.CallContact ->
@@ -357,7 +362,8 @@ class MainActivity : ComponentActivity() {
                                 isThinking.value = false
                                 lastReply.value = reply
                                 addLog("ORION AI: ${reply.take(160)}")
-                                controllerHolder[0]?.speak(reply.take(900))
+                                soundFeedback.play(SoundCue.RESPONSE_READY)
+                                controllerHolder[0]?.speak(reply.take(900), SpeechMood.fromText(text))
                             }
                         },
                         onError = { code ->
@@ -374,6 +380,7 @@ class MainActivity : ComponentActivity() {
                                 else -> "Speech recognition failed (code $code). Check microphone permission and speech services."
                             }
                             isListeningUi.value = false
+                            soundFeedback.play(SoundCue.ERROR)
                             addLog("Speech recognition error: $code")
                         },
                         onReady = { listening ->
@@ -389,6 +396,7 @@ class MainActivity : ComponentActivity() {
                     ) == PackageManager.PERMISSION_GRANTED
                     if (granted) {
                         error.value = ""
+                        soundFeedback.play(SoundCue.LISTENING_START)
                         if (wakeWordEnabled.value) {
                             controller.setWakeWordMode(true)
                             addLog("Wake-word listening started (say Jarvis first)")
@@ -451,6 +459,9 @@ class MainActivity : ComponentActivity() {
                         lifecycleOwner.lifecycle.removeObserver(observer)
                         controller.shutdown()
                     }
+                }
+                DisposableEffect(soundFeedback) {
+                    onDispose { soundFeedback.release() }
                 }
                 DisposableEffect(textRecognizer) {
                     onDispose { textRecognizer.close() }
