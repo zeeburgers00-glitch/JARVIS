@@ -14,6 +14,7 @@ protocol.registerSchemesAsPrivileged([
       standard: true,
       secure: true,
       supportFetchAPI: true,
+      allowServiceWorkers: true,
       corsEnabled: true,
       stream: true,
     },
@@ -90,8 +91,10 @@ if (!hasSingleInstance) {
 
     // The renderer asks the user before starting speech input. Only allow
     // microphone requests from this app's own origin (or its local dev URL).
-    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-      const allowed = permission === "media" && webContents && isInternalUrl(webContents.getURL());
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+      const requestedMedia = Array.isArray(details?.mediaTypes) ? details.mediaTypes : [];
+      const audioOnly = requestedMedia.includes("audio") && !requestedMedia.includes("video");
+      const allowed = permission === "media" && audioOnly && webContents && isInternalUrl(webContents.getURL());
       callback(Boolean(allowed));
     });
 
