@@ -63,3 +63,19 @@ Full topic crawl: `docs/REPOSITORY_CATALOG.csv` (6310 unique candidates,
 2026-12-19, `scripts/discover_repositories.py`). Every row is
 `candidate-needs-review`; license column is GitHub's SPDX detection and
 must be re-checked in the repo's LICENSE file before integration.
+
+
+## Additional repositories reviewed (2027-01-02)
+
+These repositories were inspected for fit and license. They remain research/reference inputs unless a row explicitly says otherwise.
+
+| Repository | License | Decision for ORION AI |
+|---|---|---|
+| codeWithNitish01/OpenUltron | Apache-2.0 | Desktop/voice/installer reference. No upstream code or media assets copied on this branch. Any future copied code must retain Apache notices and attribution. |
+| dkaraush/tinyasr | Apache-2.0 | Candidate for offline ASR; JNI bridge, model download/version handling, and device benchmarks required before integration. |
+| open-jarvis/OpenJarvis | Apache-2.0 | Local-first agent architecture and skill catalog reference; avoid duplicating the existing native JARVIS registries. |
+| cheaper-inference/OmniRoute | MIT | Candidate local inference gateway. Existing model router supports explicit OpenAI-compatible endpoints; gateway operation and provider policy must be configured separately. |
+| tashfeenahmed/freellmapi | MIT | Alternative inference gateway; README warns free tiers have variable availability and no SLA. Do not run alongside OmniRoute without a concrete need. |
+| affaan-m/ECC | MIT | Selected skill/workflow concepts only; review individual skill content and dependencies before import. |
+| morluto/rea | MIT | Optional developer-only reverse-engineering tool; only analyze owned or authorized software. |
+| anomalyco/blood | MIT | Not selected for this project: pre-alpha language and its documented x86-64 Linux baseline is newer than the target second-generation Intel CPU. |
