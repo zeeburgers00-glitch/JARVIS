@@ -46,7 +46,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\deploy\windows\install-orion.ps1
 ```
 
-The bootstrap checks Python 3.11–3.13 and Node.js 22.x or 24.x–26.x, creates `backend/.venv` if needed, installs backend dependencies, preserves existing provider keys in `backend/.env`, sets the Electron CORS origin, starts the backend on `127.0.0.1:8000`, builds the ORION Windows installer, and launches its setup wizard. This builds from the local checkout; it does not download or run an unsigned installer from a third-party site. Review the script before running it. The backend remains local to this Windows user session.
+The bootstrap checks Python 3.11–3.13 and Node.js 22.x or 24.x–26.x, creates `backend/.venv` if needed, installs backend dependencies, preserves existing provider keys and CORS origins in `backend/.env`, starts the backend on `127.0.0.1:8000`, builds the ORION Windows installer, and launches its setup wizard. This builds from the local checkout; it does not download or run an unsigned installer from a third-party site. Review the script before running it. The backend remains local to this Windows user session. Use `deploy/windows/start-orion-backend.ps1` and `deploy/windows/stop-orion-backend.ps1` to control it later.
 
 ## Build the installer locally
 
