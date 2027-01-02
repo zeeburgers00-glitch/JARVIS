@@ -65,6 +65,8 @@ For UI development in a desktop window, run `npm run desktop:dev`. For browser-o
 
 Open **System Settings → Voice, sound & ambience** to enable spoken assistant replies, choose English (US) or Urdu (Pakistan) for the installed speech-recognition service, adjust sound level, preview the system voice, or enable ORION's original synthesized ambient chord. Voice output and ambient audio are off by default. Ambient audio can be turned off at any time.
 
-The chat microphone button uses the speech-recognition API exposed by the installed browser/Windows runtime. It asks before starting and shows a reminder that the selected speech service may process audio under its own privacy policy. This is **not** the TinyASR offline engine. Offline speech recognition, a continuously listening local wake-word model, and speaker/voice identification are not included yet.
+The chat microphone button opens **ORION Voice Studio**, powered by TinyASR WebAssembly. It offers the upstream language catalogue, including Urdu (`ur`). On first use, the selected speech model (typically about 30–38 MB) and helper models are downloaded from the official Hugging Face model repository. The speech audio is then processed locally in WebAssembly and the completed transcript is returned to Neural Chat for review; the recording itself is not sent to the model host. TinyASR's Apache-2.0 license and ORION integration notes are included in `desktop/public/tinyasr/`.
+
+Voice Studio is push-to-record, not an always-on wake-word service. Local wake-word detection, speaker/voice identification and Android TinyASR JNI remain future work.
 
 Expressive reply delivery is a small text-keyword heuristic that adjusts the installed system voice's pitch and rate. It does not infer emotions from vocal tone or diagnose anyone. The generated tones and ambient chord are original Web Audio signals; no OpenUltron audio or music assets have been copied.
