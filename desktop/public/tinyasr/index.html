@@ -551,6 +551,7 @@ let paraSrc = [null];  // each paragraph's audio (a recording's WAV, a file): cl
 function newPara() { if (paras[paras.length - 1].length) { paras.push([]); paraSrc.push(null); } }
 function clearText() {
   if (recording?.rec) recording.rec.cleared = true;
+  fileMode = false;
   paraSrc.forEach(u => u && u.startsWith("blob:") && u !== $("player").src && URL.revokeObjectURL(u));
   paras = [[]]; paraSrc = [null]; openW = []; tail = []; renderFrozen(); show();
 }
@@ -592,7 +593,7 @@ function onWorker(ev) {
   } else if (m.type === "filedone") {
     status(`Done (${esc(langName(m.lang))}): ${(1 / m.rtf).toFixed(1)}× faster than real time on this device. Click a word to play from it.`);
     busy(false);
-    if (fileMode) emitParentTranscript();
+    if (fileMode) { emitParentTranscript(); fileMode = false; }
   }
 }
 function busy(b) { ["mic", "model", "lang", "file"].forEach(id => $(id).disabled = b); }
@@ -868,7 +869,7 @@ async function transcribeFile(f) {
     } else await getModel(mi);
     status("Transcribing…");
     worker.postMessage({ type: "file", file, x, lang: code(file, L) }, [x.buffer]);
-  } catch (err) { busy(false); status("Could not decode the file: " + esc(err.message)); }
+  } catch (err) { fileMode = false; busy(false); status("Could not decode the file: " + esc(err.message)); }
 }
 $("file").onchange = () => $("file").files[0] && transcribeFile($("file").files[0]);
 document.addEventListener("dragover", ev => ev.preventDefault());
