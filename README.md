@@ -47,6 +47,24 @@ Phases 1–7 — implementation and CI milestones complete (physical-device acce
 ## Mobile APK (just install it)
 A ready-to-install APK is published on every build to the rolling **mobile** release: https://github.com/zeeburgers00-glitch/JARVIS/releases/tag/mobile — download `ORION-AI.apk` on your phone (Android 8+) and install it. On-device features (voice, OCR, device info) work immediately; for AI chat run the backend on a PC on the same Wi-Fi. Step-by-step setup (Roman Urdu + English): [docs/MOBILE_SETUP.md](docs/MOBILE_SETUP.md).
 
+## ORION PC quick start
+
+The Windows PC command center is in `desktop/`. It uses the same backend, agent registry, skill registry, task runtime, memory vault, and model router as the Android companion.
+
+For browser development:
+
+```powershell
+cd desktop
+npm install
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`. For a native Windows desktop window, run `npm run desktop:dev`. To build the Windows x64 NSIS installer locally, run `npm run desktop:package`; the output is written to `desktop/release/`.
+
+GitHub Actions also builds a Windows installer artifact named `ORION-AI-Windows-Installer` on a pull request to `main`. The current installer packages the PC interface only: the Python backend still needs to be installed and started separately. See [desktop setup](desktop/README.md). It is not yet a single bundle containing Python, backend, and frontend.
+
+For the packaged Electron app, add `JARVIS_CORS_ORIGINS=["app://orion"]` to `backend/.env` and restart the backend. Configure the API URL and bearer token in the desktop System Settings. Provider credentials remain in the backend's ignored `.env` or the provider's secure client settings; never commit them.
+
 ## Backend quick start
 Use Python 3.11+. On Windows you can double-click `backend\\start.bat`; on Linux/macOS run `backend/start.sh` — both create the venv, install the backend, create `.env` from the example on first run, and serve on `0.0.0.0:8000` so a phone on the same Wi-Fi can reach it. Or manually:
 
