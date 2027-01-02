@@ -129,6 +129,9 @@ jobs:
           }
       - name: Install desktop dependencies
         run: npm install
+      - name: Report desktop dependency audit
+        run: npm audit
+        continue-on-error: true
       - name: Build Windows x64 installer
         run: npm run desktop:package
       - name: Upload ORION Windows installer
