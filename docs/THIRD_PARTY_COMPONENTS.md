@@ -72,7 +72,7 @@ These repositories were inspected for fit and license. They remain research/refe
 | Repository | License | Decision for ORION AI |
 |---|---|---|
 | codeWithNitish01/OpenUltron | Apache-2.0 | Desktop/voice/installer reference. No upstream code or media assets copied on this branch. Any future copied code must retain Apache notices and attribution. |
-| dkaraush/tinyasr | Apache-2.0 | Candidate for offline ASR; JNI bridge, model download/version handling, and device benchmarks required before integration. |
+| dkaraush/tinyasr | Apache-2.0 | Integrated as the desktop TinyASR WebAssembly Voice Studio with upstream LICENSE/attribution, first-use model downloads from Hugging Face and transcript handoff to chat. Android JNI integration and target-device benchmarks remain pending. |
 | open-jarvis/OpenJarvis | Apache-2.0 | Local-first agent architecture and skill catalog reference; avoid duplicating the existing native JARVIS registries. |
 | cheaper-inference/OmniRoute | MIT | Candidate local inference gateway. Existing model router supports explicit OpenAI-compatible endpoints; gateway operation and provider policy must be configured separately. |
 | tashfeenahmed/freellmapi | MIT | Alternative inference gateway; README warns free tiers have variable availability and no SLA. Do not run alongside OmniRoute without a concrete need. |
