@@ -1,0 +1,128 @@
+$ErrorActionPreference = "Stop"
+
+function Write-Step([string]$Message) {
+    Write-Host ""
+    Write-Host "==> $Message" -ForegroundColor Cyan
+}
+
+function Invoke-Checked([string]$FilePath, [string[]]$Arguments, [string]$WorkingDirectory) {
+    Push-Location $WorkingDirectory
+    try {
+        & $FilePath @Arguments
+        if ($LASTEXITCODE -ne 0) { throw "$FilePath failed with exit code $LASTEXITCODE." }
+    }
+    finally { Pop-Location }
+}
+
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
+$BackendRoot = Join-Path $RepoRoot "backend"
+$DesktopRoot = Join-Path $RepoRoot "desktop"
+$VenvPython = Join-Path $BackendRoot ".venv\Scripts\python.exe"
+$PidFile = Join-Path $BackendRoot ".orion-backend.pid"
+
+if (-not (Test-Path $BackendRoot) -or -not (Test-Path $DesktopRoot)) {
+    throw "Run this installer from a complete ORION/JARVIS source checkout."
+}
+
+Write-Step "Checking Windows build prerequisites"
+$PyLauncher = Get-Command "py.exe" -ErrorAction SilentlyContinue
+$Python = Get-Command "python.exe" -ErrorAction SilentlyContinue
+$PythonCommand = $null
+$PythonPrefix = @()
+if ($PyLauncher) {
+    & $PyLauncher.Source -3.11 --version *> $null
+    if ($LASTEXITCODE -eq 0) {
+        $PythonCommand = $PyLauncher.Source
+        $PythonPrefix = @("-3.11")
+    }
+}
+if (-not $PythonCommand -and $Python) {
+    $VersionText = & $Python.Source --version 2>&1
+    if ($VersionText -match "Python 3\.(11|12|13)\.") { $PythonCommand = $Python.Source }
+}
+if (-not $PythonCommand) {
+    throw "Python 3.11, 3.12 or 3.13 is required. Install from https://www.python.org/downloads/windows/."
+}
+
+$Node = Get-Command "node.exe" -ErrorAction SilentlyContinue
+$Npm = Get-Command "npm.cmd" -ErrorAction SilentlyContinue
+if (-not $Node -or -not $Npm) { throw "Install Node.js 22.12+ from https://nodejs.org/ and rerun." }
+$NodeVersionText = & $Node.Source --version
+if ($NodeVersionText -notmatch "^v(22|24|25|26)\.") { throw "Use Node 22.x or 24.x–26.x. Detected $NodeVersionText." }
+
+Write-Step "Preparing the private local Python backend"
+if (-not (Test-Path $VenvPython)) {
+    Invoke-Checked $PythonCommand ($PythonPrefix + @("-m", "venv", ".venv")) $BackendRoot
+}
+
+$EnvFile = Join-Path $BackendRoot ".env"
+$ExampleFile = Join-Path $BackendRoot ".env.example"
+if (-not (Test-Path $EnvFile)) {
+    Copy-Item $ExampleFile $EnvFile
+    Write-Host "Created backend/.env from the example. No provider keys were added."
+}
+$EnvLines = [System.IO.File]::ReadAllLines($EnvFile)
+$CorsIndex = -1
+for ($Index = 0; $Index -lt $EnvLines.Length; $Index++) {
+    if ($EnvLines[$Index].TrimStart().StartsWith("JARVIS_CORS_ORIGINS=")) { $CorsIndex = $Index; break }
+}
+if ($CorsIndex -ge 0) {
+    $CorsLine = $EnvLines[$CorsIndex]
+    $EqualsIndex = $CorsLine.IndexOf("=")
+    $CorsValue = $CorsLine.Substring($EqualsIndex + 1)
+    try { $Origins = @($CorsValue | ConvertFrom-Json) } catch { throw "JARVIS_CORS_ORIGINS in backend/.env must be a JSON array." }
+    if ($Origins -notcontains "app://orion") { $Origins += "app://orion" }
+    $EnvLines[$CorsIndex] = "JARVIS_CORS_ORIGINS=" + (ConvertTo-Json -InputObject $Origins -Compress)
+} else {
+    $EnvLines += 'JARVIS_CORS_ORIGINS=["app://orion"]'
+}
+$EnvText = [string]::Join([Environment]::NewLine, $EnvLines) + [Environment]::NewLine
+$Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+[System.IO.File]::WriteAllText($EnvFile, $EnvText, $Utf8NoBom)
+
+Invoke-Checked $VenvPython @("-m", "pip", "install", "--upgrade", "pip") $BackendRoot
+Invoke-Checked $VenvPython @("-m", "pip", "install", "-e", ".") $BackendRoot
+
+$BackendAlreadyRunning = $false
+try {
+    $Health = Invoke-WebRequest -Uri "http://127.0.0.1:8000/api/v1/health" -TimeoutSec 2
+    if ($Health.StatusCode -ge 200 -and $Health.StatusCode -lt 300) { $BackendAlreadyRunning = $true }
+} catch { $BackendAlreadyRunning = $false }
+
+if (-not $BackendAlreadyRunning) {
+    Write-Step "Starting the JARVIS backend on loopback only"
+    $BackendProcess = Start-Process -FilePath $VenvPython -ArgumentList @("-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000") -WorkingDirectory $BackendRoot -WindowStyle Hidden -PassThru
+    Set-Content -Path $PidFile -Value $BackendProcess.Id -Encoding ASCII
+    $Ready = $false
+    for ($Attempt = 0; $Attempt -lt 40; $Attempt++) {
+        Start-Sleep -Seconds 1
+        try {
+            $Health = Invoke-WebRequest -Uri "http://127.0.0.1:8000/api/v1/health" -TimeoutSec 2
+            if ($Health.StatusCode -ge 200 -and $Health.StatusCode -lt 300) { $Ready = $true; break }
+        } catch {
+            if ($BackendProcess.HasExited) { throw "Backend exited during startup. Check backend/.env and Python dependencies." }
+        }
+    }
+    if (-not $Ready) { throw "Backend did not become healthy at http://127.0.0.1:8000/api/v1/health." }
+} else {
+    Write-Host "An ORION/JARVIS API is already responding on 127.0.0.1:8000."
+}
+
+Write-Step "Building the ORION AI Windows desktop installer"
+Invoke-Checked $Npm.Source @("install") $DesktopRoot
+Invoke-Checked $Npm.Source @("run", "desktop:package") $DesktopRoot
+
+$Installer = Get-ChildItem (Join-Path $DesktopRoot "release") -Filter "ORION-AI-Setup-*-x64.exe" -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $Installer) { throw "The Windows installer was not produced under desktop/release." }
+
+Write-Step "Launching the ORION AI setup wizard"
+$InstallProcess = Start-Process -FilePath $Installer.FullName -Wait -PassThru
+if ($InstallProcess.ExitCode -ne 0) { throw "ORION installer exited with code $($InstallProcess.ExitCode)." }
+
+Write-Host ""
+Write-Host "ORION AI setup finished." -ForegroundColor Green
+Write-Host "Local backend: http://127.0.0.1:8000/api/v1"
+Write-Host "Backend PID file: $PidFile"
+Write-Host "Desktop installer: $($Installer.FullName)"
+Write-Host "Backend is bound to 127.0.0.1 only; it is not exposed to your LAN."
+Write-Host "Provider API keys were not created or copied by this installer."

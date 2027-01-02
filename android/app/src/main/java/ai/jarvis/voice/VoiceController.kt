@@ -32,7 +32,7 @@ class VoiceController(
     private var recognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     @Volatile private var ttsReady = false
-    @Volatile private var pendingSpeech: String? = null
+    @Volatile private var pendingSpeech: Pair<String, SpeechMood>? = null
     private var speechLanguageTag: String = initialLanguageTag
     private var listeningLanguageTag: String = initialLanguageTag
     @Volatile private var wakeWordMode = false
@@ -55,7 +55,7 @@ class VoiceController(
                 onSpeechReady(true)
                 pendingSpeech?.also {
                     pendingSpeech = null
-                    speak(it)
+                    speak(it.first, it.second)
                 }
             } else {
                 onSpeechReady(false)
@@ -139,16 +139,20 @@ class VoiceController(
         onReady(false)
     }
 
-    fun speak(text: String) {
+    fun speak(text: String, mood: SpeechMood = SpeechMood.NEUTRAL) {
         if (text.isBlank()) return
         if (!ttsReady) {
-            pendingSpeech = text
+            pendingSpeech = text to mood
             return
         }
         val engine = textToSpeech ?: run {
             onSpeechReady(false)
             return
         }
+        // Use the phone's installed TTS voice but vary delivery for a more
+        // expressive, measured assistant. Mood is a presentation cue only.
+        engine.setPitch(mood.pitch)
+        engine.setSpeechRate(mood.rate)
         val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "orion-utterance")
         onSpeechReady(result == TextToSpeech.SUCCESS)
     }
