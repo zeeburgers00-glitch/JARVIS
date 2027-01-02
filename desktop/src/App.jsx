@@ -11,6 +11,17 @@ const API_DEFAULT = "http://127.0.0.1:8000/api/v1";
 function IconOrb({ small = false }) {
   return <div className={small ? "orb orb-small" : "orb"}><div className="orb-core" /><i /><b /></div>;
 }
+
+function speechMood(text) {
+  const words = new Set((String(text).toLowerCase().match(/[\\p{L}\\p{N}']+/gu) || []));
+  if (["awesome", "zabardast", "excited", "amazing", "wow"].some(w => words.has(w))) return { pitch: 1.05, rate: 1.02 };
+  if (["worried", "pareshan", "tension", "afraid", "mushkil"].some(w => words.has(w))) return { pitch: 0.88, rate: 0.90 };
+  if (["sad", "upset", "dukh", "lonely", "tired", "thaka", "sleepy"].some(w => words.has(w))) return { pitch: 0.84, rate: 0.86 };
+  if (["calm", "relax", "sukoon", "theek"].some(w => words.has(w))) return { pitch: 0.86, rate: 0.90 };
+  if (["urgent", "jaldi", "focus", "serious"].some(w => words.has(w))) return { pitch: 0.94, rate: 0.95 };
+  if (["happy", "khush", "great", "thanks", "shukriya"].some(w => words.has(w))) return { pitch: 0.98, rate: 0.98 };
+  return { pitch: 0.92, rate: 0.94 };
+}
 function Panel({ title, eyebrow, action, children, className = "" }) {
   return <section className={`glass panel ${className}`}>
     <div className="panel-head"><div><span className="eyebrow">{eyebrow}</span><h3>{title}</h3></div>{action}</div>
@@ -43,6 +54,13 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [lastSync, setLastSync] = useState("Not synced");
+  const [voiceRepliesEnabled, setVoiceRepliesEnabled] = useState(() => localStorage.getItem("orion.voiceReplies") === "true");
+  const [ambientEnabled, setAmbientEnabled] = useState(() => localStorage.getItem("orion.ambient") === "true");
+  const [audioVolume, setAudioVolume] = useState(() => Number(localStorage.getItem("orion.audioVolume") || 24));
+  const [speechLanguage, setSpeechLanguage] = useState(() => localStorage.getItem("orion.speechLanguage") || "en-US");
+  const [voiceStatus, setVoiceStatus] = useState("Voice input uses the installed browser/OS speech service.");
+  const audioRuntime = useRef({ context: null, master: null, ambience: [] });
+  const recognitionRef = useRef(null);
   const chatEnd = useRef(null);
 
   const api = useCallback(async (path, options = {}) => {
@@ -88,14 +106,18 @@ function App() {
     if (!text || busy) return;
     const next = [...messages, { role: "user", content: text }];
     setMessages(next); setPrompt(""); setBusy(true);
+    playCue("listen");
     try {
       const result = await api("/ai/chat", { method: "POST", body: JSON.stringify({
         task_type: "chat", privacy_mode: privacy, device_tier: "standard",
         messages: next.map(m => ({ role: m.role, content: m.content })), max_tokens: 700, temperature: 0.4
       }) });
       setMessages([...next, { role: "assistant", content: result.content, meta: `${result.provider} · ${result.model_id}` }]);
+      playCue("ready");
+      speakReply(result.content, text);
     } catch (error) {
       setMessages([...next, { role: "assistant", content: `I couldn't complete that request: ${error.message}. Check backend availability, provider configuration, and privacy mode.`, error: true }]);
+      playCue("error");
     } finally { setBusy(false); }
   }
 
@@ -140,6 +162,165 @@ function App() {
     } catch (error) { setNotice(error.message); }
   }
 
+  function ensureAudioContext() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) throw new Error("Web Audio is not available in this desktop runtime.");
+    const runtime = audioRuntime.current;
+    if (!runtime.context) {
+      runtime.context = new AudioContextClass();
+      runtime.master = runtime.context.createGain();
+      runtime.master.gain.value = 0.22 * (audioVolume / 100);
+      runtime.master.connect(runtime.context.destination);
+    }
+    return runtime.context;
+  }
+
+  async function playCue(kind = "ready") {
+    try {
+      const context = ensureAudioContext();
+      if (context.state === "suspended") await context.resume();
+      const frequencies = { listen: [660, 880], ready: [523.25, 783.99], error: [330, 246.94], stop: [440] };
+      const notes = frequencies[kind] || frequencies.ready;
+      notes.forEach((frequency, index) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const start = context.currentTime + index * 0.075;
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(frequency, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.10, start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.18);
+        oscillator.connect(gain);
+        gain.connect(audioRuntime.current.master);
+        oscillator.start(start);
+        oscillator.stop(start + 0.19);
+      });
+    } catch (error) {
+      setVoiceStatus(error.message);
+    }
+  }
+
+  function stopAmbient() {
+    const runtime = audioRuntime.current;
+    runtime.ambience.forEach(node => {
+      try { node.stop(); } catch {}
+      try { node.disconnect(); } catch {}
+    });
+    runtime.ambience = [];
+  }
+
+  async function toggleAmbient(enabled) {
+    setAmbientEnabled(enabled);
+    localStorage.setItem("orion.ambient", String(enabled));
+    if (!enabled) {
+      stopAmbient();
+      await playCue("stop");
+      return;
+    }
+    try {
+      const context = ensureAudioContext();
+      if (context.state === "suspended") await context.resume();
+      stopAmbient();
+      // Original, low-volume synthesized ambient chord; no external music files.
+      [110.0, 164.81, 220.0].forEach((frequency, index) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        gain.gain.value = [0.018, 0.012, 0.008][index] * (audioVolume / 100);
+        oscillator.connect(gain);
+        gain.connect(audioRuntime.current.master);
+        oscillator.start();
+        audioRuntime.current.ambience.push(oscillator, gain);
+      });
+      setVoiceStatus("Original ambient sound is playing. Toggle it off at any time.");
+      await playCue("listen");
+    } catch (error) {
+      setAmbientEnabled(false);
+      localStorage.setItem("orion.ambient", "false");
+      setNotice(error.message);
+    }
+  }
+
+  function updateAudioVolume(value) {
+    const next = Number(value);
+    setAudioVolume(next);
+    localStorage.setItem("orion.audioVolume", String(next));
+    if (audioRuntime.current.master && audioRuntime.current.context) {
+      audioRuntime.current.master.gain.setTargetAtTime(0.22 * next / 100, audioRuntime.current.context.currentTime, 0.04);
+    }
+  }
+
+  function speakReply(content, sourceText = "") {
+    if (!voiceRepliesEnabled || !content) return;
+    if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+      setVoiceStatus("This Windows/browser runtime does not provide text-to-speech.");
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(String(content).slice(0, 2200));
+    const mood = speechMood(sourceText);
+    utterance.pitch = mood.pitch;
+    utterance.rate = mood.rate;
+    const voices = window.speechSynthesis.getVoices();
+    const preferred = voices.find(v => /^en(-|_)?US$/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
+    if (preferred) utterance.voice = preferred;
+    utterance.onstart = () => setVoiceStatus("Speaking with the installed system voice.");
+    utterance.onend = () => setVoiceStatus("Voice output ready.");
+    utterance.onerror = () => setVoiceStatus("System voice could not speak this reply.");
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function startVoiceInput() {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) {
+      setVoiceStatus("Speech recognition is unavailable in this runtime. TinyASR offline integration is still pending.");
+      setNotice("This build does not yet include TinyASR offline speech recognition.");
+      return;
+    }
+    try {
+      recognitionRef.current?.abort();
+      const recognition = new Recognition();
+      recognition.lang = speechLanguage;
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = () => {
+        setVoiceStatus("Listening through the installed browser/OS speech service. Audio handling follows that service's privacy policy.");
+        playCue("listen");
+      };
+      recognition.onresult = event => {
+        const transcript = event.results?.[0]?.[0]?.transcript || "";
+        if (transcript) {
+          setPrompt(current => [current, transcript].filter(Boolean).join(" ").trim());
+          setVoiceStatus("Transcript received. Review it before sending.");
+          playCue("ready");
+        }
+      };
+      recognition.onerror = event => {
+        setVoiceStatus("Speech recognition error: " + (event.error || "unknown"));
+        playCue("error");
+      };
+      recognition.onend = () => { recognitionRef.current = null; };
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch (error) {
+      setVoiceStatus("Could not start speech recognition: " + error.message);
+    }
+  }
+
+  useEffect(() => {
+    localStorage.setItem("orion.voiceReplies", String(voiceRepliesEnabled));
+  }, [voiceRepliesEnabled]);
+  useEffect(() => {
+    localStorage.setItem("orion.speechLanguage", speechLanguage);
+  }, [speechLanguage]);
+  useEffect(() => () => {
+    recognitionRef.current?.abort();
+    window.speechSynthesis?.cancel();
+    stopAmbient();
+    audioRuntime.current.context?.close();
+  }, []);
+
   function saveSettings() {
     localStorage.setItem("orion.apiBase", apiBase.trim().replace(/\/$/, ""));
     setNotice("Backend address saved on this PC.");
@@ -179,7 +360,7 @@ function App() {
       {page === "chat" && <div className="chat-page"><div className="chat-heading"><div><span className="eyebrow">DIRECT NEURAL LINK</span><h1>Neural <span>Chat</span></h1><p>Talk to your configured model through the existing JARVIS API.</p></div><label className="privacy-select">ROUTING <select value={privacy} onChange={e=>setPrivacy(e.target.value)}><option value="local_only">Local only</option><option value="allow_cloud">Allow cloud</option></select></label></div>
         <div className="glass chat-window"><div className="chat-top"><div className="chat-identity"><IconOrb small/><div><b>ORION ASSISTANT</b><small>{status === "online" ? "Connected to JARVIS API" : "Backend not connected"}</small></div></div><span className="tag active">PRIVATE SESSION</span></div>
           <div className="messages">{messages.map((m,i)=><div className={m.role === "user" ? "message user-message" : "message assistant-message"} key={i}><div className="message-avatar">{m.role === "user" ? "U" : "O"}</div><div className="message-body"><div className="message-label">{m.role === "user" ? "YOU" : "ORION"} {m.meta && <small>{m.meta}</small>}</div><p className={m.error ? "error-text" : ""}>{m.content}</p></div></div>)}{busy && <div className="typing"><span/><span/><span/> ORION is thinking…</div>}<div ref={chatEnd}/></div>
-          <form className="composer" onSubmit={sendMessage}><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Message ORION… (Enter to send, Shift + Enter for new line)" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage(e);}}}/><button className="send-btn" disabled={busy || !prompt.trim()}>↑</button></form><div className="composer-foot"><span>⌁ &nbsp;Bounded API access · no unrestricted device actions</span><span>{privacy === "local_only" ? "LOCAL ROUTING" : "CLOUD CONSENT ENABLED"}</span></div>
+          <form className="composer" onSubmit={sendMessage}><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Message ORION… (Enter to send, Shift + Enter for new line)" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage(e);}}}/><button type="button" className="send-btn voice-input-btn" onClick={startVoiceInput} title="Use installed speech recognition">🎙</button><button className="send-btn" disabled={busy || !prompt.trim()}>↑</button></form><div className="composer-foot"><span>⌁ &nbsp;Bounded API access · no unrestricted device actions</span><span>{privacy === "local_only" ? "LOCAL ROUTING" : "CLOUD CONSENT ENABLED"}</span></div><div className="voice-status">{voiceStatus}</div>
         </div></div>}
 
       {page === "agents" && <div className="page-content"><div className="section-heading"><div><span className="eyebrow">MULTI-AGENT ORCHESTRATION</span><h1>Agent <span>Network</span></h1><p>Manage the specialist agents stored in your existing backend.</p></div><button className="outline-btn" onClick={refresh}>↻ Refresh network</button></div><div className="cards-grid">{agents.map(a=><div className="glass agent-card" key={a.id}><div className="card-symbol">✧</div><span className={a.status==="active"?"tag active":"tag"}>{a.status}</span><h3>{a.name}</h3><p>{a.description || "Specialist intelligence agent."}</p><div className="card-meta">{a.task_type || "general"} · {a.id.slice(0,8)}</div><button className="outline-btn full" onClick={()=>toggleAgent(a)}>{a.status==="active"?"Pause agent":"Activate agent"}</button></div>)}</div>{!agents.length&&<Empty text="No saved agents found. The desktop UI reads the same agent registry as your existing project."/>}</div>}
@@ -192,7 +373,26 @@ function App() {
         <Panel title="Unlock memory vault" eyebrow="PRIVATE KEY REQUIRED"><label className="field-label">X-JARVIS-MEMORY-KEY</label><input className="field" type="password" value={memoryKey} onChange={e=>setMemoryKey(e.target.value)} placeholder="Enter your existing 32–128 character memory key"/><div className="settings-actions"><button className="primary-btn" onClick={loadMemories}>Unlock & load memories ↗</button><button className="outline-btn" onClick={()=>{setMemoryKey("");setMemories([]);setMemoryUnlocked(false);}}>Lock vault</button></div><p className="muted-copy">The key is held only in this page's memory. It is not saved to local storage or source code, and is sent only to your configured JARVIS API.</p></Panel>
         {memoryUnlocked && <><Panel title="Create memory" eyebrow="SAVE TO PRIVATE VAULT"><form onSubmit={createMemory}><label className="field-label">TITLE</label><input className="field" value={memoryTitle} onChange={e=>setMemoryTitle(e.target.value)} required maxLength="160" placeholder="Memory title"/><label className="field-label">TYPE</label><select className="field" value={memoryKind} onChange={e=>setMemoryKind(e.target.value)}><option value="note">Note</option><option value="fact">Fact</option><option value="preference">Preference</option><option value="project">Project</option><option value="decision">Decision</option></select><label className="field-label">CONTENT</label><textarea className="field" value={memoryContent} onChange={e=>setMemoryContent(e.target.value)} required maxLength="8000" rows="4" placeholder="Write a private memory…"/><div className="settings-actions"><button className="primary-btn" disabled={!memoryTitle.trim()||!memoryContent.trim()}>Save memory</button></div></form></Panel><Panel title={"Saved memories · " + memories.length} eyebrow="YOUR KNOWLEDGE"><input className="field" value={memoryQuery} onChange={e=>setMemoryQuery(e.target.value)} placeholder="Search saved memories"/><div className="settings-actions"><button className="outline-btn" onClick={loadMemories}>Search vault</button></div>{memories.map(m=><div className="memory-item" key={m.memory_id}><div><b>{m.title}</b><span className="tag">{m.kind}</span><p>{m.content}</p><small>{m.updated_at}</small></div><button className="text-btn" onClick={()=>removeMemory(m.memory_id)}>Delete</button></div>)}</Panel></>}
       </div>}
-      {page === "settings" && <div className="page-content"><div className="section-heading"><div><span className="eyebrow">SYSTEM CONFIGURATION</span><h1>System <span>Settings</span></h1><p>Connect the desktop interface to your local JARVIS backend.</p></div></div><Panel title="Backend connection" eyebrow="LOCAL API CONFIGURATION"><label className="field-label">API BASE URL</label><input className="field" value={apiBase} onChange={e=>setApiBase(e.target.value)} placeholder="http://127.0.0.1:8000/api/v1"/><label className="field-label">BEARER TOKEN <span>(OPTIONAL FOR LOOPBACK DEVELOPMENT)</span></label><input className="field" type="password" value={token} onChange={e=>setToken(e.target.value)} placeholder="Enter token for protected API access"/><p className="muted-copy">The token stays in memory for this browser session and is never written to source files. The API URL is saved locally on this PC.</p><div className="settings-actions"><button className="primary-btn" onClick={saveSettings}>Save & connect ↗</button><button className="outline-btn" onClick={refresh}>Test connection</button></div></Panel><Panel title="Provider availability" eyebrow="MODEL ROUTER"><div className="provider-list">{models.map(m=><div className="list-row" key={m.provider+m.model_id}><div className="item-icon">◈</div><div className="item-main"><b>{m.provider}</b><small>{m.model_id}</small></div><span className="tag active">{m.kind}</span></div>)}{!models.length&&<Empty text="No providers reported as configured by the backend."/>}</div></Panel></div>}
+      {page === "settings" && <div className="page-content"><div className="section-heading"><div><span className="eyebrow">SYSTEM CONFIGURATION</span><h1>System <span>Settings</span></h1><p>Connect the desktop interface to your local JARVIS backend.</p></div></div><Panel title="Backend connection" eyebrow="LOCAL API CONFIGURATION"><label className="field-label">API BASE URL</label><input className="field" value={apiBase} onChange={e=>setApiBase(e.target.value)} placeholder="http://127.0.0.1:8000/api/v1"/><label className="field-label">BEARER TOKEN <span>(OPTIONAL FOR LOOPBACK DEVELOPMENT)</span></label><input className="field" type="password" value={token} onChange={e=>setToken(e.target.value)} placeholder="Enter token for protected API access"/><p className="muted-copy">The token stays in memory for this browser session and is never written to source files. The API URL is saved locally on this PC.</p><div className="settings-actions"><button className="primary-btn" onClick={saveSettings}>Save & connect ↗</button><button className="outline-btn" onClick={refresh}>Test connection</button></div></Panel><Panel title="Voice, sound & ambience" eyebrow="OPTIONAL AUDIO CONTROLS">
+          <div className="audio-settings">
+            <label><input type="checkbox" checked={voiceRepliesEnabled} onChange={e=>setVoiceRepliesEnabled(e.target.checked)} /> Speak assistant replies using the installed Windows voice</label>
+            <label><input type="checkbox" checked={ambientEnabled} onChange={e=>toggleAmbient(e.target.checked)} /> Enable original synthesized ambient sound</label>
+            <label className="field-label">VOICE INPUT LANGUAGE</label>
+            <select className="field" value={speechLanguage} onChange={e=>setSpeechLanguage(e.target.value)}>
+              <option value="en-US">English (United States)</option>
+              <option value="ur-PK">Urdu (Pakistan)</option>
+            </select>
+            <label className="field-label">SOUND VOLUME · {audioVolume}%</label>
+            <input className="audio-slider" type="range" min="0" max="100" value={audioVolume} onChange={e=>updateAudioVolume(e.target.value)} />
+            <div className="settings-actions">
+              <button className="outline-btn" onClick={()=>playCue("ready")}>Preview sound cue</button>
+              <button className="outline-btn" onClick={()=>speakReply("ORION AI voice system online. How may I assist you?", "neutral")}>Preview voice</button>
+              <button className="outline-btn" onClick={()=>{window.speechSynthesis?.cancel();setVoiceStatus("Speech stopped.");playCue("stop");}}>Stop voice</button>
+            </div>
+            <p className="muted-copy">Voice uses the Windows/browser speech service; the available voice, language and offline capability depend on your installed speech engine. The microphone button uses that same installed recognition service and may process audio according to its privacy policy. TinyASR offline recognition and a bundled cinematic voice are not included yet. Ambient sound is generated by ORION, is optional, and is off by default.</p>
+          </div>
+        </Panel>
+        <Panel title="Provider availability" eyebrow="MODEL ROUTER"><div className="provider-list">{models.map(m=><div className="list-row" key={m.provider+m.model_id}><div className="item-icon">◈</div><div className="item-main"><b>{m.provider}</b><small>{m.model_id}</small></div><span className="tag active">{m.kind}</span></div>)}{!models.length&&<Empty text="No providers reported as configured by the backend."/>}</div></Panel></div>}
       <footer className="footer"><span>ORION AI <i>·</i> OPERATIONAL REASONING & INTELLIGENT ORCHESTRATION NETWORK</span><span>PRIVATE BY DESIGN · {new Date().getFullYear()}</span></footer>
     </main>
   </div>;
