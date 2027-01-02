@@ -164,7 +164,7 @@ Write-Host "Provider API keys were not created or copied by this installer."
 else {
     $EnvText = $EnvText.TrimEnd() + [Environment]::NewLine + 'JARVIS_CORS_ORIGINS=["app://orion"]' + [Environment]::NewLine
 }
-$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+$Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 [System.IO.File]::WriteAllText($EnvFile, $EnvText, $Utf8NoBom)
 
 Invoke-Checked $VenvPython @("-m", "pip", "install", "--upgrade", "pip") $BackendRoot
