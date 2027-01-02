@@ -59,7 +59,7 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`. For a native Windows desktop window, run `npm run desktop:dev`. To build the Windows x64 NSIS installer locally, run `npm run desktop:package`; the output is written to `desktop/release/`.
+Open `http://127.0.0.1:5173`. For a native Windows desktop window, run `npm run desktop:dev`. To build the Windows x64 NSIS installer locally, run `npm run desktop:package`; the output is written to `desktop/release/`. For the source-based one-command Windows setup (Python backend + desktop installer), run `deploy\\windows\\install-orion.ps1` from PowerShell in the repo root.
 
 GitHub Actions also builds a Windows installer artifact named `ORION-AI-Windows-Installer` on a pull request to `main`. The current installer packages the PC interface only: the Python backend still needs to be installed and started separately. See [desktop setup](desktop/README.md). It is not yet a single bundle containing Python, backend, and frontend.
 
