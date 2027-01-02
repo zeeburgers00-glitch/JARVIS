@@ -32,16 +32,17 @@ Keep this repository as the canonical ORION AI/JARVIS engine and add a separatel
 
 ### Slice C — branded desktop client
 
-- Create a Tauri desktop client using an original ORION AI visual identity and connect it to the existing authenticated FastAPI API.
-- Bring over desktop capabilities only after mapping each feature to an existing backend route and a user-visible permission/approval check.
-- Do not enable arbitrary shell, unrestricted file access, hidden screen capture, unattended posting, or uncontrolled PC automation.
-- Keep full upstream attribution and Apache-2.0 license notices for any OpenUltron code later copied into this project.
+- The ORION React/Vite command center and Electron desktop shell are now under `desktop/`, connected to the existing JARVIS FastAPI API for chat, agents, skills, tasks, settings and private memory.
+- Electron is configured with context isolation, sandboxing, Node integration disabled, and external navigation blocked. Microphone permission is limited to the app window and user-initiated recording.
+- Optional installed-system-voice output, keyword-based expressive delivery profiles, local TinyASR Voice Studio, original sound cues and a generated ambient chord are included. Voice/ambient output are opt-in; ambient audio is off by default.
+- This is not yet a full OpenUltron feature clone: always-on wake word, voice identification, full desktop Pilot automation, Android Accessibility automation and a bundled cinematic TTS voice remain outstanding.
+- No OpenUltron application code or music assets have been copied; its repository is used as a feature/architecture reference. Any future code reuse must keep Apache-2.0 notices.
 
 ### Slice D — installer and releases
 
 - A Windows x64 NSIS installer pipeline now exists at `desktop/package.json` and `.github/workflows/ci.yml`; it creates an ORION-branded, per-user install with install-folder choice and Start Menu/Desktop shortcuts.
-- The existing NSIS package contains the desktop UI only. The Python backend must still be installed and started separately using `desktop/README.md`; an all-in-one backend+desktop bootstrap remains outstanding.
-- The installer is unsigned until the owner supplies a Windows code-signing certificate. A local CI artifact is not yet a public GitHub Release asset.
+- The existing NSIS package contains the desktop UI and bundled TinyASR Voice Studio assets only. The Python backend must still be installed and started separately using `desktop/README.md`; an all-in-one backend+desktop bootstrap remains outstanding.
+- The installer is unsigned until the owner supplies a Windows code-signing certificate. A CI artifact is not yet a public GitHub Release asset.
 - Next, provide a PowerShell bootstrap installer that installs/checks Python, Git and Node requirements, prepares the backend environment, and launches the ORION installer. Fetch only tagged releases and verify checksums before executing published binaries.
 - Keep local backend setup separate from Vercel: Vercel is suitable for a website/control-plane API, not for a persistent local-first assistant that writes to local SQLite files.
 - Publish Android APKs and Windows installers as separate release assets, with checksums and a clean uninstall/upgrade path.
