@@ -60,3 +60,11 @@ For UI development in a desktop window, run `npm run desktop:dev`. For browser-o
 - Configure the backend CORS origin as shown above; the API explicitly allows the separate memory-key header for the private Memory Vault.
 - Windows installer is unsigned until the owner supplies a code-signing certificate.
 - This build targets Windows x64. It does not include macOS/Linux installers.
+
+## Voice and audio controls
+
+Open **System Settings → Voice, sound & ambience** to enable spoken assistant replies, choose English (US) or Urdu (Pakistan) for the installed speech-recognition service, adjust sound level, preview the system voice, or enable ORION's original synthesized ambient chord. Voice output and ambient audio are off by default. Ambient audio can be turned off at any time.
+
+The chat microphone button uses the speech-recognition API exposed by the installed browser/Windows runtime. It asks before starting and shows a reminder that the selected speech service may process audio under its own privacy policy. This is **not** the TinyASR offline engine. Offline speech recognition, a continuously listening local wake-word model, and speaker/voice identification are not included yet.
+
+Expressive reply delivery is a small text-keyword heuristic that adjusts the installed system voice's pitch and rate. It does not infer emotions from vocal tone or diagnose anyone. The generated tones and ambient chord are original Web Audio signals; no OpenUltron audio or music assets have been copied.
