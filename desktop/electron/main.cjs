@@ -1,4 +1,4 @@
-const { app, BrowserWindow, protocol, net, shell } = require("electron");
+const { app, BrowserWindow, protocol, net, shell, session } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -87,6 +87,13 @@ if (!hasSingleInstance) {
     if (app.isPackaged && !fs.existsSync(path.join(DIST_DIR, "index.html"))) {
       throw new Error("ORION UI build is missing. Run npm run build before packaging.");
     }
+
+    // The renderer asks the user before starting speech input. Only allow
+    // microphone requests from this app's own origin (or its local dev URL).
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+      const allowed = permission === "media" && webContents && isInternalUrl(webContents.getURL());
+      callback(Boolean(allowed));
+    });
 
     protocol.handle(APP_SCHEME, async (request) => {
       const requestUrl = new URL(request.url);
