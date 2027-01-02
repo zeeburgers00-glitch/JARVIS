@@ -57,13 +57,115 @@ if (-not (Test-Path $EnvFile)) {
     Write-Host "Created backend/.env from the example. No provider keys were added."
 }
 $EnvText = Get-Content -Raw $EnvFile
-if ($EnvText -match "(?m)^\s*JARVIS_CORS_ORIGINS\s*=") {
-    $EnvText = [regex]::Replace($EnvText, "(?m)^\s*JARVIS_CORS_ORIGINS\s*=.*$", 'JARVIS_CORS_ORIGINS=["app://orion"]')
+$CorsMatch = [regex]::Match($EnvText, '(?m)^\s*JARVIS_CORS_ORIGINS\s*=\s*(.*)
+Invoke-Checked $VenvPython @("-m", "pip", "install", "--upgrade", "pip") $BackendRoot
+Invoke-Checked $VenvPython @("-m", "pip", "install", "-e", ".") $BackendRoot
+
+$BackendAlreadyRunning = $false
+try {
+    $Health = Invoke-WebRequest -Uri "http://127.0.0.1:8000/api/v1/health" -TimeoutSec 2
+    if ($Health.StatusCode -ge 200 -and $Health.StatusCode -lt 300) { $BackendAlreadyRunning = $true }
+}
+catch { $BackendAlreadyRunning = $false }
+
+if (-not $BackendAlreadyRunning) {
+    Write-Step "Starting the JARVIS backend on loopback only"
+    $BackendProcess = Start-Process -FilePath $VenvPython -ArgumentList @("-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000") -WorkingDirectory $BackendRoot -WindowStyle Hidden -PassThru
+    Set-Content -Path $PidFile -Value $BackendProcess.Id -Encoding ASCII
+    $Ready = $false
+    for ($Attempt = 0; $Attempt -lt 40; $Attempt++) {
+        Start-Sleep -Seconds 1
+        try {
+            $Health = Invoke-WebRequest -Uri "http://127.0.0.1:8000/api/v1/health" -TimeoutSec 2
+            if ($Health.StatusCode -ge 200 -and $Health.StatusCode -lt 300) { $Ready = $true; break }
+        }
+        catch {
+            if ($BackendProcess.HasExited) { throw "Backend exited during startup. Check backend/.env and Python dependencies." }
+        }
+    }
+    if (-not $Ready) { throw "Backend did not become healthy at http://127.0.0.1:8000/api/v1/health." }
+}
+else { Write-Host "An ORION/JARVIS API is already responding on 127.0.0.1:8000." }
+
+Write-Step "Building the ORION AI Windows desktop installer"
+Invoke-Checked $Npm.Source @("install") $DesktopRoot
+Invoke-Checked $Npm.Source @("run", "desktop:package") $DesktopRoot
+
+$Installer = Get-ChildItem (Join-Path $DesktopRoot "release") -Filter "ORION-AI-Setup-*-x64.exe" -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $Installer) { throw "The Windows installer was not produced under desktop/release." }
+
+Write-Step "Launching the ORION AI setup wizard"
+$InstallProcess = Start-Process -FilePath $Installer.FullName -Wait -PassThru
+if ($InstallProcess.ExitCode -ne 0) { throw "ORION installer exited with code $($InstallProcess.ExitCode)." }
+
+Write-Host ""
+Write-Host "ORION AI setup finished." -ForegroundColor Green
+Write-Host "Local backend: http://127.0.0.1:8000/api/v1"
+Write-Host "Backend PID file: $PidFile"
+Write-Host "Desktop installer: $($Installer.FullName)"
+Write-Host "Backend is bound to 127.0.0.1 only; it is not exposed to your LAN."
+Write-Host "Provider API keys were not created or copied by this installer."
+)
+if ($CorsMatch.Success) {
+    $ExistingOrigins = @()
+    try { $ExistingOrigins = @($CorsMatch.Groups[1].Value | ConvertFrom-Json) } catch { $ExistingOrigins = @() }
+    if ($ExistingOrigins -notcontains "app://orion") { $ExistingOrigins += "app://orion" }
+    $CorsValue = ConvertTo-Json -InputObject $ExistingOrigins -Compress
+    $EnvText = [regex]::Replace($EnvText, '(?m)^\s*JARVIS_CORS_ORIGINS\s*=.*
+Invoke-Checked $VenvPython @("-m", "pip", "install", "--upgrade", "pip") $BackendRoot
+Invoke-Checked $VenvPython @("-m", "pip", "install", "-e", ".") $BackendRoot
+
+$BackendAlreadyRunning = $false
+try {
+    $Health = Invoke-WebRequest -Uri "http://127.0.0.1:8000/api/v1/health" -TimeoutSec 2
+    if ($Health.StatusCode -ge 200 -and $Health.StatusCode -lt 300) { $BackendAlreadyRunning = $true }
+}
+catch { $BackendAlreadyRunning = $false }
+
+if (-not $BackendAlreadyRunning) {
+    Write-Step "Starting the JARVIS backend on loopback only"
+    $BackendProcess = Start-Process -FilePath $VenvPython -ArgumentList @("-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000") -WorkingDirectory $BackendRoot -WindowStyle Hidden -PassThru
+    Set-Content -Path $PidFile -Value $BackendProcess.Id -Encoding ASCII
+    $Ready = $false
+    for ($Attempt = 0; $Attempt -lt 40; $Attempt++) {
+        Start-Sleep -Seconds 1
+        try {
+            $Health = Invoke-WebRequest -Uri "http://127.0.0.1:8000/api/v1/health" -TimeoutSec 2
+            if ($Health.StatusCode -ge 200 -and $Health.StatusCode -lt 300) { $Ready = $true; break }
+        }
+        catch {
+            if ($BackendProcess.HasExited) { throw "Backend exited during startup. Check backend/.env and Python dependencies." }
+        }
+    }
+    if (-not $Ready) { throw "Backend did not become healthy at http://127.0.0.1:8000/api/v1/health." }
+}
+else { Write-Host "An ORION/JARVIS API is already responding on 127.0.0.1:8000." }
+
+Write-Step "Building the ORION AI Windows desktop installer"
+Invoke-Checked $Npm.Source @("install") $DesktopRoot
+Invoke-Checked $Npm.Source @("run", "desktop:package") $DesktopRoot
+
+$Installer = Get-ChildItem (Join-Path $DesktopRoot "release") -Filter "ORION-AI-Setup-*-x64.exe" -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $Installer) { throw "The Windows installer was not produced under desktop/release." }
+
+Write-Step "Launching the ORION AI setup wizard"
+$InstallProcess = Start-Process -FilePath $Installer.FullName -Wait -PassThru
+if ($InstallProcess.ExitCode -ne 0) { throw "ORION installer exited with code $($InstallProcess.ExitCode)." }
+
+Write-Host ""
+Write-Host "ORION AI setup finished." -ForegroundColor Green
+Write-Host "Local backend: http://127.0.0.1:8000/api/v1"
+Write-Host "Backend PID file: $PidFile"
+Write-Host "Desktop installer: $($Installer.FullName)"
+Write-Host "Backend is bound to 127.0.0.1 only; it is not exposed to your LAN."
+Write-Host "Provider API keys were not created or copied by this installer."
+, "JARVIS_CORS_ORIGINS=$CorsValue")
 }
 else {
     $EnvText = $EnvText.TrimEnd() + [Environment]::NewLine + 'JARVIS_CORS_ORIGINS=["app://orion"]' + [Environment]::NewLine
 }
-Set-Content -Path $EnvFile -Value $EnvText -Encoding UTF8
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($EnvFile, $EnvText, $Utf8NoBom)
 
 Invoke-Checked $VenvPython @("-m", "pip", "install", "--upgrade", "pip") $BackendRoot
 Invoke-Checked $VenvPython @("-m", "pip", "install", "-e", ".") $BackendRoot
