@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const NAV = [
-  ["overview", "⌂", "Overview"], ["chat", "◉", "Neural Chat"],
+  ["overview", "⌂", "Overview"], ["chat", "◉", "Neural Chat"], ["voice", "♫", "Voice Studio"],
   ["agents", "✧", "Agent Network"], ["skills", "◇", "Skill Matrix"],
   ["memory", "▤", "Memory"], ["tasks", "◷", "Task Center"],
   ["settings", "⚙", "System Settings"],
@@ -57,10 +57,9 @@ function App() {
   const [voiceRepliesEnabled, setVoiceRepliesEnabled] = useState(() => localStorage.getItem("orion.voiceReplies") === "true");
   const [ambientEnabled, setAmbientEnabled] = useState(false);
   const [audioVolume, setAudioVolume] = useState(() => Number(localStorage.getItem("orion.audioVolume") || 24));
-  const [speechLanguage, setSpeechLanguage] = useState(() => localStorage.getItem("orion.speechLanguage") || "en-US");
-  const [voiceStatus, setVoiceStatus] = useState("Voice input uses the installed browser/OS speech service.");
+  const [voiceStatus, setVoiceStatus] = useState("TinyASR Voice Studio processes recordings locally on this device.");
   const audioRuntime = useRef({ context: null, master: null, ambience: [] });
-  const recognitionRef = useRef(null);
+  const voiceFrameRef = useRef(null);
   const chatEnd = useRef(null);
 
   const api = useCallback(async (path, options = {}) => {
@@ -270,50 +269,26 @@ function App() {
     window.speechSynthesis.speak(utterance);
   }
 
-  function startVoiceInput() {
-    if (!window.confirm("Voice input uses the installed browser/Windows speech-recognition service. Depending on that service, audio may be processed outside this app. Continue?")) return;
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Recognition) {
-      setVoiceStatus("Speech recognition is unavailable in this runtime. TinyASR offline integration is still pending.");
-      setNotice("This build does not yet include TinyASR offline speech recognition.");
-      return;
-    }
-    try {
-      recognitionRef.current?.abort();
-      const recognition = new Recognition();
-      recognition.lang = speechLanguage;
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-      recognition.onstart = () => {
-        setVoiceStatus("Listening through the installed browser/OS speech service. Audio handling follows that service's privacy policy.");
-        playCue("listen");
-      };
-      recognition.onresult = event => {
-        const transcript = event.results?.[0]?.[0]?.transcript || "";
-        if (transcript) {
-          setPrompt(current => [current, transcript].filter(Boolean).join(" ").trim());
-          setVoiceStatus("Transcript received. Review it before sending.");
-          playCue("ready");
-        }
-      };
-      recognition.onerror = event => {
-        setVoiceStatus("Speech recognition error: " + (event.error || "unknown"));
-        playCue("error");
-      };
-      recognition.onend = () => { recognitionRef.current = null; };
-      recognitionRef.current = recognition;
-      recognition.start();
-    } catch (error) {
-      setVoiceStatus("Could not start speech recognition: " + error.message);
-    }
-  }
 
   useEffect(() => {
     localStorage.setItem("orion.voiceReplies", String(voiceRepliesEnabled));
   }, [voiceRepliesEnabled]);
   useEffect(() => {
-    localStorage.setItem("orion.speechLanguage", speechLanguage);
-  }, [speechLanguage]);
+    const receiveTinyAsrTranscript = event => {
+      if (event.origin !== window.location.origin) return;
+      if (event.source !== voiceFrameRef.current?.contentWindow) return;
+      if (event.data?.type !== "orion-tinyasr-transcript" || typeof event.data.text !== "string") return;
+      const transcript = event.data.text.trim().slice(0, 8000);
+      if (!transcript) return;
+      setPrompt(transcript);
+      setPage("chat");
+      setNotice("Offline TinyASR transcript added to chat. Review it before sending.");
+      setVoiceStatus("TinyASR transcript ready.");
+    };
+    window.addEventListener("message", receiveTinyAsrTranscript);
+    return () => window.removeEventListener("message", receiveTinyAsrTranscript);
+  }, []);
+
   useEffect(() => () => {
     recognitionRef.current?.abort();
     window.speechSynthesis?.cancel();
@@ -360,8 +335,19 @@ function App() {
       {page === "chat" && <div className="chat-page"><div className="chat-heading"><div><span className="eyebrow">DIRECT NEURAL LINK</span><h1>Neural <span>Chat</span></h1><p>Talk to your configured model through the existing JARVIS API.</p></div><label className="privacy-select">ROUTING <select value={privacy} onChange={e=>setPrivacy(e.target.value)}><option value="local_only">Local only</option><option value="allow_cloud">Allow cloud</option></select></label></div>
         <div className="glass chat-window"><div className="chat-top"><div className="chat-identity"><IconOrb small/><div><b>ORION ASSISTANT</b><small>{status === "online" ? "Connected to JARVIS API" : "Backend not connected"}</small></div></div><span className="tag active">PRIVATE SESSION</span></div>
           <div className="messages">{messages.map((m,i)=><div className={m.role === "user" ? "message user-message" : "message assistant-message"} key={i}><div className="message-avatar">{m.role === "user" ? "U" : "O"}</div><div className="message-body"><div className="message-label">{m.role === "user" ? "YOU" : "ORION"} {m.meta && <small>{m.meta}</small>}</div><p className={m.error ? "error-text" : ""}>{m.content}</p></div></div>)}{busy && <div className="typing"><span/><span/><span/> ORION is thinking…</div>}<div ref={chatEnd}/></div>
-          <form className="composer" onSubmit={sendMessage}><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Message ORION… (Enter to send, Shift + Enter for new line)" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage(e);}}}/><button type="button" className="send-btn voice-input-btn" onClick={startVoiceInput} title="Use installed speech recognition">🎙</button><button className="send-btn" disabled={busy || !prompt.trim()}>↑</button></form><div className="composer-foot"><span>⌁ &nbsp;Bounded API access · no unrestricted device actions</span><span>{privacy === "local_only" ? "LOCAL ROUTING" : "CLOUD CONSENT ENABLED"}</span></div><div className="voice-status">{voiceStatus}</div>
+          <form className="composer" onSubmit={sendMessage}><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Message ORION… (Enter to send, Shift + Enter for new line)" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage(e);}}}/><button type="button" className="send-btn voice-input-btn" onClick={() => setPage("voice")} title="Open offline TinyASR Voice Studio">🎙</button><button className="send-btn" disabled={busy || !prompt.trim()}>↑</button></form><div className="composer-foot"><span>⌁ &nbsp;Bounded API access · no unrestricted device actions</span><span>{privacy === "local_only" ? "LOCAL ROUTING" : "CLOUD CONSENT ENABLED"}</span></div><div className="voice-status">{voiceStatus}</div>
         </div></div>}
+
+      {page === "voice" && <div className="page-content">
+        <div className="section-heading">
+          <div><span className="eyebrow">ON-DEVICE SPEECH · WEBASSEMBLY</span><h1>Voice <span>Studio</span></h1><p>Record locally, detect or select a language, then send the finished transcript into Neural Chat for review.</p></div>
+          <button className="outline-btn" onClick={() => setPage("chat")}>Back to Neural Chat</button>
+        </div>
+        <div className="voice-studio-shell">
+          <iframe ref={voiceFrameRef} className="voice-studio-frame" src="/tinyasr/index.html" title="ORION AI TinyASR Voice Studio" allow="microphone; autoplay" />
+        </div>
+        <p className="muted-copy">TinyASR model weights download from the official Hugging Face repository on first use. Speech audio remains on this device while recognized; the app does not send the recording to the AI model. Review the resulting text in chat before submitting it.</p>
+      </div>}
 
       {page === "agents" && <div className="page-content"><div className="section-heading"><div><span className="eyebrow">MULTI-AGENT ORCHESTRATION</span><h1>Agent <span>Network</span></h1><p>Manage the specialist agents stored in your existing backend.</p></div><button className="outline-btn" onClick={refresh}>↻ Refresh network</button></div><div className="cards-grid">{agents.map(a=><div className="glass agent-card" key={a.id}><div className="card-symbol">✧</div><span className={a.status==="active"?"tag active":"tag"}>{a.status}</span><h3>{a.name}</h3><p>{a.description || "Specialist intelligence agent."}</p><div className="card-meta">{a.task_type || "general"} · {a.id.slice(0,8)}</div><button className="outline-btn full" onClick={()=>toggleAgent(a)}>{a.status==="active"?"Pause agent":"Activate agent"}</button></div>)}</div>{!agents.length&&<Empty text="No saved agents found. The desktop UI reads the same agent registry as your existing project."/>}</div>}
 
@@ -377,11 +363,6 @@ function App() {
           <div className="audio-settings">
             <label><input type="checkbox" checked={voiceRepliesEnabled} onChange={e=>setVoiceRepliesEnabled(e.target.checked)} /> Speak assistant replies using the installed Windows voice</label>
             <label><input type="checkbox" checked={ambientEnabled} onChange={e=>toggleAmbient(e.target.checked)} /> Enable original synthesized ambient sound</label>
-            <label className="field-label">VOICE INPUT LANGUAGE</label>
-            <select className="field" value={speechLanguage} onChange={e=>setSpeechLanguage(e.target.value)}>
-              <option value="en-US">English (United States)</option>
-              <option value="ur-PK">Urdu (Pakistan)</option>
-            </select>
             <label className="field-label">SOUND VOLUME · {audioVolume}%</label>
             <input className="audio-slider" type="range" min="0" max="100" value={audioVolume} onChange={e=>updateAudioVolume(e.target.value)} />
             <div className="settings-actions">
@@ -389,7 +370,7 @@ function App() {
               <button className="outline-btn" onClick={()=>speakReply("ORION AI voice system online. How may I assist you?", "neutral", true)}>Preview voice</button>
               <button className="outline-btn" onClick={()=>{window.speechSynthesis?.cancel();setVoiceStatus("Speech stopped.");playCue("stop");}}>Stop voice</button>
             </div>
-            <p className="muted-copy">Voice uses the Windows/browser speech service; the available voice, language and offline capability depend on your installed speech engine. The microphone button uses that same installed recognition service and may process audio according to its privacy policy. TinyASR offline recognition and a bundled cinematic voice are not included yet. Ambient sound is generated by ORION, is optional, and is off by default.</p>
+            <p className="muted-copy">Voice Studio uses TinyASR WebAssembly locally on this PC. The first use downloads the selected language model (about 30–38 MB) and helper models from the official model host; the recorded audio is processed on-device. Assistant speech uses the installed Windows system voice and varies pitch/rate using simple text keywords. Ambient sound is generated by ORION, is optional, and is off by default.</p>
           </div>
         </Panel>
         <Panel title="Provider availability" eyebrow="MODEL ROUTER"><div className="provider-list">{models.map(m=><div className="list-row" key={m.provider+m.model_id}><div className="item-icon">◈</div><div className="item-main"><b>{m.provider}</b><small>{m.model_id}</small></div><span className="tag active">{m.kind}</span></div>)}{!models.length&&<Empty text="No providers reported as configured by the backend."/>}</div></Panel></div>}
