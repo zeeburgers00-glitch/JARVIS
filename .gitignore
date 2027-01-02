@@ -29,3 +29,10 @@ release-output/
 Thumbs.db
 
 *.egg-info/
+
+# ORION desktop build output and local process state
+node_modules/
+desktop/dist/
+desktop/release/
+desktop/.vite/
+backend/.orion-backend.pid
