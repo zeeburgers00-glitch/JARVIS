@@ -43,7 +43,8 @@ Keep this repository as the canonical ORION AI/JARVIS engine and add a separatel
 - A Windows x64 NSIS installer pipeline now exists at `desktop/package.json` and `.github/workflows/ci.yml`; it creates an ORION-branded, per-user install with install-folder choice and Start Menu/Desktop shortcuts.
 - The existing NSIS package contains the desktop UI and bundled TinyASR Voice Studio assets only. The Python backend must still be installed and started separately using `desktop/README.md`; an all-in-one backend+desktop bootstrap remains outstanding.
 - The installer is unsigned until the owner supplies a Windows code-signing certificate. A CI artifact is not yet a public GitHub Release asset.
-- Next, provide a PowerShell bootstrap installer that installs/checks Python, Git and Node requirements, prepares the backend environment, and launches the ORION installer. Fetch only tagged releases and verify checksums before executing published binaries.
+- A source-based PowerShell bootstrap now exists at `deploy/windows/install-orion.ps1`. It checks Python/Node, creates the backend venv, installs backend dependencies, preserves provider secrets and existing CORS origins in `.env`, adds the Electron origin, starts FastAPI on `127.0.0.1`, builds the ORION Windows installer and launches its wizard. Separate start/stop scripts manage the backend.
+- The NSIS executable itself still packages the desktop UI and Voice Studio assets only. A self-contained downloadable installer that bundles a portable Python runtime/backend, plus a signed public release and checksum-verified updater, remains outstanding.
 - Keep local backend setup separate from Vercel: Vercel is suitable for a website/control-plane API, not for a persistent local-first assistant that writes to local SQLite files.
 - Publish Android APKs and Windows installers as separate release assets, with checksums and a clean uninstall/upgrade path.
 
